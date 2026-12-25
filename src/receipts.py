@@ -25,13 +25,15 @@ EN = {'已下单，尚未发货': 'Placed, not shipped yet', '已发货，运输
     '已准备，等待确认，尚未执行': 'Prepared, waiting for your confirmation', '支付已完成': 'Payment completed', '退款申请已记录，尚不代表到账': 'Refund request recorded; the money has not arrived yet',
     '符合退款条件，已准备申请，等待确认，尚未执行': 'Eligible; request prepared, waiting for your confirmation',
     '银行卡 / Card': 'Card', 'Visa卡': 'Visa', '支付宝': 'Alipay', '微信支付': 'WeChat Pay',
+    '订单号': 'Order number', '付款状态': 'Payment status', '付款方式': 'Payment method', '退款进度': 'Refund progress', '现在能申请退款': 'Can request a refund now', '能': 'Yes', '不能': 'No',
+    '没有申请过': 'Never requested', '申请已登记，处理中，尚不代表到账': 'Request recorded and in progress; the money has not arrived yet',
     '订单结果': 'Order results', '订单': 'Order', '详情': 'Details', '政策说明': 'System help', '综合说明': 'Explanation', '联网资料': 'Web results', '建议': 'Advice',
     '联网资料已获取，见来源。': 'Web results retrieved; see the sources.', '本次未能获取最新资料，请稍后重试。': 'Live results are unavailable right now. Please try again later.',
     '平台资料库暂时连接不上，这部分没有查到。请确认本地 Qdrant 已启动，稍后重试。': 'The document library is unavailable, so this part was not checked. Please make sure local Qdrant is running and retry.'}
 
 
-def readable(row):
-    """交给模型的订单事实：内部状态码换成可读说法，避免回答里出现 placed、requested 等代码。"""
+def readable(row, english=False):
+    """交给模型的订单事实：内部状态码换成可读说法，并与回复语言一致，避免英文回答里夹中文。"""
     if not isinstance(row, dict) or 'order_id' not in row:
         return row
     labels = {'item': '商品', 'order_date': '下单日期', 'order_status': '订单状态', 'payment_status': '付款状态', 'amount': '金额', 'refundable_amount': '可退金额',
@@ -43,7 +45,7 @@ def readable(row):
             continue
         result[label] = (format(float(value), '.2f') if key in {'amount', 'refundable_amount'} else {'none': '没有申请过', 'requested': '申请已登记，处理中，尚不代表到账'}.get(value, REFUND.get(value, value)) if key == 'refund_status'
             else PAYMENT_METHODS.get(value, value) if key == 'method' else ('能' if value else '不能') if key == 'eligible' else LABELS.get(value, value))
-    return result
+    return {EN.get(k, k): EN.get(v, v) if isinstance(v, str) else v for k, v in result.items()} if english else result
 
 
 def facts_for(result, oid):
@@ -154,7 +156,7 @@ def response(state):
                 if not result.get('answer') and not explained:
                     add('联网资料', say(row.get('error') or '联网资料已获取，见来源。'))
             elif row.get('message'):
-                add('', row['message'])
+                add('', f"Support ticket #{row['ticket_id']} has been recorded locally. No human notification channel is connected yet, so this does not mean a person has picked it up." if say.english and row.get('ticket_id') else row['message'])
             elif 'order_id' in row:
                 orders.setdefault(row['order_id'], {}).update({k: v for k, v in row.items() if k not in {'status', 'order_id'}})
             elif not result.get('answer') and not explained:

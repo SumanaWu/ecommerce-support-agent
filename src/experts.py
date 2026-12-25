@@ -65,7 +65,7 @@ def search_web(task, state, call):
     facts = [call('search_web', {'query': task['query']}, dialogue.search_web)]
     if facts[0].get('error') or task.get('deferred'):
         return {'facts': facts}
-    return {'facts': facts, **_answer(state, facts[0])}
+    return {'facts': facts, **_answer(state, facts[0], task['source_text'])}
 
 
 def get_policies(topics=None):
@@ -103,10 +103,12 @@ def explain(task, state, call):
     evidence = {tid: copy.deepcopy({k: v for k, v in state['results'][tid].items() if k in {'status', 'facts', 'answer', 'reason'}}) for tid in task['depends_on']}
     merge_documents(evidence)
     from src.receipts import readable
+    english = dialogue.response_language(state['message'], state.get('profile')) == 'en'
     for item in evidence.values():
-        item['facts'] = [readable(row) for row in item.get('facts', [])]
+        item['facts'] = [readable(row, english) for row in item.get('facts', [])]
     try:
-        result = _answer(state, evidence, task['source_text'])
+        # 只交内容，不交内部任务编号，避免回答里出现 t1、t2。
+        result = _answer(state, list(evidence.values()), task['source_text'])
     except ServiceError:
         # 综合失败时至少保留联网资料或系统帮助的单独说明。
         parts = [fact for item in evidence.values() for fact in item.get('facts', []) if fact.get('sources') and not fact.get('knowledge')]

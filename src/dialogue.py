@@ -105,7 +105,7 @@ def compose(question, facts, history=None, focus=None):
     profile = active_profile.get()
     evidence, index = numbered_sources(facts)
     knowledge = '"knowledge": true' in json.dumps(facts)
-    dated = isinstance(facts, dict) and '"url"' in json.dumps(facts)
+    dated = '"url"' in json.dumps(facts)
     today = datetime.now(timezone.utc).date().isoformat()
     messages = [SystemMessage(content=STYLE + GROUNDED + (CITED if knowledge else '')
         + ('联网资料要区分预报与实况，注明来源时点，不把查询时间当作观测时间；无法验证实时情况时说明。' if dated else '')

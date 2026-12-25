@@ -128,7 +128,7 @@ PLANNER_PROMPT = '''你是电商客服任务规划器。把客户本轮消息拆
 
 # 输出
 {"action":"DIRECT|CLARIFY|PLAN","answer":"","tasks":[]}
-- DIRECT：问候、闲聊、通用常识、说明能力边界。answer写完整回答，tasks为空。
+- DIRECT：问候、闲聊、通用常识、说明能力边界。answer写完整回答，用日常说法，不出现操作名和字段名，tasks为空。
 - CLARIFY：缺少必要信息且系统补不了（如联网查天气却没有城市）。answer写一个问题，tasks为空。
 - PLAN：业务、政策、商品或联网问题。answer留空。
 任务字段（默认值不用写）：
@@ -223,6 +223,14 @@ def complete(data, message):
                 task['query'] = task['source_text'][:128]
         else:
             task.setdefault('intent', capability.intent)
+    # “正式投诉并要求人工”是同一件事：一条消息最多登记一张工单，原文整句留在工单里。
+    tickets = [t for t in tasks if t.get('operation') == 'escalate.ticket']
+    if len(tickets) > 1:
+        first, extra = tickets[0], {t.get('task_id') for t in tickets[1:]}
+        first.update(source_text=message, reason='complaint' if any(t.get('reason') == 'complaint' for t in tickets) else first.get('reason'))
+        data['tasks'] = tasks = [t for t in tasks if t.get('task_id') not in extra]
+        for task in tasks:
+            task['depends_on'] = list(dict.fromkeys(first['task_id'] if i in extra else i for i in task.get('depends_on') or [] if first['task_id'] != task.get('task_id') or i not in extra))
     used = {i for t in tasks if t.get('operation') == 'answer.explain' for i in t.get('depends_on') or []}
     loose = [t for t in tasks if t.get('operation') == 'knowledge.search' and t.get('task_id') not in used]
     if loose:
@@ -343,6 +351,9 @@ def make_plan(message, history=None, profile=None, model=None):
                 raise ValueError(f'订单{sorted(set(task.targets) - allowed)}没有在原文或近期对话中出现，不能为它办理')
         if plan.action != 'PLAN' and not plan.answer.strip() and not plan.cannot:
             raise ValueError('DIRECT和CLARIFY必须写answer')
+        leaked = [name for name in CAPABILITIES if name in plan.answer]
+        if leaked and attempt < MAX_ATTEMPTS - 1:
+            raise ValueError(f'answer里不能出现内部操作名{leaked}，请改成客户能看懂的说法')
         issues = doubts(plan, message) if attempt == 0 else []
         if issues:
             raise ValueError('；'.join(issues))

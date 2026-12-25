@@ -135,3 +135,44 @@ def test_order_mentioned_only_to_name_a_product_is_not_rechecked():
     model = Script(plan({'operation': 'knowledge.search', 'query': '4K', 'product_ref': 'Webcam 1080p', 'source_text': message}))
     make_plan(message, model=model)
     assert len(model.seen) == 1
+
+
+def test_one_message_creates_at_most_one_ticket():
+    from src.planning import Plan, complete
+    message = 'I formally complain about order 1010 and request a human.'
+    data = {'action': 'PLAN', 'tasks': [
+        {'task_id': 't1', 'operation': 'escalate.ticket', 'reason': 'human', 'source_text': 'request a human'},
+        {'task_id': 't2', 'operation': 'escalate.ticket', 'reason': 'complaint', 'source_text': 'I formally complain about order 1010', 'depends_on': ['t1']},
+        {'task_id': 't3', 'operation': 'order.shipment', 'targets': [1010], 'source_text': 'order 1010', 'depends_on': ['t2']}]}
+    plan = Plan.model_validate(complete(data, message))
+    assert [(t.task_id, t.operation, t.depends_on) for t in plan.tasks] == [('t1', 'escalate.ticket', []), ('t3', 'order.shipment', ['t1'])]
+    assert plan.tasks[0].reason == 'complaint' and plan.tasks[0].source_text == message
+
+
+def test_direct_answer_never_shows_internal_operation_names():
+    import json
+    from langchain_core.messages import AIMessage
+    from src.planning import make_plan as real
+
+    class Model:
+        replies = ['Use payment.prepare to pay.', 'Say “pay for order 1003” and confirm on the slip.']
+
+        def invoke(self, messages, **kwargs):
+            return AIMessage(content=json.dumps({'action': 'DIRECT', 'answer': self.replies.pop(0)}))
+
+        def bind(self, **kwargs):
+            return self
+    assert real('How do I pay?', model=Model())[0]['answer'].startswith('Say')
+
+
+def test_english_facts_and_ticket_receipt_contain_no_chinese():
+    import re
+    from src.receipts import readable, response
+    row = readable({'order_id': 1008, 'item': 'Webcam', 'order_status': 'placed', 'payment_status': 'paid', 'method': 'wechat_pay', 'refund_status': 'requested',
+        'eligible': False, 'amount': 55, 'refundable_amount': 0, 'reason': '已有退款申请，正在处理中'}, english=True)
+    assert not re.search('[\u4e00-\u9fff]', str(row)), row
+    task = {'task_id': 't1', 'operation': 'escalate.ticket', 'targets': [], 'depends_on': [], 'conditions': [], 'source_text': 'complain'}
+    state = {'message': 'I want to file a complaint', 'plan': {'action': 'PLAN', 'tasks': [task]}, 'actions': [], 'inputs': [],
+        'results': {'t1': {'status': 'succeeded', 'facts': [{'ticket_id': 'abc', 'message': '已生成本地待处理工单 #abc。'}], 'trace': []}}}
+    reply = response(state)['reply']
+    assert '#abc' in reply and not re.search('[\u4e00-\u9fff]', reply)

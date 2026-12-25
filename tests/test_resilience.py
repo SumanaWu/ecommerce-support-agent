@@ -39,8 +39,9 @@ def test_partial_sources_still_get_an_explanation(svc, monkeypatch):
     monkeypatch.setattr(dialogue, 'compose', lambda question, facts, history=None, focus=None: (seen.append(facts) or '包裹在途，天气没有查到。', {}))
     result = ask(svc)
     assert result['tasks'][2]['status'] == 'succeeded' and '天气没有查到' in result['reply']
-    assert seen[0]['t2']['status'] == 'failed'
-    assert seen[0]['t1']['facts'][0]['订单状态'] == '已发货，运输中'
+    shipment, weather = seen[0]
+    assert weather['status'] == 'failed'
+    assert shipment['facts'][0]['订单状态'] == '已发货，运输中'
 
 
 def test_library_outage_is_reported_next_to_partial_explanation(svc, monkeypatch):
@@ -196,3 +197,12 @@ def test_review_failure_keeps_the_first_answer(svc, monkeypatch):
     monkeypatch.setattr(dialogue, 'compose', lambda *a: (answer, {}))
     monkeypatch.setattr(orchestrator, 'make_followup', lambda *a: (_ for _ in ()).throw(ServiceError('忙')))
     assert ask(svc)['reply'] == '资料里没有找到。'
+
+
+def test_system_help_answers_only_its_own_part(svc, monkeypatch):
+    message = '查1002物流，再说明选单怎么用'
+    install_plan(monkeypatch, {**task('order.shipment', [1002]), 'source_text': '查1002物流'}, {**task('faq.policies'), 'source_text': '说明选单怎么用'})
+    seen = []
+    monkeypatch.setattr(dialogue, 'compose', lambda question, facts, history=None, focus=None: (seen.append(focus) or '勾选订单后提交。', {}))
+    assert '勾选订单后提交' in svc.chat('customer_a', 'one', message)['reply']
+    assert seen == ['说明选单怎么用']
