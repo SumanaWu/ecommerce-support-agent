@@ -1,3 +1,7 @@
+[server]
+# 运行中不热加载源码：只重新加载一部分模块时，同一轮请求会读到新旧两份客户身份。改代码后请重启。
+fileWatcherType = "none"
+
 [client]
 toolbarMode = "minimal"
 
