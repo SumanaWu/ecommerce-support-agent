@@ -265,8 +265,8 @@ def doubts(plan, message):
         only = None if asked else re.search(r'只(?:是)?(?:查|看|问|想知道|列)|仅查|(?:just|only) (?:check|tell|look)', message, re.I)
         if negated or only:
             issues.append(f'原文有“{(negated or only)[0]}”，请确认客户是否真的要求{task.operation}订单{task.targets or ""}；没有明确办理意愿就改为查询')
-    if plan.action == 'DIRECT' and _PRODUCT.search(message) and not _CONCEPT.search(message) and any(re.search(p, message, re.I) for _, p in CATEGORIES):
-        issues.append('客户在问本平台的商品，不要凭常识回答：选购推荐或没指明是哪一款时用advisor.consult，问具体某款时用knowledge.search加answer.explain')
+    if plan.action in ('DIRECT', 'CLARIFY') and _PRODUCT.search(message) and not _CONCEPT.search(message) and any(re.search(p, message, re.I) for _, p in CATEGORIES):
+        issues.append('客户在问本平台的商品，不要凭常识回答，也不要反问是哪一款：选购推荐或没指明是哪一款时用advisor.consult，问具体某款时用knowledge.search加answer.explain')
     if plan.action == 'PLAN' and not any(t.operation == 'order.list' or t.target_from for t in plan.tasks):
         covered = {i for t in plan.tasks for i in t.targets}
         products = [t.product_ref.lower() for t in plan.tasks if t.product_ref]
