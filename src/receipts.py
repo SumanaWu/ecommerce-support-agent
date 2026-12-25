@@ -2,7 +2,7 @@
 import re
 
 from src.capabilities import CAPABILITIES
-from src.dialogue import checked_reply, response_language
+from src.dialogue import GENERAL_NOTE, checked_reply, response_language
 from src.llm import sum_usage
 from src.payment_methods import PAYMENT_METHODS
 
@@ -173,7 +173,7 @@ def response(state):
     current = next((a for a in state['actions'] if a['status'] == 'pending'), None)
     status = 'awaiting_selection' if any(i['type'] == 'orders' for i in state['inputs']) else 'awaiting_payment_method' if state['inputs'] else 'awaiting_confirmation' if current else 'completed'
     unique = list({(s.get('id') or s.get('url')): s for s in sources}.values())
-    return {'status': status, 'reply': join(sections) or checked_reply(plan.get('answer', '')), 'body': body, 'order_cards': cards,
+    return {'status': status, 'reply': join(sections) or checked_reply(plan.get('answer', '')) + (GENERAL_NOTE[say.english] if plan.get('general') else ''), 'body': body, 'order_cards': cards,
         'agent': 'collaboration' if len(agents) > 1 else (agents[0] if agents and agents[0] != 'search' else 'assistant'),
         'agents': agents, 'tasks': tasks, 'trace': trace, 'sources': unique, 'actions': state['actions'], 'suggestions': list(dict.fromkeys(suggestions))[:3],
         'current_action': current if not state['inputs'] else None, 'pending_inputs': state['inputs'], 'order_results': order_results, 'usage': usage}

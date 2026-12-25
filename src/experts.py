@@ -8,6 +8,7 @@ import re
 
 from src import dialogue, tools
 from src.errors import ServiceError
+from src.llm import sum_usage
 
 logger = logging.getLogger('support_agent.experts')
 KNOWLEDGE_DOWN = '平台资料库暂时连接不上，这部分没有查到。请确认本地 Qdrant 已启动，稍后重试。'
@@ -65,13 +66,32 @@ def ordered_products(task, state, call):
     return names if len(names) <= (4 if task.get('knowledge_kind') == 'product' else 1) else {}
 
 
+def get_catalog(root):
+    from src.knowledge import get_knowledge
+    return get_knowledge(root).categories('product')
+
+
+def category_facts(category, named, task, state, call):
+    """整个品类的规格，加上与问题最相关的说明；让回答能分情况说清，不必让客户先报型号。"""
+    from src.knowledge import get_knowledge
+    root = state.get('knowledge_root')
+    note = (f'客户说的“{named}”不是商品全名。只是通称、简称或错别字时直接回答，不必提名称不符；是下面没有的品牌或型号时，只说明没有那款的资料。' if named else '客户没有指明哪一款。') + (
+        f'以下是在售的“{category}”：各款相同就直接给结论，不同就按差别分别说明，不要让客户提供型号。')
+    facts = [{**call('browse_products', {'category': category}, get_knowledge(root).browse), 'message': note}]
+    try:
+        facts.append(call('knowledge_search', {'query': task['query'], 'kind': 'product', 'product_ref': '', 'category': category}, lambda **a: query_knowledge(root, **a)))
+    except ServiceError:
+        # 向量检索连不上时，目录里的规格仍然可用。
+        logger.warning('category detail search unavailable')
+    return facts
+
+
 def search_knowledge(task, state, call):
     """按“客户说的商品名、订单里的商品名、品类”的顺序查，不让客户去找型号。"""
     root, kind, named = state.get('knowledge_root'), task.get('knowledge_kind', 'all'), task.get('product_ref', '')
 
     def lookup(ref):
-        return call('knowledge_search', {'query': task['query'], 'kind': kind, 'product_ref': ref, 'category': task.get('category', '')},
-            lambda **a: query_knowledge(root, **a))
+        return call('knowledge_search', {'query': task['query'], 'kind': kind, 'product_ref': ref, 'category': ''}, lambda **a: query_knowledge(root, **a))
 
     def empty(facts):
         return not any(f.get('sources') or f.get('candidates') for f in facts)
@@ -79,13 +99,27 @@ def search_knowledge(task, state, call):
     if empty(facts):
         names = ordered_products(task, state, call)
         found = [{**lookup(name), 'message': f'订单{order_id}买的就是这件商品：{name}。'} for name, order_id in names.items()]
-        facts = found if found and not empty(found) else facts or [lookup('')]
-    if empty(facts) and kind != 'policy' and (named or kind == 'product'):
+        facts = found if found and not empty(found) else facts
+        # 订单里的商品最可靠；它与规划判断的品类不同时两份都给，由回答按问题取舍。
+        if found and facts is found and task.get('category') and task['category'] not in {s.get('category') for f in found for s in f['sources']}:
+            facts = [*found, *category_facts(task['category'], '', task, state, call)]
+    if empty(facts) and kind != 'policy':
         from src.knowledge import get_knowledge
-        category = get_knowledge(root).category_for(named or task['query'])
+        category = task.get('category') or (get_knowledge(root).category_for(named or task['query']) if named or kind == 'product' else '')
         if category:
-            note = f'“{named}”不是商品全名。如果只是通称、简称或错别字，按平台在售的“{category}”直接回答，不必提名称不符；如果是下面没有的品牌或型号，只说明没有那款的资料。' if named else f'平台在售的“{category}”如下。'
-            facts = [{**call('browse_products', {'category': category}, get_knowledge(root).browse), 'message': note}]
+            facts = category_facts(category, named, task, state, call)
+            # 类型是 all 时平台政策也在问题范围内。
+            if kind == 'all':
+                facts.append(lookup(''))
+    if not facts:
+        facts = [lookup('')]
+        if kind == 'all' and not any(s.get('kind') == 'policy' for s in facts[0].get('sources', [])):
+            # 商品说明很多、文字又相近，会把平台规则挤出前几名，两边都要看到。
+            facts.append(call('knowledge_search', {'query': task['query'], 'kind': 'policy', 'product_ref': '', 'category': ''}, lambda **a: query_knowledge(root, **a)))
+            facts[0]['message'] = '客户没说是哪种商品，这里是最相关的几份商品说明，不是全部：先按它们给出结论，再说明其他商品以各自说明为准，不要反问是哪一款。'
+    if kind == 'product' and empty(facts):
+        # 平台确实没有：说清楚有什么，而不是让客户再报一次型号。
+        facts[0]['message'] = f'没有查到客户说的“{named or task["query"]}”。本平台只有这些品类：{"、".join(get_catalog(root))}。不在其中就直接说明平台没有这类商品，不要让客户提供型号。'
     return {'facts': facts}
 
 
@@ -93,7 +127,37 @@ def search_web(task, state, call):
     facts = [call('search_web', {'query': task['query']}, dialogue.search_web)]
     if facts[0].get('error') or task.get('deferred'):
         return {'facts': facts}
-    return {'facts': facts, **_answer(state, facts[0], task['source_text'])}
+    result = _answer(state, facts[0], task['source_text'])
+    return {'facts': facts, **result, 'answer': result['answer'] + web_note(state)}
+
+
+def web_note(state):
+    """联网得到的回答由程序注明来源，不依赖模型自觉。"""
+    english = dialogue.response_language(state['message'], state.get('profile')) == 'en'
+    return '\n\n' + ('Web results come from public sources, not from this store.' if english else '其中联网查到的内容来自网上公开资料，不代表本平台的说明。')
+
+
+def private(query, user_id):
+    """搜索词会发给外部服务，带有订单号或联系方式时不发送。"""
+    mine = {str(i) for i in customer_orders(user_id)}
+    return bool(mine & set(re.findall(r'\d+', query)) or re.search(r'\S@\S|\d{8,}|(?:订单|order)\D{0,6}\d{4,}', query, re.I))
+
+
+def supplement(state, call, query, result):
+    """平台资料没有的内容：先联网，搜不到再用模型常识，单独成段并注明。失败不影响已有回答。"""
+    from src.capabilities import enabled
+    query = query.strip()[:128]
+    if not query or not enabled('web') or private(query, state['user_id']):
+        return result
+    try:
+        found = call('search_web', {'query': query}, dialogue.search_web)
+        text, used, usage = dialogue.beyond(state['message'], result['answer'], found.get('sources') or [])
+    except Exception as exc:
+        logger.warning('supplement skipped: %s', type(exc).__name__)
+        return result
+    if not text:
+        return {**result, 'usage': sum_usage(result.get('usage'), usage)}
+    return {**result, 'answer': result['answer'] + '\n\n' + text, 'sources': [*result.get('sources', []), *used], 'usage': sum_usage(result.get('usage'), usage)}
 
 
 def get_policies(topics=None):
@@ -107,7 +171,7 @@ def system_help(task, state, call):
 
 def _answer(state, facts, focus=None):
     answer, usage = dialogue.compose(state['message'], facts, state.get('history'), focus)
-    return {'answer': str(answer), 'usage': usage}
+    return {'answer': str(answer), 'lookup': getattr(answer, 'lookup', ''), 'usage': usage}
 
 
 def merge_documents(evidence, limit=6000):
@@ -146,7 +210,10 @@ def explain(task, state, call):
     call('compose', {'depends_on': task['depends_on']}, lambda depends_on: {'answer': result['answer']})
     sources = [source for item in evidence.values() for fact in item.get('facts', []) if fact.get('knowledge')
         for source in fact.get('sources', []) if source['id'] in result['answer']]
-    return {'facts': [], 'sources': sources, **result}
+    if any(source.get('url') for item in evidence.values() for fact in item.get('facts', []) for source in fact.get('sources') or []):
+        # 这一轮已经联网查过，只注明来源，不再重复搜索。
+        return {'facts': [], 'sources': sources, **result, 'answer': result['answer'] + web_note(state)}
+    return {'facts': [], **supplement(state, call, result.pop('lookup', ''), {**result, 'sources': sources})}
 
 
 def consult(task, state, call):
