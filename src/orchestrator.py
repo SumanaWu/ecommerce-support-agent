@@ -1,4 +1,4 @@
-"""调度器：并行只读任务、串行准备办理、逐项中断等待确认，结果不足时复盘一次。"""
+"""调度器：并行只读任务、串行准备办理、逐项中断等待确认。"""
 import copy
 import logging
 from typing import Annotated, TypedDict
@@ -13,7 +13,7 @@ from src.capabilities import CAPABILITIES, enabled
 from src.errors import ServiceError, classify
 from src.llm import sum_usage
 from src.payment_methods import PAYMENT_METHODS
-from src.planning import make_followup, make_plan
+from src.planning import make_plan
 from src.receipts import CANCELLED, DEPENDENCY, facts_for, matches, response
 from src.runtime_context import active_context, active_customer, active_profile, active_request
 
@@ -44,7 +44,6 @@ class State(TypedDict, total=False):
     usage: dict
     memory: dict
     memory_usage: dict
-    reviewed: bool
     response: dict
 
 
@@ -154,9 +153,7 @@ def dispatch(state):
             'task': {**task, 'deferred': any(task['task_id'] in r['depends_on'] for r in readers)}}) for task in reads]
     if state['inputs'] or any(a['status'] == 'pending' for a in state['actions']):
         return 'review'
-    if state['work']:
-        return 'prepare'
-    return 'reflect' if gaps(state) else 'review'
+    return 'prepare' if state['work'] else 'review'
 
 
 def expert(state):
@@ -182,42 +179,6 @@ def expert(state):
         reset(tokens)
     notify('task', result['status'], task_id=tid)
     return {'results': {tid: result}}
-
-
-def gaps(state):
-    """需要复盘的结果：资料回答自认依据不足，或商品名没有对上。只检查一次，且不在办理流程中进行。"""
-    if state.get('reviewed') or not enabled('review') or state['actions'] or state['inputs']:
-        return []
-    found = []
-    for task in state['plan']['tasks']:
-        result = state['results'].get(task['task_id'], {})
-        if task['operation'] == 'answer.explain' and result.get('insufficient'):
-            found.append(task['task_id'])
-    return found
-
-
-def reflect(state):
-    """复盘：让规划 Agent 看到已有结果后补一次只读计划；没有新线索就保留原回答。"""
-    tokens, missing = scope(state), gaps(state)
-    done = [{'operation': t['operation'], 'query': t.get('query'), 'product_ref': t.get('product_ref'), 'targets': t['targets'], 'status': state['results'][t['task_id']]['status'],
-        'result': str(state['results'][t['task_id']].get('answer') or [f.get('message') or [s['title'] for s in f.get('sources', [])] for f in state['results'][t['task_id']].get('facts', [])])[:300]}
-        for t in state['plan']['tasks']]
-    try:
-        extra, usage = make_followup(state['message'], state.get('history'), state.get('profile'), state['plan'], done)
-    except Exception as exc:
-        logger.warning('review skipped: %s', type(exc).__name__)
-        return {'reviewed': True}
-    finally:
-        reset(tokens)
-    if not extra:
-        return {'reviewed': True, 'usage': sum_usage(state.get('usage'), usage)}
-    # 补查后的回答仍要看到原来的订单事实，否则会说“查不到这笔订单”。
-    known = [d for t in state['plan']['tasks'] if t['task_id'] in missing for d in t['depends_on'] if any(f.get('order_id') for f in state['results'][d].get('facts', []))]
-    for task in extra:
-        if task['operation'] == 'answer.explain':
-            task['depends_on'] = list(dict.fromkeys([*known, *task['depends_on']]))
-    replaced = {tid: {**state['results'][tid], 'superseded': True} for tid in missing}
-    return {'reviewed': True, 'usage': sum_usage(state.get('usage'), usage), 'results': replaced, 'plan': {**state['plan'], 'tasks': [*state['plan']['tasks'], *extra]}}
 
 
 def prepare(state):
@@ -372,13 +333,12 @@ def timed(name, fn):
 
 def build_workflow(checkpointer):
     graph = StateGraph(State)
-    for name, fn in [('plan', plan_node), ('remember', remember), ('reflect', reflect), ('schedule', schedule), ('expert', expert), ('prepare', timed('prepare', prepare)), ('review', review), ('wait', wait), ('apply_input', timed('apply_input', apply_input))]:
+    for name, fn in [('plan', plan_node), ('remember', remember), ('schedule', schedule), ('expert', expert), ('prepare', timed('prepare', prepare)), ('review', review), ('wait', wait), ('apply_input', timed('apply_input', apply_input))]:
         graph.add_node(name, fn)
     graph.add_edge(START, 'plan')
     graph.add_edge(START, 'remember')
     graph.add_edge(['plan', 'remember'], 'schedule')
-    graph.add_edge('reflect', 'schedule')
-    graph.add_conditional_edges('schedule', dispatch, ['expert', 'prepare', 'reflect', 'review'])
+    graph.add_conditional_edges('schedule', dispatch, ['expert', 'prepare', 'review'])
     graph.add_edge('expert', 'schedule')
     graph.add_edge('prepare', 'schedule')
     graph.add_conditional_edges('review', after_review, ['wait', END])

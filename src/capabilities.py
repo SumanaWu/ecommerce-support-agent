@@ -39,7 +39,7 @@ CAPABILITIES = {c.operation: c for c in _ALL}
 
 
 def enabled(feature):
-    """可选环节的开关，用于对比评估和应急关闭：advisor、memory、review、verify。"""
+    """可选环节的开关，用于对比评估和应急关闭：advisor、memory、verify。"""
     return feature not in {v.strip() for v in os.environ.get('SUPPORT_DISABLE', '').split(',')}
 
 

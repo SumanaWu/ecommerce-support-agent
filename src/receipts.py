@@ -121,8 +121,6 @@ def response(state):
         tasks.append({**task, **result, 'agent': agent})
         trace.extend(result.get('trace', []))
         usage = sum_usage(usage, result.get('usage'))
-        if result.get('superseded'):
-            continue
         sources.extend(result.get('sources', []))
         suggestions.extend(result.get('suggestions', []))
         readers = [o for o in plan['tasks'] if o['operation'] == 'answer.explain' and task['task_id'] in o['depends_on']]

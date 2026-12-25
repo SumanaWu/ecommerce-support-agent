@@ -38,10 +38,9 @@ class CallRecorder:
             first = str(getattr(messages[0], 'content', '')) if isinstance(messages, list) and messages else str(messages)
             planner = first.startswith(PLANNER_MARK)
             repair = planner and any('校验失败' in str(getattr(m, 'content', '')) for m in messages[1:])
-            followup = planner and any('补充计划' in str(getattr(m, 'content', '')) for m in messages[1:])
             usage = result.usage_metadata or {}
             with recorder.lock:
-                recorder.calls.append({'role': 'replan' if followup else 'plan_repair' if repair else 'plan' if planner else 'other',
+                recorder.calls.append({'role': 'plan_repair' if repair else 'plan' if planner else 'other',
                     'seconds': round(time.monotonic() - started, 2), 'input': usage.get('input_tokens', 0),
                     'cached': (usage.get('input_token_details') or {}).get('cache_read', 0), 'output': usage.get('output_tokens', 0)})
             return result

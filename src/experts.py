@@ -101,7 +101,7 @@ def system_help(task, state, call):
 
 def _answer(state, facts, focus=None):
     answer, usage = dialogue.compose(state['message'], facts, state.get('history'), focus)
-    return {'answer': str(answer), 'usage': usage, 'insufficient': getattr(answer, 'insufficient', False)}
+    return {'answer': str(answer), 'usage': usage}
 
 
 def merge_documents(evidence, limit=6000):

@@ -371,23 +371,3 @@ def make_plan(message, history=None, profile=None, model=None):
             raise ValueError('；'.join(issues))
         return plan.model_dump()
     return _request(messages, model, accept)
-
-
-def make_followup(message, history, profile, plan, findings, model=None):
-    """复盘：现有结果不足时补一次计划，只允许新增只读任务。没有可补充的内容返回空列表。"""
-    last = max(int(t['task_id'][1:]) for t in plan['tasks'])
-    messages = [SystemMessage(content=system_prompt()), SystemMessage(content=situation(message, profile)), HumanMessage(content=message),
-        SystemMessage(content='补充计划：上面的消息已经执行过一轮，结果不足以回答。已有结果：' + json.dumps(findings, ensure_ascii=False)[:2500]
-            + f'\n如果换一种检索词、资料类型、商品名或操作可能查到，输出PLAN，只列新增的只读任务，编号从t{last + 1}开始，不重复已做过的查询，不能付款、退款或建工单。'
-            '如果系统里本来就没有这项信息，输出DIRECT且answer写“无需补充”。')]
-
-    def accept(data, attempt):
-        extra = Plan.model_validate(complete(data, message))
-        if extra.action != 'PLAN':
-            return []
-        if any(CAPABILITIES[t.operation].intent != 'query' for t in extra.tasks):
-            raise ValueError('补充计划只能包含只读任务')
-        if any(int(t.task_id[1:]) <= last for t in extra.tasks):
-            raise ValueError(f'任务编号必须从t{last + 1}开始')
-        return [t.model_dump() for t in extra.tasks]
-    return _request(messages, model, accept)

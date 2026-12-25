@@ -47,7 +47,7 @@ def checked_reply(text):
 
 
 class Answer(str):
-    """回答正文；insufficient 表示模型确认现有资料不足，供复盘环节判断是否补查。"""
+    """回答正文；insufficient 表示模型确认现有资料不足，这时允许不带引用。"""
     insufficient = False
 
 

@@ -5,7 +5,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
 from src import planning
-from src.planning import Plan, explicit_orders, make_followup, make_plan
+from src.planning import Plan, explicit_orders, make_plan
 from src.runtime_context import active_context
 from tests.helpers import install_plan, task
 from tests.test_actions import business
@@ -101,13 +101,6 @@ def test_context_and_stable_prefix():
     assert '1001、1006' in first[-2].content and '1003付款已完成' in first[-2].content and '问过保修' in first[-2].content
     assert '"回答详略": "简洁"' in first[-2].content
     assert first[-1].content == '那两笔呢'
-
-
-def test_followup_is_read_only():
-    base = Plan.model_validate(plan({'operation': 'order.status', 'targets': [1001], 'source_text': '查'})).model_dump()
-    model = Script({'action': 'PLAN', 'tasks': [{'task_id': 't2', 'operation': 'refund.prepare', 'targets': [1001], 'source_text': '查'}]}, {'action': 'DIRECT', 'answer': '无需补充'})
-    tasks, _ = make_followup('查', [], {}, base, [], model=model)
-    assert tasks == [] and '只读' in model.seen[1][-1].content
 
 
 def test_advisor_can_be_switched_off(monkeypatch):

@@ -45,9 +45,8 @@ def offline_planner(monkeypatch):
             stub_runner.reset(token)
 
     monkeypatch.setattr(workflow, 'make_plan', plan)
-    # 离线测试默认不提取记忆、不复盘；对应行为在各自的测试里单独覆盖。
+    # 离线测试默认不提取记忆；对应行为在各自的测试里单独覆盖。
     monkeypatch.setattr(workflow, 'extract_memory', lambda message: ([], {}))
-    monkeypatch.setattr(workflow, 'make_followup', lambda *a, **k: ([], {}))
     monkeypatch.setattr(dialogue, 'get_llm', DemoChatModel)
     monkeypatch.setattr(SupportService, 'chat', chat)
 
