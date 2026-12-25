@@ -186,3 +186,27 @@ def test_shopping_advice_must_use_the_catalog():
     assert doubts(Plan(action='CLARIFY', answer='请问是哪一款摄像头？'), '会议用的那个摄像头要装驱动吗？')
     assert not doubts(direct, '鼠标是什么？') and not doubts(direct, '我平时喜欢耳机')
     assert not doubts(direct, '谢谢，不用推荐了')
+
+
+def test_product_search_waits_for_the_order_that_names_the_product():
+    message = '我1006买的东西能带去淋雨吗？'
+    order = {'task_id': 't1', 'operation': 'order.details', 'targets': [1006], 'source_text': message}
+    search = {'task_id': 't2', 'operation': 'knowledge.search', 'query': '订单1006的商品是否防水', 'knowledge_kind': 'product', 'source_text': message}
+    explain = {'task_id': 't3', 'operation': 'answer.explain', 'depends_on': ['t1', 't2'], 'source_text': message}
+    from src.planning import complete
+    assert complete({'action': 'PLAN', 'tasks': [dict(order), dict(search), dict(explain)]}, message)['tasks'][1]['depends_on'] == ['t1']
+    named = complete({'action': 'PLAN', 'tasks': [dict(order), {**search, 'product_ref': 'Bluetooth Speaker'}, dict(explain)]}, message)
+    assert not named['tasks'][1].get('depends_on')
+
+
+def test_product_name_comes_from_the_order_mentioned_in_the_query():
+    from src.experts import search_knowledge
+    facts = [{'order_id': 1001, 'item': 'Wireless Headphones'}, {'order_id': 1006, 'item': 'Bluetooth Speaker'}]
+    seen = []
+    task = {'query': '订单1006的商品是否防水', 'knowledge_kind': 'product', 'depends_on': ['t1']}
+    search_knowledge(task, {'results': {'t1': {'facts': facts}}}, lambda name, args, fn: seen.append(args) or {'sources': []})
+    assert [a['product_ref'] for a in seen] == ['Bluetooth Speaker']
+    seen.clear()
+    both = {**task, 'query': '订单1001和1006的商品哪个防水'}
+    search_knowledge(both, {'results': {'t1': {'facts': facts}}}, lambda name, args, fn: seen.append(args) or {'sources': []})
+    assert [a['product_ref'] for a in seen] == ['Wireless Headphones', 'Bluetooth Speaker']

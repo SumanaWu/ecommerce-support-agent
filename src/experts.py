@@ -52,13 +52,17 @@ def query_knowledge(root, **args):
 
 
 def search_knowledge(task, state, call):
-    ref = task.get('product_ref', '')
-    if not ref:
-        names = list(dict.fromkeys(r['item'] for dep in task['depends_on'] for r in state['results'][dep].get('facts', []) if r.get('item')))
-        if len(names) == 1:
-            ref = names[0]
-    args = {'query': task['query'], 'kind': task.get('knowledge_kind', 'all'), 'product_ref': ref, 'category': task.get('category', '')}
-    return {'facts': [call('knowledge_search', args, lambda **a: query_knowledge(state.get('knowledge_root'), **a))]}
+    kind, refs = task.get('knowledge_kind', 'all'), [task.get('product_ref', '')]
+    if not refs[0]:
+        orders = [r for dep in task['depends_on'] for r in state['results'][dep].get('facts', []) if r.get('item')]
+        # 一次查了几笔订单时，只看检索词里提到的那笔。
+        orders = [r for r in orders if str(r.get('order_id')) in task['query']] or orders
+        names = list(dict.fromkeys(r['item'] for r in orders))
+        # 对比几笔订单的商品时每件各查一次；太多就不猜，按没有商品名处理。
+        if len(names) == 1 or kind == 'product' and 1 < len(names) <= 4:
+            refs = names
+    return {'facts': [call('knowledge_search', {'query': task['query'], 'kind': kind, 'product_ref': ref, 'category': task.get('category', '')},
+        lambda **a: query_knowledge(state.get('knowledge_root'), **a)) for ref in refs]}
 
 
 def search_web(task, state, call):

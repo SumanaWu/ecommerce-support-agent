@@ -235,6 +235,11 @@ def complete(data, message):
         data['tasks'] = tasks = [t for t in tasks if t.get('task_id') not in extra]
         for task in tasks:
             task['depends_on'] = list(dict.fromkeys(first['task_id'] if i in extra else i for i in task.get('depends_on') or [] if first['task_id'] != task.get('task_id') or i not in extra))
+    # “1006买的东西能淋雨吗”：商品名要等订单详情查出来，否则检索不知道是哪件商品。
+    details = [t['task_id'] for t in tasks if t.get('operation') == 'order.details' and t.get('task_id')]
+    for task in tasks:
+        if details and task.get('operation') == 'knowledge.search' and task.get('knowledge_kind') == 'product' and not (task.get('product_ref') or task.get('category') or task.get('depends_on')):
+            task['depends_on'] = list(details)
     used = {i for t in tasks if t.get('operation') == 'answer.explain' for i in t.get('depends_on') or []}
     loose = [t for t in tasks if t.get('operation') == 'knowledge.search' and t.get('task_id') not in used]
     if loose:
