@@ -24,7 +24,7 @@ SYNONYMS = {
         ('正式', r'正式|专业|严谨|formal|professional'), ('自然', r'自然|随和|轻松|casual|natural')],
 }
 CATEGORIES = [('耳机', r'耳机|headphones?|headsets?'), ('降噪耳塞', r'耳塞|earbuds?'), ('机械键盘', r'机械键盘|mechanical keyboards?'), ('键盘', r'键盘|keyboards?'),
-    ('鼠标', r'鼠标|mouse|mice'), ('摄像头', r'摄像头|webcams?|cameras?'), ('蓝牙音箱', r'音箱|speakers?'), ('扩展坞', r'扩展坞|\bhubs?\b'), ('升降桌', r'升降桌|standing desks?'),
+    ('鼠标', r'鼠标|mouse|mice'), ('摄像头', r'摄像头|webcams?|cameras?'), ('蓝牙音箱', r'音箱|speakers?'), ('扩展坞', r'扩展[坞屋]|拓展坞|\bhubs?\b'), ('升降桌', r'升降桌|standing desks?'),
     ('台灯', r'台灯|desk lamps?'), ('笔记本支架', r'支架|laptop stands?'), ('保温杯', r'保温杯|thermos'), ('空气净化器', r'净化器|purifiers?'), ('空气炸锅', r'炸锅|air fryers?')]
 _DIGITS = {c: i for i, c in enumerate('零一二三四五六七八九')} | {'两': 2}
 

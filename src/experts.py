@@ -51,18 +51,36 @@ def query_knowledge(root, **args):
         raise ServiceError(KNOWLEDGE_DOWN, 'KNOWLEDGE_UNAVAILABLE') from exc
 
 
+def ordered_products(task, state):
+    """上游订单里的商品名。一次查了几笔时，只看检索词里提到的那笔。"""
+    orders = [r for dep in task['depends_on'] for r in state['results'][dep].get('facts', []) if r.get('item')]
+    orders = [r for r in orders if str(r.get('order_id')) in task['query']] or orders
+    return list(dict.fromkeys(r['item'] for r in orders))
+
+
 def search_knowledge(task, state, call):
-    kind, refs = task.get('knowledge_kind', 'all'), [task.get('product_ref', '')]
-    if not refs[0]:
-        orders = [r for dep in task['depends_on'] for r in state['results'][dep].get('facts', []) if r.get('item')]
-        # 一次查了几笔订单时，只看检索词里提到的那笔。
-        orders = [r for r in orders if str(r.get('order_id')) in task['query']] or orders
-        names = list(dict.fromkeys(r['item'] for r in orders))
-        # 对比几笔订单的商品时每件各查一次；太多就不猜，按没有商品名处理。
-        if len(names) == 1 or kind == 'product' and 1 < len(names) <= 4:
-            refs = names
-    return {'facts': [call('knowledge_search', {'query': task['query'], 'kind': kind, 'product_ref': ref, 'category': task.get('category', '')},
-        lambda **a: query_knowledge(state.get('knowledge_root'), **a)) for ref in refs]}
+    """按“客户说的商品名、订单里的商品名、品类”的顺序查，不让客户去找型号。"""
+    root, kind, named = state.get('knowledge_root'), task.get('knowledge_kind', 'all'), task.get('product_ref', '')
+    names = ordered_products(task, state)
+    if len(names) > (4 if kind == 'product' else 1):
+        names = []
+
+    def lookup(refs):
+        return [call('knowledge_search', {'query': task['query'], 'kind': kind, 'product_ref': ref, 'category': task.get('category', '')},
+            lambda **a: query_knowledge(root, **a)) for ref in refs]
+
+    def empty(facts):
+        return not any(f.get('sources') or f.get('candidates') for f in facts)
+    facts = lookup([named] if named or not names else names)
+    if named and names and empty(facts):
+        facts = lookup(names)
+    if empty(facts) and kind != 'policy' and (named or kind == 'product'):
+        from src.knowledge import get_knowledge
+        category = get_knowledge(root).category_for(named or task['query'])
+        if category:
+            note = f'“{named}”不是商品全名。如果只是通称、简称或错别字，按平台在售的“{category}”直接回答，不必提名称不符；如果是下面没有的品牌或型号，只说明没有那款的资料。' if named else f'平台在售的“{category}”如下。'
+            facts = [{**call('browse_products', {'category': category}, get_knowledge(root).browse), 'message': note}]
+    return {'facts': facts}
 
 
 def search_web(task, state, call):

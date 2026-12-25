@@ -10,6 +10,8 @@ import unicodedata
 import uuid
 from pathlib import Path
 
+from src.preferences import CATEGORIES
+
 
 def normalized(text):
     return ' '.join(unicodedata.normalize('NFKC', text).casefold().split())
@@ -70,6 +72,12 @@ class KnowledgeStore:
         with self.connect() as db:
             rows = db.execute("SELECT DISTINCT json_extract(payload,'$.category') FROM documents WHERE (? = '' OR json_extract(payload,'$.kind') = ?) ORDER BY 1", (kind, kind)).fetchall()
         return [row[0] for row in rows if row[0]]
+
+    def category_for(self, text):
+        """把口语里的品类（支架、鼠标）对到资料库的品类名；对不上或不唯一时返回空。"""
+        names = self.categories('product')
+        found = {n for n in names if n in text} or {n for _, pattern in CATEGORIES if re.search(pattern, text, re.I) for n in names if re.search(pattern, n, re.I)}
+        return found.pop() if len(found) == 1 else ''
 
     def catalog(self, kind='', category=''):
         """一次返回全部条目的正文分段，供资料库页面连续浏览和顾问按品类对比。"""

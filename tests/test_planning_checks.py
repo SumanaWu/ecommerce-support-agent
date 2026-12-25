@@ -195,7 +195,7 @@ def test_product_search_waits_for_the_order_that_names_the_product():
     explain = {'task_id': 't3', 'operation': 'answer.explain', 'depends_on': ['t1', 't2'], 'source_text': message}
     from src.planning import complete
     assert complete({'action': 'PLAN', 'tasks': [dict(order), dict(search), dict(explain)]}, message)['tasks'][1]['depends_on'] == ['t1']
-    named = complete({'action': 'PLAN', 'tasks': [dict(order), {**search, 'product_ref': 'Bluetooth Speaker'}, dict(explain)]}, message)
+    named = complete({'action': 'PLAN', 'tasks': [dict(order), {**search, 'product_ref': 'Bluetooth Speaker', 'query': '是否防水'}, dict(explain)]}, message)
     assert not named['tasks'][1].get('depends_on')
 
 
@@ -204,9 +204,37 @@ def test_product_name_comes_from_the_order_mentioned_in_the_query():
     facts = [{'order_id': 1001, 'item': 'Wireless Headphones'}, {'order_id': 1006, 'item': 'Bluetooth Speaker'}]
     seen = []
     task = {'query': '订单1006的商品是否防水', 'knowledge_kind': 'product', 'depends_on': ['t1']}
-    search_knowledge(task, {'results': {'t1': {'facts': facts}}}, lambda name, args, fn: seen.append(args) or {'sources': []})
+    search_knowledge(task, {'results': {'t1': {'facts': facts}}}, lambda name, args, fn: seen.append(args) or {'sources': [{'id': 'x'}]})
     assert [a['product_ref'] for a in seen] == ['Bluetooth Speaker']
     seen.clear()
     both = {**task, 'query': '订单1001和1006的商品哪个防水'}
-    search_knowledge(both, {'results': {'t1': {'facts': facts}}}, lambda name, args, fn: seen.append(args) or {'sources': []})
+    search_knowledge(both, {'results': {'t1': {'facts': facts}}}, lambda name, args, fn: seen.append(args) or {'sources': [{'id': 'x'}]})
     assert [a['product_ref'] for a in seen] == ['Wireless Headphones', 'Bluetooth Speaker']
+
+
+@pytest.mark.parametrize('ref,query,browsed', [('蓝芽音箱', '是否防水', '蓝牙音箱'), ('', '订单里的支架能放多大的电脑', '笔记本支架'), ('SKU-999', '材质', None)])
+def test_unknown_product_name_falls_back_to_its_category(monkeypatch, ref, query, browsed):
+    from src import experts, knowledge
+    store = knowledge.KnowledgeStore.__new__(knowledge.KnowledgeStore)
+    monkeypatch.setattr(store, 'categories', lambda kind='': ['蓝牙音箱', '笔记本支架', '无线耳机'], raising=False)
+    monkeypatch.setattr(store, 'browse', lambda category: {'knowledge': True, 'sources': [{'id': category}], 'message': ''}, raising=False)
+    monkeypatch.setattr(store, 'search', lambda **kwargs: {'knowledge': True, 'sources': [], 'message': '请提供准确商品名称、型号或编号。'}, raising=False)
+    monkeypatch.setattr(knowledge, 'get_knowledge', lambda root=None: store)
+    task = {'query': query, 'knowledge_kind': 'product', 'product_ref': ref, 'depends_on': []}
+    fact = experts.search_knowledge(task, {'results': {}}, lambda name, args, fn: fn(**args))['facts'][0]
+    if browsed:
+        assert fact['sources'] == [{'id': browsed}] and browsed in fact['message']
+    else:
+        assert not fact['sources']
+
+
+def test_unclear_product_name_uses_the_ordered_item_before_the_category():
+    from src.experts import search_knowledge
+    seen = []
+
+    def call(name, args, fn):
+        seen.append((name, args.get('product_ref')))
+        return {'sources': [{'id': 'x'}] if args.get('product_ref') == 'Laptop Stand' else []}
+    task = {'query': '订单1007中的支架能放多大的电脑', 'knowledge_kind': 'product', 'product_ref': '支架', 'depends_on': ['t1']}
+    search_knowledge(task, {'results': {'t1': {'facts': [{'order_id': 1007, 'item': 'Laptop Stand'}]}}}, call)
+    assert seen == [('knowledge_search', '支架'), ('knowledge_search', 'Laptop Stand')]
