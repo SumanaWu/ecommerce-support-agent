@@ -135,7 +135,7 @@ def run(task, state, call):
     from src.knowledge import get_knowledge
     from src.preferences import for_prompt
     from src.runtime_context import active_profile
-    from src.verify import unsupported
+    from src.verify import unsupported, wrong_language
     question = task.get('query') or task['source_text']
     desk, profile = Desk(state, call), active_profile.get()
     # 规划已给出订单或品类时先查好，通常能省去一次模型调用。
@@ -178,9 +178,10 @@ def run(task, state, call):
             problems = ['没有标注资料编号']
         if enabled('verify'):
             problems += unsupported(dialogue.CITE.sub('', text), question + state['message'] + ''.join(desk.evidence))
-        if not text or problems and not revised and not last:
+        language = wrong_language(text, english)
+        if not text or (problems or language) and not revised and not last:
             revised = True
-            messages.append(SystemMessage(content='核对未通过：' + '、'.join(problems[:6] or ['回答为空']) + '。请重写完整回答，删除或改正没有依据的说法，资料编号只能用工具结果里的id。'))
+            messages.append(SystemMessage(content='核对未通过：' + '、'.join([*language, *problems][:6] or ['回答为空']) + '。请重写完整回答，删除或改正没有依据的说法，资料编号只能用工具结果里的id。'))
             continue
         unproven = [p for p in problems if p not in {'没有标注资料编号', '引用了没有提供的资料'}]
         if unproven:

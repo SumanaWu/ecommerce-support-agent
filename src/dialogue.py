@@ -101,8 +101,9 @@ def compose(question, facts, history=None, focus=None):
     from src.context import answer_budget, estimate, estimate_messages, fit_history
     from src.preferences import for_prompt
     from src.runtime_context import active_profile
-    from src.verify import unsupported
+    from src.verify import unsupported, wrong_language
     profile = active_profile.get()
+    english = response_language(question, profile) == 'en'
     evidence, index = numbered_sources(facts)
     knowledge = '"knowledge": true' in json.dumps(facts)
     dated = '"url"' in json.dumps(facts)
@@ -134,9 +135,11 @@ def compose(question, facts, history=None, focus=None):
                 if attempt == 0:
                     messages.append(SystemMessage(content='内部回答格式或来源校验失败，并非用户报告的问题。请重新生成仅含answer、source_ids、insufficient的合法JSON；source_ids只能使用上面资料提供的id，资料不足则insufficient=true。不得添加新的事实或工具操作。校验问题：' + str(exc)[:200]))
                     continue
-                english = response_language(question, profile) == 'en'
                 return Answer('Could not generate a verifiable answer from the supplied documents. Please retry.' if english else '本次未能生成可核验的资料回答，请重试。'), usage
         problems = unsupported(re.sub(r'\[[0-9a-f-]{36}\]', '', answer), known) if enabled('verify') else []
+        if attempt == 0 and (language := wrong_language(answer, english)):
+            messages += [AIMessage(content=raw), SystemMessage(content='语言核对未通过：' + language[0] + '。请按原来的输出格式重写，内容不变。')]
+            continue
         if problems:
             logger.info('answer claims without evidence (%d/2): %s', attempt + 1, problems[:6])
         if problems and attempt == 0:
@@ -144,7 +147,7 @@ def compose(question, facts, history=None, focus=None):
                 + '。请按原来的输出格式重写回答，删除或改正这些说法，其余内容保持不变。')]
             continue
         if problems:
-            answer += ('\n\nNote: I could not confirm the following in the available records: ' if response_language(question, profile) == 'en' else '\n\n提示：以下说法未能在现有资料中核实，请以原文或订单记录为准：') + ', '.join(problems[:4])
+            answer += ('\n\nNote: I could not confirm the following in the available records: ' if english else '\n\n提示：以下说法未能在现有资料中核实，请以原文或订单记录为准：') + ', '.join(problems[:4])
         break
     result = Answer(checked_reply('\n\n'.join([answer, *sources])))
     result.insufficient = insufficient

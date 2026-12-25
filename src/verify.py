@@ -14,6 +14,16 @@ DONE = re.compile(r'已(?:经)?(?:成功)?(?:为|帮|替|给)(?:您|你)[^，。
     r"\bI(?:'ve| have) (?:already |successfully )?(?:submitted|processed|cancell?ed|refunded|paid|created|arranged|changed)\b", re.I)
 
 
+def wrong_language(answer, english):
+    """回答没有使用要求的语言时返回改写要求；文档名、型号等少量夹杂不算。"""
+    chinese, letters = len(re.findall(r'[\u4e00-\u9fff]', answer)), len(re.findall(r'[A-Za-z]', answer))
+    if english and chinese > letters * .5:
+        return ['the answer must be written in English']
+    if not english and letters > 60 and chinese < letters * .1:
+        return ['回答必须使用中文']
+    return []
+
+
 def number(text):
     text = text.lower().replace(',', '')
     if text in _WORDS:

@@ -91,3 +91,22 @@ def test_library_outage_is_disclosed(svc, monkeypatch):
 def test_suggestions_are_plain_messages():
     body, items = advisor.split_suggestions('先排查。\n- **下一步：** “帮我申请1001的退款”\nNext: Track order 1002\n下一步：多余的一条')
     assert body == '先排查。' and items == ['帮我申请1001的退款', 'Track order 1002']
+
+
+def test_answer_in_the_wrong_language_is_rewritten(svc, monkeypatch):
+    monkeypatch.setattr(svc.knowledge, 'search', lambda **kwargs: {'knowledge': True, 'sources': [SOURCE]})
+    monkeypatch.setattr(svc.knowledge, 'categories', lambda kind='': ['无线耳机'])
+    model = Model('请先检查蓝牙连接，再决定是否申请退款[S1]。', 'Check the Bluetooth connection first, then decide [S1].')
+    monkeypatch.setattr(dialogue, 'get_llm', lambda: model)
+    install_plan(monkeypatch, {**task('advisor.consult', [1001]), 'source_text': 'The headphones crackle'})
+    reply = svc.chat('customer_a', 'one', 'The headphones from order 1001 crackle, what now?')['reply']
+    assert reply.startswith('Check the Bluetooth') and 'must be written in English' in str(model.seen[-1])
+
+
+def test_language_check_allows_names_and_short_answers():
+    from src.verify import wrong_language
+    assert not wrong_language('No. The webcam (1080p摄像头) does not support 4K video or Windows Hello.', True)
+    assert not wrong_language('SKU-006 为 USB-C 有线连接，87 键，型号 SIM-02-01，Mechanical Keyboard。', False)
+    assert not wrong_language('PayPal', False)
+    assert wrong_language('订单 1001 已签收，可以申请退款。', True)
+    assert wrong_language('The order has been delivered and it can be refunded once you confirm the request in the page.', False)
