@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from src.capabilities import CAPABILITIES, available, enabled, planner_guide
 from src.errors import ServiceError
 from src.llm import as_text, call_model, extract_usage, get_llm, sum_usage
+from src.preferences import CATEGORIES
 
 logger = logging.getLogger('support_agent.planning')
 MAX_ATTEMPTS = 4
@@ -146,7 +147,7 @@ __GUIDE__
 2. 付款、退款、工单必须有客户本轮明确意愿。“不要、先别、只查、如果可以吗”只查询不准备。金额、付款方式和最后确认由界面处理，不要追问。
 3. 订单号从本轮原文或上下文里唯一的指代得到。申请退款没给订单号且没有唯一指代时，仍规划refund.prepare且targets留空让客户选单，不要CLARIFY。
 4. 查订单详情或泛问某订单情况：order.details加payment.status。只问物流或付款就只查那一项。
-5. 平台政策、退货期限、到账、配送、投诉渠道、某个具体商品的规格一律knowledge.search，再用answer.explain依赖它作答，不能凭常识回答。只说品类、没有指定商品（有哪些款、有哪些容量、有没有支持某功能的）用advisor.consult。多个独立问题拆成多个检索。询问全部政策时query写“全部政策概览”。
+5. 平台政策、退货期限、到账、配送、投诉渠道、某个具体商品的规格一律knowledge.search，再用answer.explain依赖它作答，不能凭常识回答。只说品类、没有指定商品（有哪些款、有哪些容量、有没有支持某功能的），以及想买、想换、请你推荐某类商品时用advisor.consult，不能凭常识推荐。多个独立问题拆成多个检索。询问全部政策时query写“全部政策概览”。
 6. 比较、计算、因果判断用answer.explain依赖所需查询；证据不足也要如实说明，不额外查无关订单。
 7. 付款成功后再查资格：payment.prepare，然后refund.check依赖它。条件已签收才退：order.shipment，然后refund.prepare带order_status eq delivered。
 8. 正式投诉或明确要人工才用escalate.ticket。问怎么投诉、问已有工单进度、情绪抱怨、拒绝人工都不建工单；问投诉渠道用knowledge.search。
@@ -168,6 +169,8 @@ _NOT = r"(?:不要|不想要?|先别|别|不用|无需|不必|不需要|没有?�
 _KIND = {'refund.prepare': r'(?:退款|退钱|退货|refund)', 'payment.prepare': r'(?:付款|支付|付钱|付|\bpay)'}
 _ASK = {'refund.prepare': r'(?:申请|帮我|给我|办理)[^，。？?]{0,8}(?:退款|退钱|退货|退了)|request (?:a )?refund|refund (?:order|it|me|my)',
     'payment.prepare': r'(?:先|帮我|帮忙|替我|给我|用\S{1,6})[^，。？?不别]{0,6}付|\bpay (?:for|order|it)|prepare payment'}
+
+_SHOPPING = re.compile(r'想(?:要)?(?:买|换|入手|挑|选)|推荐|怎么(?:选|挑)|哪(?:款|种|个)(?:更|比较)?(?:好|合适)|\b(?:recommend|looking for|want to buy|which .{0,20} should i)\b', re.I)
 
 
 def explicit_orders(message):
@@ -261,6 +264,8 @@ def doubts(plan, message):
         only = None if asked else re.search(r'只(?:是)?(?:查|看|问|想知道|列)|仅查|(?:just|only) (?:check|tell|look)', message, re.I)
         if negated or only:
             issues.append(f'原文有“{(negated or only)[0]}”，请确认客户是否真的要求{task.operation}订单{task.targets or ""}；没有明确办理意愿就改为查询')
+    if plan.action == 'DIRECT' and enabled('advisor') and _SHOPPING.search(message) and any(re.search(p, message, re.I) for _, p in CATEGORIES):
+        issues.append('客户想选购商品，请用advisor.consult查本平台的商品目录，不要凭常识推荐')
     if plan.action == 'PLAN' and not any(t.operation == 'order.list' or t.target_from for t in plan.tasks):
         covered = {i for t in plan.tasks for i in t.targets}
         products = [t.product_ref.lower() for t in plan.tasks if t.product_ref]

@@ -176,3 +176,11 @@ def test_english_facts_and_ticket_receipt_contain_no_chinese():
         'results': {'t1': {'status': 'succeeded', 'facts': [{'ticket_id': 'abc', 'message': '已生成本地待处理工单 #abc。'}], 'trace': []}}}
     reply = response(state)['reply']
     assert '#abc' in reply and not re.search('[\u4e00-\u9fff]', reply)
+
+
+def test_shopping_advice_must_use_the_catalog():
+    from src.planning import Plan, doubts
+    direct = Plan(action='DIRECT', answer='可以选垂直鼠标。')
+    assert doubts(direct, '手腕疼，想换个鼠标，有什么建议？')
+    assert not doubts(direct, '鼠标是什么？')
+    assert not doubts(direct, '谢谢，不用推荐了')
