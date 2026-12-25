@@ -152,7 +152,7 @@ def run_scenarios(args, recorder, root, live):
     from src.backend.seed import seed
     from src.knowledge import get_knowledge
     from src.service import SupportService
-    scenarios = json.loads((HERE / 'quality_scenarios.json').read_text())
+    scenarios = json.loads(args.scenarios.read_text())
     if args.only:
         scenarios = [s for s in scenarios if any(s['id'].startswith(p) or s['category'] == p for p in args.only)]
     shard, shards = map(int, args.shard.split('/'))
@@ -269,6 +269,7 @@ def main():
     parser.add_argument('--data', type=Path, default=HERE.parent / 'data', help='已导入知识库的数据目录，只读')
     parser.add_argument('--env', type=Path, default=HERE.parent / '.env', help='DeepSeek 配置文件')
     parser.add_argument('--only', nargs='+', help='场景编号前缀或分类')
+    parser.add_argument('--scenarios', type=Path, default=HERE / 'quality_scenarios.json', help='场景文件')
     parser.add_argument('--repeats', type=int, default=1)
     parser.add_argument('--jobs', type=int, default=1, help='并行进程数')
     parser.add_argument('--shard', default='0/1', help=argparse.SUPPRESS)
@@ -277,16 +278,17 @@ def main():
     parser.add_argument('--dry-run', action='store_true', help='只校验场景文件，不调用模型')
     args = parser.parse_args()
     args.report, args.env, live, code = args.report.resolve(), args.env.resolve(), args.data.resolve(), args.code_root.resolve()
+    args.scenarios = args.scenarios.resolve()
     if args.dry_run:
-        scenarios = json.loads((HERE / 'quality_scenarios.json').read_text())
+        scenarios = json.loads(args.scenarios.read_text())
         assert len({s['id'] for s in scenarios}) == len(scenarios)
         print(f"{len(scenarios)} 个场景，{sum(len(s['turns']) for s in scenarios)} 轮；{len(json.loads((HERE / 'memory_cases.json').read_text()))} 条记忆标注；未调用 API")
         return
     if args.merge:
         records = [r for path in args.merge for r in json.loads(path.read_text())['records']]
-    elif args.jobs > 1:
+    elif args.jobs > 1 and not args.memory:
         parts = [args.report.with_suffix(f'.part{i}.json') for i in range(args.jobs)]
-        command = [sys.executable, '-B', __file__, '--code-root', str(code), '--data', str(live), '--env', str(args.env.resolve()), '--repeats', str(args.repeats)]
+        command = [sys.executable, '-B', __file__, '--code-root', str(code), '--data', str(live), '--env', str(args.env.resolve()), '--repeats', str(args.repeats), '--scenarios', str(args.scenarios.resolve())]
         if args.only:
             command += ['--only', *args.only]
         workers = [subprocess.Popen([*command, '--report', str(p), '--shard', f'{i}/{args.jobs}']) for i, p in enumerate(parts)]
