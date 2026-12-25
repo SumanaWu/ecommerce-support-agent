@@ -28,9 +28,9 @@ CATEGORIES = [('耳机', r'耳机|headphones?|headsets?'), ('降噪耳塞', r'�
     ('台灯', r'台灯|desk lamps?'), ('笔记本支架', r'支架|laptop stands?'), ('保温杯', r'保温杯|thermos'), ('空气净化器', r'净化器|purifiers?'), ('空气炸锅', r'炸锅|air fryers?')]
 _DIGITS = {c: i for i, c in enumerate('零一二三四五六七八九')} | {'两': 2}
 
-SIGNAL = re.compile(r'记住|记得|以后|今后|从今|平时|平常|通常|一般|一向|习惯|喜欢|偏好|偏爱|始终|总是|一直|长期|忘记|忘掉|不要再|别再|删掉|取消.{0,8}(?:偏好|设置|语气|记忆)|预算|关注|常买|'
-    r'\b(?:always|usually|normally|typically|prefer|remember|forget|from now on|going forward|habit|like|favou?rite|budget)\b', re.I)
-EXPLICIT = re.compile(r'记住|以后(?!\s*(?:还|能|再说|可以|怎))|今后|从今|始终|(?:长期|默认)[^，。]{0,12}(?:改|设|为|用)|(?:改|设|存)[^，。]{0,4}长期|\b(?:always|remember|from now on|going forward)\b', re.I)
+SIGNAL = re.compile(r'记住|记得|记一?下|记着|以后|今后|往后|日后|每次|从今|平时|平常|通常|一般|一向|习惯|喜欢|偏好|偏爱|始终|总是|一直|长期|忘记|忘掉|不要再|别再|删掉|取消.{0,8}(?:偏好|设置|语气|记忆)|预算|关注|常买|'
+    r'\b(?:always|usually|normally|typically|prefer|remember|forget|from now on|going forward|habit|like|favou?rite|budget|keep in mind|in (?:the )?future|every time|each time)\b', re.I)
+EXPLICIT = re.compile(r'记住|记一?下|记着|往后|日后|每次都|以后(?!\s*(?:还|能|再说|可以|怎))|今后|从今|始终|(?:长期|默认)[^，。]{0,12}(?:改|设|为|用)|(?:改|设|存)[^，。]{0,4}长期|\b(?:always|remember|from now on|going forward|keep in mind|in (?:the )?future|every time)\b', re.I)
 TEMPORARY = re.compile(r'这一?次|本次|这回|今天先|暂时|只是(?:今天|现在)|不要(?:保存|记住)|别(?:保存|记住)|不(?:要)?(?:修?改)[^，。]{0,4}长期|\b(?:this time|for now|just once|today only)\b', re.I)
 OTHERS = re.compile(r'朋友|同事|同学|老板|客户他|我(?:妈|爸|哥|姐|弟|妹|老公|老婆|妻子|丈夫|孩子|女儿|儿子|家人|奶奶|爷爷)|(?<!其)他(?:们)?(?!的话)|她|送给|\b(?:my (?:friend|mom|mother|dad|father|wife|husband|colleague|boss|son|daughter)|he|she|they|his|her)\b', re.I)
 
@@ -95,7 +95,7 @@ def _clause(message, evidence):
 def refine(candidates, message):
     """核对模型提取的候选，返回 (采用, 放弃及原因)。"""
     accepted, dropped = {}, []
-    remembered = re.search(r'记住|\bremember\b', message, re.I) and not re.search(r'(?:不要|别|不用)记住', message)
+    remembered = re.search(r'记住|记一?下|记着|\bremember\b', message, re.I) and not re.search(r'(?:不要|别|不用)记', message)
     for item in candidates:
         clause = _clause(message, item['evidence'])
         if item['operation'] == 'set':
@@ -170,6 +170,9 @@ def for_prompt(profile):
 _PROMISE = re.compile(r"记住|记下|补记|保存|之后|以后|今后|往后|下次|接下来|优先|\b(?:remember|noted?|saved?|from now on|going forward|next time|in (?:the )?future|I'll (?:keep|use|make|prioriti[sz]e))\b", re.I)
 _CLAIM = re.compile(r"^(?!.*(?:[不没无别？?吗]|n't|\bnot\b)).*(?:(?:已经?|会|我|帮你|为你)[^，。！？]{0,6}(?:记住|记下|保存)|\bI(?:'ll|'ve| will| have)? (?:remember|noted|saved))", re.I)
 
+# 没有保存却承诺今后一直这样做。
+_FUTURE = re.compile(r'(?:以后|往后|今后|日后|之后)[^，。！？]{0,12}(?:尽量|都会|都用|都按|都先|会用|会先|保持)|\b(?:from now on|going forward)\b', re.I)
+
 
 def outcomes(candidates, rows, required, english=False):
     """每条候选实际有没有生效，用一句话说明。rows 是写入后的偏好。"""
@@ -199,6 +202,6 @@ def honest(answer, notes, english=False):
     if notes:
         kept = [s for s in re.findall(r'[^。！？!?\n]+[。！？!?]?|\n+', answer) if not _PROMISE.search(s)] if not english else [s for s in re.findall(r'[^.!?\n]+[.!?]*\s*|\n+', answer) if not _PROMISE.search(s)]
         return '\n\n'.join(p for p in [''.join(kept).strip(), (' ' if english else '').join(notes)] if p)
-    if any(_CLAIM.search(s) for s in re.split(r'(?<=[。！!.])|\n', answer)):
+    if any(_CLAIM.search(s) or _FUTURE.search(s) for s in re.split(r'(?<=[。！!.])|\n', answer)):
         return answer.rstrip() + ('\n\nThis was not saved as a long-term preference; it only applies to this conversation.' if english else '\n\n这句话没有保存为长期偏好，只在当前会话里有效。')
     return answer

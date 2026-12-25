@@ -186,3 +186,16 @@ def test_reply_does_not_claim_memory_when_nothing_was_saved(svc, monkeypatch):
     result = spoken(svc, monkeypatch, '请记住我叫小王', '好的小王，我记住了。')
     assert '没有保存为长期偏好' in result['reply']
     assert spoken(svc, monkeypatch, '密码是1', '我不会记住密码。', request='p')['reply'] == '我不会记住密码。'
+
+
+@pytest.mark.parametrize('message', ['记一下，往后跟我说话都简短点', '日后回复请都用英文', '每次都先告诉我结论', 'In future, keep your answers short.', 'Keep in mind that I want tables.'])
+def test_lasting_wording_reaches_the_memory_agent_as_explicit(message):
+    from src.preferences import EXPLICIT, SIGNAL
+    assert SIGNAL.search(message) and EXPLICIT.search(message)
+
+
+def test_future_promises_without_a_saved_preference_are_corrected():
+    from src.preferences import honest
+    assert '没有保存为长期偏好' in honest('好的，以后尽量简短。', [])
+    assert 'was not saved' in honest("Got it, I'll keep it short from now on.", [], english=True)
+    assert honest('订单会保留，以后还能查到。', []) == '订单会保留，以后还能查到。'
