@@ -114,16 +114,13 @@ def test_confirmation_failure_does_not_create_ticket(svc, monkeypatch):
 
 
 def test_ui_main_reply_and_sources(svc, monkeypatch):
-    from pathlib import Path
-    from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr('src.service.SupportService', lambda: svc)
+    from tests.helpers import open_app, say, shown
     monkeypatch.setattr(dialogue, 'search_web', lambda query: {'sources': [{'title': '天气来源', 'url': 'https://example.com/weather', 'content': '预报', 'retrieved_at': '2026-11-06T12:00:00Z'}]})
-    monkeypatch.setattr(dialogue, 'compose', lambda *a: ('查询到了天气预报 ☀️', {}))
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'), default_timeout=15).run()
-    app.chat_input[0].set_value('北京天气').run()
-    assert not app.exception and not app.chat_input[0].disabled
-    assert any(c.value == '主对话层' for c in app.caption)
-    assert any('[天气来源](https://example.com/weather)' in m.value for m in app.markdown), [m.value for m in app.markdown]
+    monkeypatch.setattr(dialogue, 'compose', lambda *a: ('查询到了天气预报', {}))
+    app = say(open_app(service=svc, monkeypatch=monkeypatch), '北京天气')
+    assert not app.chat_input[0].disabled
+    assert '查询到了天气预报' in shown(app)
+    assert '[天气来源](https://example.com/weather)' in shown(app)
 
 
 @pytest.mark.parametrize('base', ['https://api.deepseek.com', 'https://api.deepseek.com/v1/'])

@@ -160,3 +160,29 @@ def test_memory_api(svc, monkeypatch):
     assert client.put('/users/customer_a/memories/unknown', json={'value': 'x'}).status_code == 400
     assert client.put('/users/bad user/memories/detail', json={'value': 'x'}).status_code == 400
     assert client.get('/users/customer_b/memories').json()['items'] == []
+
+
+def spoken(svc, monkeypatch, message, answer, *candidates, request='r'):
+    from src import orchestrator
+    from tests.helpers import install_plan
+    install_plan(monkeypatch, action='DIRECT', answer=answer)
+    monkeypatch.setattr(orchestrator, 'extract_memory', lambda text: (list(candidates), {}))
+    return svc.chat('customer_a', 'one', message, request_id=request)
+
+
+def test_reply_states_the_real_outcome_instead_of_the_models_promise(svc, monkeypatch):
+    seen = dict(key='detail', value='详细', origin='observed', operation='set', evidence='喜欢详细')
+    result = spoken(svc, monkeypatch, '我平时喜欢详细一点', '好的，我记住了。之后我会说得更清楚。', seen)
+    assert '我记住了' not in result['reply'] and '之后我会' not in result['reply']
+    assert '先观察：回答详略“详细”（1/3）' in result['reply'] and '再出现2次' in result['reply']
+    budget = dict(key='shopping_budget', value='耳机≤500元', origin='explicit', operation='set', evidence='预算500元')
+    result = spoken(svc, monkeypatch, '请记住耳机预算500元', '好的，之后会优先推荐这个价位的款式。', budget, request='b')
+    assert result['reply'].startswith('已记住：购物预算“耳机≤500元”。') and '没有商品价格' in result['reply'] and '优先推荐' not in result['reply']
+    forget = dict(key='shopping_budget', value='已撤销', origin='explicit', operation='forget', evidence='忘记预算')
+    assert spoken(svc, monkeypatch, '忘记预算', '好的。', forget, request='f')['reply'].endswith('已忘记：购物预算。')
+
+
+def test_reply_does_not_claim_memory_when_nothing_was_saved(svc, monkeypatch):
+    result = spoken(svc, monkeypatch, '请记住我叫小王', '好的小王，我记住了。')
+    assert '没有保存为长期偏好' in result['reply']
+    assert spoken(svc, monkeypatch, '密码是1', '我不会记住密码。', request='p')['reply'] == '我不会记住密码。'

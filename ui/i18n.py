@@ -1,210 +1,240 @@
-"""Presentation-only translations; stored business data and messages stay unchanged."""
+"""界面文案的英文翻译。只翻译界面文字，客户原话、业务数据和资料原文保持不变。"""
 import streamlit as st
 
-EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Ecommerce Support Assistant
-订单与售后 · 多专家协作 · 客户记忆|Orders and after-sales · Agent collaboration · Customer memory
-本地模拟环境：支付与退款仅修改样例数据。|Local simulation: payments and refunds only update sample data.
+from src.preferences import ENGLISH
+from src.receipts import EN as RECEIPT_EN
+
+EN = RECEIPT_EN | ENGLISH | dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders & After-sales Assistant
+本地模拟，不会真的扣款或退款|Local simulation. No real money moves.
+对话|Chat
+资料库|Library
+我的偏好|My preferences
+使用指南|Guide
 客户编号|Customer ID
-会话编号|Session ID
+用来切换演示客户，不是登录。每位客户只能看到自己的订单。|Switches between demo customers; it is not a login. Each customer only sees their own orders.
 新建会话|New conversation
-会话详情|Conversation details
-最近讨论订单|Recent orders
-展示轮次|Displayed turns
-累计模型 Token|Total model tokens
-当前为客户独立对话页面；仅可访问本人订单。客户编号用于本地演示身份切换，并非登录认证。|Only this customer's orders are accessible. Editable IDs simulate identities; they are not authentication.
-客服对话|Support chat
-记忆与客户偏好|Memory and preferences
-平台资料详情|Knowledge library
-使用说明与多轮测试|Guide and acceptance scenarios
-你好，需要什么帮助？|Hello, how can I help?
-可以查询订单、了解平台政策，或告诉我你的长期购物偏好。|Ask about an order, explore policies, or share a lasting shopping preference.
-例如：查询订单 1001 的详情|For example: show details of order 1001
-继续处理|Continue processing
-查看我的全部订单|Show all my orders
+最近的会话|Recent conversations
+{0} 轮对话 · {1}|{0} turns · {1}
+今天想处理哪件事？|What do you need sorted today?
+查订单、问规则、挑商品都可以直接说。付款和退款会先给你一张单子，确认后才办理。|Ask about orders, rules or products in plain words. Payments and refunds are drawn up as a slip first and only go ahead when you confirm.
+{0} 现在到哪了？|Where is order {0} now?
+列出我的全部订单|List all my orders
+{0} 用着有问题，我该怎么处理？|Something is wrong with order {0}. What should I do?
+商品有问题该怎么处理？|What should I do if a product is faulty?
+退货要在几天内申请？|How many days do I have to request a return?
+有哪些空气炸锅，帮我对比一下|Which air fryers are there? Compare them for me
+输入问题，例如：1002 的物流到哪了|Ask a question, for example: where is order 1002?
+先完成上面这一步，再继续提问|Finish the step above before asking something else
+显示更早的 {0} 轮|Show {0} earlier turns
+这条请求还没处理完。|This request has not finished yet.
+继续处理|Continue
+重试|Try again
+放弃|Dismiss
+已放弃。|Dismissed.
+正在理解你的问题|Reading your question
+正在处理：{0}|Working on: {0}
+正在整理结果|Putting the answer together
+理解需求|Understand
+整理回复|Write reply
+另外 {0} 项|{0} more
+订单|Order
+商品|Item
+状态|Status
+金额|Amount
+说明|Note
+付款|Payment
+可退金额|Refundable
+退款进度|Refund
+付款方式|Payment method
+{0} 下单|Ordered {0}
+已下单|Placed
+运输中|In transit
+已签收|Delivered
+订单已取消|This order was cancelled
+付款单|Payment slip
+退款申请单|Refund request
+应付金额|Amount due
+退款金额|Refund amount
+已付款|Paid
+已登记|Recorded
+已取消|Cancelled
+未办理|Not done
+确认付款|Confirm payment
+确认退款|Confirm refund
+取消支付|Cancel payment
+取消本项|Cancel this one
+请选择付款方式|Choose a payment method
+先选择付款方式|Choose a payment method first
+还没有执行，请核对后确认。|Nothing has happened yet. Check the details, then confirm.
+等前面的操作完成后再确认。|You can confirm this once the earlier step is done.
+等前面的操作完成后再核对。|This will be checked once the earlier step is done.
+等前面的步骤确定订单。|Waiting for an earlier step to find the order.
+付款已记录在本地订单。|The payment is recorded on the local order.
+申请已登记，尚不代表到账。|The request is recorded. The money has not arrived yet.
+没有付款。|No payment was made.
+没有提交申请。|No request was submitted.
+这笔没有办理。|This was not processed.
+选择要退款的订单|Choose the orders to refund
+目前没有可以退款的订单|None of your orders can be refunded right now
+另外 {0} 笔现在不能退，查看原因|{0} more cannot be refunded now. See why
 准备所选订单退款|Prepare selected refunds
 取消选单|Cancel selection
-确认付款|Confirm payment
-确认办理|Confirm refund
-取消本项|Cancel this action
-取消支付|Cancel payment
-支付方式|Payment method
-请选择支付方式|Choose a payment method
-选择方式仅准备方案；点击确认付款后才执行。|Choosing a method prepares the action. Only confirmation executes payment.
-请先完成其他必要选择，再按顺序确认。|Complete the required selections, then confirm each action in order.
-等待前一项操作确认或取消。|Waiting for the previous action to be confirmed or cancelled.
-请先完成确认或取消|Please confirm or cancel the pending action
-正在处理|Processing
-任务进度|Task progress
-工具执行轨迹|Tool trace
-办理明细|Action details
-协作处理：|Agents involved: 
-主对话层|Conversation layer
-处理专家：|Agent: 
-已保留原有购物偏好；如需修改，请明确告诉我。|Your saved shopping preference was kept. Explicitly request a change to update it.
-状态：等待前一项处理，尚未核实|Status: waiting for the previous action; not yet verified
-状态：等待前置任务确定订单和处理条件|Status: waiting for prerequisite orders and conditions
-状态：已取消，未支付|Status: cancelled; no payment made
-待确认，尚未执行|Awaiting confirmation; not executed
-查询订单列表|List orders
-查询订单详情|Order details
-查询订单状态|Order status
-查询物流|Shipment status
-查询支付|Payment status
-准备支付|Prepare payment
-准备退款|Prepare refund
-检查退款资格|Refund eligibility
-检索平台资料|Search knowledge
-综合资料|Synthesize evidence
-创建本地工单|Create local ticket
-等待执行|Pending
-已选择|Selected
-已完成|Completed
-处理失败|Failed
-未办理|Rejected
-已跳过|Skipped
-已取消|Cancelled
-等待选择|Awaiting selection
-等待确认|Awaiting confirmation
-订单专家|Order agent
-支付专家|Payment agent
-退款专家|Refund agent
-知识检索|Knowledge search
-系统帮助|System help
-联网搜索|Web search
-本地工单|Local ticket
-退款申请|Refund request
-支付|Payment
-任务|Task
-操作|Operation
-订单|Order
-状态|Status
-依赖|Dependencies
-条件|Conditions
-短期记忆 → 长期记忆|From conversations to lasting preferences
-从已完成的用户对话提取回复与购物偏好；同一偏好的证据按不同请求计数，刷新或重试不增加次数。|Preferences are extracted from completed turns. Refreshing or retrying does not add evidence.
-偏好分类|Preference category
-全部|All
-回复偏好|Response preferences
-购物偏好|Shopping preferences
-记忆状态|Memory status
-当前记忆|Current memories
-已撤销|Revoked
-待转换|Candidates
-长期记忆|Active memories
-待转换的习惯|Preferences under observation
-已保存的长期记忆|Saved preferences
-已撤销的记忆|Revoked preferences
-暂无待转换候选。普通聊天、仅本次要求和手动保存表单不会自动累加为习惯证据。|No candidates. Casual chat, one-off requests and manual forms do not automatically add observations.
-暂无自动提取的长期记忆。|No automatically saved preferences.
-暂无撤销记录。|No revoked preferences.
-当前仍是候选，不作为已生效的长期偏好。|Still a candidate; not used as an active preference.
-已停止使用；旧证据不会自动恢复这条记忆。|No longer used. Old evidence cannot automatically reactivate it.
-用户明确要求，已直接保存，无需累计三次。|Saved from an explicit request; three observations are not required.
-忘记此偏好|Forget this preference
-转换规则与可复制的表达|Rules and examples
-观察路径：出现一次 → 待转换；出现两次 → 继续观察；累计三次 → 转为长期记忆。仅统计模型已提取并保存的同类、同值证据，不是把所有重复文字都计数。|One observation creates a candidate; two remain under observation; three activate it. Only extracted, saved evidence for the same category and value counts.
-已有明确设置或已撤销的偏好，不会被观察记录自动覆盖；涉及业务确认的对话在本轮操作结束后才写入记忆。|Observations do not override explicit or revoked preferences. Memory is written after the entire action flow ends.
-购物偏好生效后，需明确要求修改；临时购买需求不会自动覆盖。|Active shopping preferences require an explicit change. Temporary requests do not override them.
-请记住，我买耳机通常预算在500元以内。|Remember: I usually budget up to 500 yuan for headphones.
-直接保存长期偏好：|Save a lasting preference:
-以后请先给结论再解释，请记住这个回复偏好。|Remember to give the conclusion before the explanation in future replies.
-只对当前回答生效，不应形成永久偏好：|Apply only to this answer:
-这一次请详细解释，不要把它保存为长期习惯。|Explain in detail this time; do not save it as a lasting preference.
-撤销已经保存的偏好：|Revoke a saved preference:
-请忘记关于回答详细程度的长期偏好。|Forget my preference about response detail.
-最近对话的提取与转换记录|Recent extraction records
-已检查（实际状态见上方）|Checked; see current state above
-待写入，可重试原请求|Write pending; retry the original request
-本轮未完成，尚未写入|Turn incomplete; not written yet
-无可用提取记录|No extraction record
-本轮没有长期记忆候选|No memory candidates in this turn
-用户原话|User evidence
-偏好类别|Category
-提炼内容|Extracted preference
-识别方式|Origin
-明确要求|Explicit request
-观察习惯|Observation
-撤销记忆|Revoke memory
-保存或累计证据|Save or count evidence
-处理结果|Result
-当前会话暂无对话。转换记录来自实际请求，不展示虚构的候选。|No conversation yet. Records reflect real requests; no sample candidates are inserted.
-手动保存的客户偏好|Manual preferences
-回答详略|Response detail
-组织方式|Response structure
-回复语言|Response language
-语气风格|Tone
-购物 · 品牌|Shopping · Brand
-购物 · 品类|Shopping · Category
-购物 · 预算|Shopping · Budget
+已选 {0} 笔。这一步只准备申请，下一步逐笔确认。|{0} selected. This only prepares the requests; you confirm each one next.
+处理过程|How this was handled
+还没轮到|not started
+已选单|selected
+完成|done
+没查到|not found
+没有办理|not processed
+跳过|skipped
+你取消了|cancelled by you
+等你选择|waiting for your choice
+等你确认|waiting for your confirmation
+识别长期偏好|Look for lasting preferences
+顾问分析|Advisor
+撰写说明|Write explanation
+读取订单|Read order
+读取订单状态|Read order status
+读取物流|Read shipment
+读取付款|Read payment
+核对退款资格|Check refund eligibility
+检索资料|Search documents
+浏览同类商品|Browse similar products
+联网搜索|Search the web
+准备办理|Prepare action
+执行你的确认|Carry out your confirmation
+读取系统帮助|Read system help
+模型 · 输入 {0}，输出 {1}|Model · {0} in, {1} out
+ · 重试 {0} 次| · {0} retries
+共 {0}，调用模型 {1} 次，输入 {2} token（其中 {3} 来自缓存），输出 {4} token。|{0} in total, {1} model calls, {2} input tokens ({3} from cache), {4} output tokens.
+开发者视图|Developer view
+资料库还是空的|The library is empty
+先停止应用，再运行下面的命令导入资料，完成后重新启动。|Stop the app, run the command below to import documents, then start it again.
+搜索规定、商品、型号或编号|Search rules, products, models or numbers
+清空搜索|Clear search
+分类|Categories
+平台政策|Policies
+商品资料|Products
+{0} 条|{0} entries
+同类都有|All of these
+编号|Number
+以下几条对全部 {0} 份资料都适用，只在这里写一次|These notes apply to all {0} documents, so they are written once here
+找到 {0} 条|{0} found
+没有完全匹配的内容，下面 {0} 条最接近|No exact match. These {0} are the closest
+没有找到相关资料|Nothing found
+换一个更短的词试试，或者直接去对话里提问。|Try a shorter word, or ask in the chat.
+我记得这些，你可以随时改|What I remember, and you can change
+偏好只影响回答方式和选购建议，不会触发付款或退款。|Preferences only shape answers and shopping advice. They never trigger a payment or refund.
+正在使用|In use
+还在观察|Still watching
+需要你确认|Needs your decision
+最近变更|Recent changes
+还没有生效的偏好。可以在对话里说“请记住，以后先说结论再解释”，也可以在下面自己添加。|Nothing is in use yet. Say “remember to give the conclusion first” in the chat, or add one below.
+类似的说法在一段时间内出现 {0} 次才会生效。你也可以现在就决定。|A habit takes effect after it comes up {0} times within a while. You can also decide now.
+你说过：“{0}”|You said: “{0}”
+从你 {0} 次类似的说法里总结：“{1}”|Learned from {0} similar messages: “{1}”
+来自你手动保存的设置|From a setting you saved
+你在这里设置的|You set this here
+你最近 {0} 次提到的是“{1}”：{2}|You recently mentioned “{1}” {0} times: {2}
+很久没有再提到，已经暂停使用。|You have not mentioned this for a long time, so it is paused.
+换成“{0}”|Switch to “{0}”
+保持不变|Keep as is
+还是这样|Still right
+不需要了|No longer needed
+对，记住|Yes, remember it
+不对|Not right
+修改|Change
+忘记|Forget
+撤销|Undo
+保存|Save
+已保存。|Saved.
+已忘记：{0}|Forgotten: {0}
+自己添加一条|Add one yourself
+类别|Category
+例如：品牌A|For example: Brand A
+例如：机械键盘|For example: mechanical keyboard
+例如：耳机 500 元以内|For example: headphones up to 500 yuan
+记住了|remembered
+开始观察|started watching
+改成了|changed to
+确认了|confirmed
+忘记了|forgot
+撤销了上一次变更|undid the last change
+什么话会被记住|What gets remembered
+明确要求，立刻记住|A clear request is remembered at once
+请记住，以后先说结论再解释。|Remember: always give the conclusion first, then explain.
+只对这一次生效，不会保存|This applies once and is not saved
+这一次请详细解释，不要保存成习惯。|Explain in detail this time. Do not save it as a habit.
+忘记已经保存的|Forget something saved
+忘记我的耳机预算。|Forget my headphone budget.
+没有明说要记住的习惯会先观察；替别人提的要求不会记成你的偏好。|Habits you did not ask to save are watched first. Requests made for someone else are never saved as yours.
 联系偏好|Contact preference
-保存客户偏好|Save preferences
-偏好已保存，可跨会话读取。|Preferences saved for future conversations.
-跨会话档案原始数据|Raw customer profile
-简洁，先结论后解释|Concise, conclusion first
-优先站内文字联系|Prefer in-platform text contact
-平台资料|Knowledge library
-虚构平台资料；规则解释不等于本地工具已具备对应办理能力。|Fictional reference material. Explaining a policy does not implement its business rules.
-资料类型|Document type
-平台政策|Platform policies
-商品资料|Product documents
-按标题、商品名称或编号查找资料|Search by title, product name or ID
-分类筛选|Category filter
-清除筛选|Clear filters
-上一页|Previous
-下一页|Next
-查看文档|Open document
-知识库为空，请停止应用后通过目录导入命令导入资料。|The library is empty. Stop the app and run the import command.
-没有符合筛选条件的资料，请调整或清除筛选。|No matching documents. Adjust or clear the filters.
-处理失败：|Processing failed: 
-执行失败：|Execution failed: 
-订单 |Order 
-**订单 |**Order 
- · 金额 | · Amount 
- · 支付**| · Payment**
-待支付金额：|Amount due: 
-支付方式：|Payment method: 
-状态：|Status: 
-已选 |Selected: 
- 笔| orders
-协作任务 · |Tasks · 
-任务 |Task 
-来源原话（|Evidence (
- 条）| records)
-已出现 |Observed 
- 次 / | / 
- 次 · 还差 | times · 
- 次转为长期记忆| more required for activation
-已累计 |Accumulated 
- 次证据，已转为长期记忆。| observations; preference activated.
-观察到的习惯累计 |Activate observed preferences after 
- 次才转为长期记忆；“以后都……”“请记住……”等明确要求可直接保存。| observations. Explicit lasting requests can be saved immediately.
-第 |Observation 
- 次 · | · 
-共 |Total: 
- 份 · 第 | documents · Page 
- 页 · 索引状态：| · Index: 
-分类：|Category: 
- · 版本：| · Version: '''.splitlines())
-
-EN.update({'银行卡 / Card': 'Card', 'Visa卡': 'Visa', '支付宝': 'Alipay', '微信支付': 'WeChat Pay'})
-
-
-def tr(text, language=None):
-    if (language or st.session_state.get('ui_language', '中文')) != 'English' or not isinstance(text, str):
-        return text
-    if text in EN:
-        return EN[text]
-    # Translate template fragments only; user messages and evidence are never passed here.
-    for source in sorted(EN, key=len, reverse=True):
-        text = text.replace(source, EN[source])
-    return text
+只保存在本地，系统没有连接短信或邮件，不会真的发通知。|Saved locally only. No SMS or email is connected, so nothing is sent.
+希望怎样联系你|How should we contact you?
+例如：优先站内文字联系|For example: in-app messages first
+目录|Contents
+账户与身份|Account & identity
+下单与库存|Ordering & stock
+价格与促销|Pricing & promotions
+优惠券|Coupons
+支付与安全|Payment & security
+配送范围|Delivery area
+发货与时效|Dispatch & timing
+地址与改派|Address changes
+签收与验货|Receipt & inspection
+取消订单|Cancellations
+无理由退货|No-reason returns
+质量售后|Quality issues
+退货物流|Return shipping
+换货与维修|Exchange & repair
+发票与凭证|Invoices & proof
+隐私与资料|Privacy & data
+商品描述与兼容|Descriptions & compatibility
+评价与内容|Reviews & content
+客服与争议|Support & disputes
+无线耳机|Wireless headphones
+机械键盘|Mechanical keyboards
+USB-C扩展坞|USB-C hubs
+升降桌|Standing desks
+台灯|Desk lamps
+蓝牙音箱|Bluetooth speakers
+笔记本支架|Laptop stands
+1080p摄像头|1080p webcams
+人体工学鼠标|Ergonomic mice
+降噪耳塞|Noise-cancelling earbuds
+电饭煲|Rice cookers
+电热水壶|Electric kettles
+空气炸锅|Air fryers
+吸尘器|Vacuum cleaners
+空气净化器|Air purifiers
+保温杯|Insulated bottles
+运动背包|Sports backpacks
+瑜伽垫|Yoga mats
+旅行箱|Suitcases
+棉质床单|Cotton sheets
+阅读灯|Reading lights
+手工具套装|Tool sets
+宠物食盆|Pet bowls
+绘画套装|Art sets
+园艺花盆|Planters
+编号只允许1至64位字母、数字、下划线、短横线|IDs may only use 1 to 64 letters, digits, underscores and hyphens
+没能准确理解这次请求。请写明订单号和想做的事，例如“查1002的物流”。|I could not work out this request. Include the order number and what you want, for example “track order 1002”.
+偏好内容需为1至100个字符|A preference needs 1 to 100 characters
+请先完成当前操作的确认或取消|Confirm or cancel the current step first
+确认操作已变化|This step has already changed
+模型服务拒绝了当前密钥，请检查 .env 中的 DEEPSEEK_API_KEY。|The model service rejected the API key. Check DEEPSEEK_API_KEY in .env.
+模型服务账户余额不足，请充值后重试。|The model service account is out of credit. Top it up and try again.
+模型服务繁忙，请稍后重试。|The model service is busy. Please try again shortly.
+模型服务不接受本次请求，请换个说法重试。|The model service refused this request. Try wording it differently.
+服务响应超时，请稍后重试。|The service took too long to respond. Please try again.
+本次处理暂未完成，请稍后重试。|This could not be completed. Please try again shortly.'''.splitlines())
 
 
-def table_rows(rows):
-    labels = {'偏好类别', '识别方式', '操作', '处理结果', '状态'}
-    return [{tr(key): tr(value) if key in labels else value for key, value in row.items()} for row in rows]
+def english():
+    return st.session_state.get('ui_language') == 'English'
 
 
-def localize_format(function=str):
-    language = st.session_state.get('ui_language', '中文')
-    return lambda value: tr(function(value), language)
+def tr(text, *values):
+    """按当前语言返回文案；{0}、{1} 由 values 填入。未收录的内容原样返回。"""
+    template = EN.get(text, text) if english() else text
+    return template.format(*values) if values else template

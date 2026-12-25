@@ -8,6 +8,11 @@ SHOPPING = ('shopping_brand', 'shopping_category', 'shopping_budget')
 NAMES = {'detail': '回答详略', 'format': '内容组织', 'language': '回复语言', 'tone': '语气',
     'shopping_brand': '常选品牌', 'shopping_category': '关注品类', 'shopping_budget': '购物预算'}
 
+ENGLISH = {'回答详略': 'Level of detail', '内容组织': 'Structure', '回复语言': 'Reply language', '语气': 'Tone', '常选品牌': 'Preferred brand',
+    '关注品类': 'Category of interest', '购物预算': 'Budget', '简洁': 'Brief', '详细': 'Detailed', '先结论后解释': 'Conclusion first', '表格': 'Tables',
+    '分步骤': 'Step by step', '列表': 'Bullet points', '英文': 'English', '中文': 'Chinese', '不用表情': 'No emoji', '可用表情': 'Emoji welcome',
+    '友好': 'Friendly', '正式': 'Formal', '自然': 'Casual'}
+
 _NO = r'(?:不|别|勿|无|禁|\bno\b|don.?t|without|avoid)'
 SYNONYMS = {
     'detail': [('简洁', r'简洁|简短|简单|精简|简要|短一[点些]|少说|brief|short|concise|succinct'),
@@ -160,3 +165,40 @@ def effective(profile):
 def for_prompt(profile):
     """交给模型的最小偏好数据：不含证据原话、候选和联系方式。"""
     return {NAMES[key]: item['value'] for key, item in effective(profile).items()}
+
+
+_PROMISE = re.compile(r"记住|记下|补记|保存|之后|以后|今后|往后|下次|接下来|优先|\b(?:remember|noted?|saved?|from now on|going forward|next time|in (?:the )?future|I'll (?:keep|use|make|prioriti[sz]e))\b", re.I)
+_CLAIM = re.compile(r"^(?!.*(?:[不没无别？?吗]|n't|\bnot\b)).*(?:(?:已经?|会|我|帮你|为你)[^，。！？]{0,6}(?:记住|记下|保存)|\bI(?:'ll|'ve| will| have)? (?:remember|noted|saved))", re.I)
+
+
+def outcomes(candidates, rows, required, english=False):
+    """每条候选实际有没有生效，用一句话说明。rows 是写入后的偏好。"""
+    say = (lambda zh, en, *v: en.format(*(ENGLISH.get(x, x) for x in v))) if english else (lambda zh, en, *v: zh.format(*v))
+    notes, saved = [], {r['key']: r for r in rows}
+    for item in candidates:
+        key, row = item['key'], saved.get(item['key'])
+        name = NAMES[key]
+        if item['operation'] == 'forget':
+            notes.append(say('已忘记：{0}。', 'Forgotten: {0}.', name))
+        elif not row or row['status'] == 'revoked':
+            notes.append(say('{0}这一项你之前要求忘记过，这次没有重新保存。想恢复请说“请记住”。', '{0}: you asked me to forget this earlier, so it was not saved again. Say “please remember” to bring it back.', name))
+        elif canonical(key, row['value']) != canonical(key, item['value']):
+            notes.append(say('{0}目前是“{1}”，这次的说法先不改动。想换请说“请记住”。', '{0} is currently “{1}” and stays unchanged. Say “please remember” to switch.', name, row['value']))
+        elif row['status'] == 'active':
+            notes.append(say('已记住：{0}“{1}”。', 'Remembered: {0} “{1}”.', name, row['value'])
+                + (say('现有资料没有商品价格，选购时需要你自己核对。', ' Product documents have no prices, so please check them yourself.') if key == 'shopping_budget' else ''))
+        else:
+            count = min(len(row.get('evidence', [])), required)
+            notes.append(say('先观察：{0}“{1}”（{2}/{3}），类似的说法再出现{4}次才会生效。想马上生效请说“请记住”。', 'Watching: {0} “{1}” ({2}/{3}); it takes effect after {4} more similar mentions. Say “please remember” to apply it now.',
+                name, row['value'], count, required, required - count))
+    return notes
+
+
+def honest(answer, notes, english=False):
+    """是否记住由程序说明：去掉模型对“记住”和今后的承诺，换成实际结果。"""
+    if notes:
+        kept = [s for s in re.findall(r'[^。！？!?\n]+[。！？!?]?|\n+', answer) if not _PROMISE.search(s)] if not english else [s for s in re.findall(r'[^.!?\n]+[.!?]*\s*|\n+', answer) if not _PROMISE.search(s)]
+        return '\n\n'.join(p for p in [''.join(kept).strip(), (' ' if english else '').join(notes)] if p)
+    if any(_CLAIM.search(s) for s in re.split(r'(?<=[。！!.])|\n', answer)):
+        return answer.rstrip() + ('\n\nThis was not saved as a long-term preference; it only applies to this conversation.' if english else '\n\n这句话没有保存为长期偏好，只在当前会话里有效。')
+    return answer

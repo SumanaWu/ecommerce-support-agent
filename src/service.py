@@ -17,7 +17,9 @@ from sqlalchemy import func, select
 from src import telemetry, tools
 from src.backend.db import RequestRecord
 from src.errors import ServiceError, classify
-from src.memory import history_messages
+from src.dialogue import response_language
+from src.memory import MEMORY_OBSERVATIONS_REQUIRED, history_messages
+from src.preferences import honest, outcomes
 from src.payment_methods import PAYMENT_METHODS
 from src.storage import SupportStore
 
@@ -206,6 +208,7 @@ class SupportService:
             else:
                 self.store.apply_memories(user_id, request_id, item['candidates'], created)
                 item['status'] = 'applied'
+            self._tell_memory(user_id, request_id, response)
             self._save(user_id, request_id, response)
         except Exception as exc:
             logger.exception('Memory write postponed: %s', request_id)
@@ -213,6 +216,19 @@ class SupportService:
                 self.store.queue_memory(user_id, request_id, item['candidates'], created, type(exc).__name__)
             except Exception:
                 logger.exception('Memory queue unavailable')
+
+    def _tell_memory(self, user_id, request_id, response):
+        """偏好是否生效以数据库为准。没有业务任务的回复直接写明，其余放在 memory.notes。"""
+        item = response['memory']
+        english = response_language(self._load(user_id, request_id)['input']['message'], self.store.profile(user_id)) == 'en'
+        if item['status'] == 'queued':
+            item['notes'] = ['The preference will be recorded shortly.' if english else '偏好稍后补记，结果可在“我的偏好”查看。']
+        else:
+            item['notes'] = outcomes(item['candidates'], self.store.memories(user_id), MEMORY_OBSERVATIONS_REQUIRED, english)
+        if not response.get('tasks'):
+            for field in ('reply', 'body'):
+                if response.get(field):
+                    response[field] = honest(response[field], item['notes'], english)
 
     def _created(self, user_id, request_id):
         with tools._session() as db:
@@ -233,7 +249,9 @@ class SupportService:
                     candidates = job['candidates'] if job['candidates'] is not None else extract(record['input']['message'])[0]
                     self.store.apply_memories(user_id, request_id, candidates, job['created_at'])
                     if record['response']:
-                        self._save(user_id, request_id, {**record['response'], 'memory': {'status': 'applied', 'candidates': candidates}})
+                        response = {**record['response'], 'memory': {'status': 'applied', 'candidates': candidates}}
+                        self._tell_memory(user_id, request_id, response)
+                        self._save(user_id, request_id, response)
                     self.store.finish_memory_job(job)
                 done += 1
             except Exception as exc:

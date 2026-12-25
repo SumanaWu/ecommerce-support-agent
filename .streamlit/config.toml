@@ -1,7 +1,23 @@
+[client]
+toolbarMode = "minimal"
+
 [theme]
 base = "light"
-primaryColor = "#3867D6"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F5F7FB"
-textColor = "#202B3C"
-font = "sans serif"
+primaryColor = "#0F5C4A"
+backgroundColor = "#F3F6F7"
+secondaryBackgroundColor = "#E4ECEE"
+textColor = "#1B2A29"
+borderColor = "#C6D4D6"
+linkColor = "#0F5C4A"
+codeBackgroundColor = "#E4ECEE"
+font = "'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Segoe UI', sans-serif"
+baseRadius = "5px"
+buttonRadius = "4px"
+
+[theme.sidebar]
+primaryColor = "#F0A67F"
+backgroundColor = "#0F5C4A"
+secondaryBackgroundColor = "#0B4A3B"
+textColor = "#EAF3F0"
+borderColor = "#3B7F6E"
+linkColor = "#FFFFFF"

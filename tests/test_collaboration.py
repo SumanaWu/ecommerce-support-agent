@@ -6,7 +6,7 @@ from src import tools, orchestrator as workflow
 from src.planning import Plan
 from src.service import SupportService
 from tests.test_customer_refunds import svc
-from tests.helpers import act
+from tests.helpers import act, open_app, press, say, shown, slips
 from tests.test_actions import business
 
 
@@ -167,78 +167,51 @@ def test_action_committed_but_response_lost_is_not_repeated(svc, monkeypatch):
     assert tools.get_payment_status(1003)['status'] == 'pending'
 
 def test_mixed_plan_ui_completes_refund_before_payment(svc, monkeypatch):
-    from pathlib import Path
-    from streamlit.testing.v1 import AppTest
     install(monkeypatch, task('refund.prepare', [1001]), task('payment.prepare', [1003]))
-    monkeypatch.setattr('src.service.SupportService', lambda: svc)
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'), default_timeout=15).run()
-    app.chat_input[0].set_value('模拟指令').run()
-    assert not app.exception and app.chat_input[0].disabled
+    app = say(open_app(service=svc, monkeypatch=monkeypatch), '模拟指令')
+    assert app.chat_input[0].disabled
     assert not app.selectbox
-    assert any(b.label == '确认办理' for b in app.button)
-    next(b for b in app.button if b.label == '取消本项').click().run()
-    assert not app.exception and app.chat_input[0].disabled
+    assert any(b.label == '确认退款' for b in app.button)
+    press(app, '取消本项')
+    assert app.chat_input[0].disabled
     assert app.selectbox[0].value is None
     app.selectbox[0].select('wechat_pay').run()
-    assert not app.exception
-    next(b for b in app.button if b.label == '确认付款').click().run()
-    assert not app.exception and not app.chat_input[0].disabled
+    press(app, '确认付款')
+    assert not app.chat_input[0].disabled
     assert tools.get_payment_status(1003)['method'] == 'wechat_pay'
     assert tools.check_refund_eligibility(1001)['eligible']
 
 def test_cancelled_payment_selection_keeps_card_after_restart(svc, monkeypatch):
-    from pathlib import Path
-    from streamlit.testing.v1 import AppTest
     install(monkeypatch, task('refund.prepare', [1001]), task('payment.prepare', [1003]))
-    monkeypatch.setattr('src.service.SupportService', lambda: svc)
-    path = str(Path(__file__).resolve().parents[1] / 'app.py')
-    app = AppTest.from_file(path, default_timeout=15).run()
-    app.chat_input[0].set_value('模拟指令').run()
-    cards = [m.value for m in app.markdown if m.value.startswith('**订单')]
-    assert len(cards) == 2 and '1001' in cards[0] and '1003' in cards[1]
-    assert any(c.value == '状态：等待前一项处理，尚未核实' for c in app.caption)
+    app = say(open_app(service=svc, monkeypatch=monkeypatch), '模拟指令')
+    assert slips(app) == [('refund', 1001, 'pending'), ('payment', 1003, 'waiting')]
+    assert '等前面的操作完成后再核对。' in shown(app)
     assert not app.selectbox
-    next(b for b in app.button if b.label == '取消本项').click().run()
-    cards = [m.value for m in app.markdown if m.value.startswith('**订单')]
-    assert len(cards) == 2 and '1001' in cards[0] and '1003' in cards[1]
-    next(b for b in app.button if b.label == '取消支付').click().run()
-    assert not app.exception
-    cards = [m.value for m in app.markdown if m.value.startswith('**订单')]
-    assert len(cards) == 2 and '1001' in cards[0] and '1003' in cards[1]
-    assert any('订单 1001 · 金额 79.99 · 退款申请' in m.value for m in app.markdown)
-    assert sum('订单 1003 · 金额 34.50 · 支付' in m.value for m in app.markdown) == 1
-    assert any(c.value == '状态：已取消，未支付' for c in app.caption)
+    press(app, '取消本项')
+    assert slips(app) == [('refund', 1001, 'cancelled'), ('payment', 1003, 'choosing')]
+    press(app, '取消支付')
+    assert slips(app) == [('refund', 1001, 'cancelled'), ('payment', 1003, 'cancelled')]
+    assert '79.99' in shown(app) and '34.50' in shown(app) and '没有付款。' in shown(app)
     assert tools.get_payment_status(1003)['status'] == 'pending'
     assert tools.check_refund_eligibility(1001)['eligible']
     restored = SupportService(svc.store.path)
     try:
-        monkeypatch.setattr('src.service.SupportService', lambda: restored)
-        restarted = AppTest.from_file(path, default_timeout=15).run()
-        assert not restarted.exception
-        cards = [m.value for m in restarted.markdown if m.value.startswith('**订单')]
-        assert len(cards) == 2 and '1001' in cards[0] and '1003' in cards[1]
-        assert sum('订单 1003 · 金额 34.50 · 支付' in m.value for m in restarted.markdown) == 1
-        assert any(c.value == '状态：已取消，未支付' for c in restarted.caption)
+        restarted = open_app(service=restored, monkeypatch=monkeypatch)
+        assert slips(restarted) == [('refund', 1001, 'cancelled'), ('payment', 1003, 'cancelled')]
+        assert '没有付款。' in shown(restarted)
     finally:
         restored.close()
 
 
 def test_payment_first_cards_keep_order_through_confirmation(svc, monkeypatch):
-    from pathlib import Path
-    from streamlit.testing.v1 import AppTest
     install(monkeypatch, task('payment.prepare', [1003]), task('refund.prepare', [1001]))
-    monkeypatch.setattr('src.service.SupportService', lambda: svc)
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'), default_timeout=15).run()
-    app.chat_input[0].set_value('模拟指令').run()
-    cards = [m.value for m in app.markdown if m.value.startswith('**订单')]
-    assert len(cards) == 2 and '1003' in cards[0] and '1001' in cards[1]
-    assert not any(b.label == '确认办理' for b in app.button)
+    app = say(open_app(service=svc, monkeypatch=monkeypatch), '模拟指令')
+    assert [s[:2] for s in slips(app)] == [('payment', 1003), ('refund', 1001)]
+    assert not any(b.label == '确认退款' for b in app.button)
     app.selectbox[0].select('paypal').run()
-    next(b for b in app.button if b.label == '确认付款').click().run()
-    assert not app.exception
-    cards = [m.value for m in app.markdown if m.value.startswith('**订单')]
-    assert len(cards) == 2 and '1003' in cards[0] and '1001' in cards[1]
-    assert any(b.label == '确认办理' for b in app.button)
+    press(app, '确认付款')
+    assert slips(app) == [('payment', 1003, 'completed'), ('refund', 1001, 'pending')]
+    assert any(b.label == '确认退款' for b in app.button)
 
 
 def test_status_conditions_use_backend_enumerations():
