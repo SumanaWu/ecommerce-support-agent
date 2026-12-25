@@ -10,8 +10,6 @@ import unicodedata
 import uuid
 from pathlib import Path
 
-from src.preferences import CATEGORIES
-
 
 def normalized(text):
     return ' '.join(unicodedata.normalize('NFKC', text).casefold().split())
@@ -74,10 +72,10 @@ class KnowledgeStore:
         return [row[0] for row in rows if row[0]]
 
     def category_for(self, text):
-        """把口语里的品类（支架、鼠标）对到资料库的品类名；对不上或不唯一时返回空。"""
-        names = self.categories('product')
-        found = {n for n in names if n in text} or {n for _, pattern in CATEGORIES if re.search(pattern, text, re.I) for n in names if re.search(pattern, n, re.I)}
-        return found.pop() if len(found) == 1 else ''
+        """名称互相包含时对到资料库的品类（“支架”对“笔记本支架”）；对不上或不唯一时返回空。意思上的对应由规划模型判断。"""
+        text = text.strip()
+        found = [n for n in self.categories('product') if n in text or len(text) > 1 and text in n]
+        return found[0] if len(found) == 1 else ''
 
     def catalog(self, kind='', category=''):
         """一次返回全部条目的正文分段，供资料库页面连续浏览和顾问按品类对比。"""
@@ -225,7 +223,7 @@ class KnowledgeStore:
                 return {'knowledge':True,'sources':[], 'message':'请提供准确商品名称、型号或编号。', 'candidates':[json.loads(r[1]) for r in matches]}
             product_condition = models.FieldCondition(key='product_id',match=models.MatchValue(value=matches[0][0]))
             conditions.append(product_condition if kind == 'product' else models.Filter(should=[product_condition,models.FieldCondition(key='kind',match=models.MatchValue(value='policy'))]))
-        elif kind == 'product':
+        elif kind == 'product' and category not in self.categories('product'):
             return {'knowledge':True,'sources':[], 'message':'请提供商品名称、型号或编号。'}
         with self.model_lock:
             vector = self.encoder().encode(['query: '+query],normalize_embeddings=True)[0].tolist()

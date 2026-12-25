@@ -146,16 +146,24 @@ class SupportService:
                 rows.append({'session_id': session_id, 'title': json.loads(record.input_data)['message'][:40], 'turns': turns, 'updated_at': last.isoformat()})
         return rows
 
-    @staticmethod
-    def _context(payload):
-        """供规划理解指代的结构化事实：近期订单、已办事项和六轮以前的诉求。"""
+    def _context(self, payload):
+        """供规划理解指代的结构化事实：近期订单、已办事项、六轮以前的诉求和在售品类。"""
         done = [t for t in payload['turns'] if t['status'] == 'completed']
         orders, actions = [], []
         for turn in done:
             for oid in turn.get('recent_order_ids') or []:
                 orders = [o for o in orders if o != oid] + [oid]
             actions += [{k: a[k] for k in ('order_id', 'type', 'status')} for a in turn.get('actions') or [] if a['status'] != 'pending']
-        return {'recent_orders': orders[-8:], 'actions': actions[-6:], 'earlier': [t['user'][:60] for t in done[:-6]][-10:]}
+        return {'recent_orders': orders[-8:], 'actions': actions[-6:], 'earlier': [t['user'][:60] for t in done[:-6]][-10:], 'catalog': self.catalog()}
+
+    def catalog(self):
+        """在售品类，供规划对应客户的说法和界面生成示例；资料库读不到时照常规划。"""
+        from src.knowledge import get_knowledge
+        try:
+            return get_knowledge(str(Path(self.store.path).parent)).categories('product')
+        except Exception as exc:
+            logger.warning('catalog unavailable: %s', type(exc).__name__)
+            return []
 
     def _config(self, user_id, session_id, request_id):
         return {'configurable': {'thread_id': uuid5(NAMESPACE_URL, json.dumps([user_id, session_id, request_id])).hex}, 'recursion_limit': 1000}

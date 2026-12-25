@@ -11,7 +11,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from src.capabilities import CAPABILITIES, available, enabled, planner_guide
 from src.errors import ServiceError
 from src.llm import as_text, call_model, extract_usage, get_llm, sum_usage
-from src.preferences import CATEGORIES
 
 logger = logging.getLogger('support_agent.planning')
 MAX_ATTEMPTS = 4
@@ -78,10 +77,12 @@ class Task(BaseModel):
 
 class Plan(BaseModel):
     model_config = ConfigDict(extra='forbid')
+    about: list[str] = Field(default_factory=list)
     action: Literal['DIRECT', 'CLARIFY', 'PLAN']
     answer: str = ''
     tasks: list[Task] = Field(default_factory=list)
     cannot: list[str] = Field(default_factory=list)
+    general: bool = False
 
     @model_validator(mode='after')
     def check_dependencies(self):
@@ -128,9 +129,10 @@ class Plan(BaseModel):
 PLANNER_PROMPT = '''你是电商客服任务规划器。把客户本轮消息拆成任务，只输出一个JSON对象，不执行业务，不编造状态。
 
 # 输出
-{"action":"DIRECT|CLARIFY|PLAN","answer":"","tasks":[]}
-- DIRECT：问候、闲聊、通用常识、说明能力边界。answer写完整回答，用日常说法，不出现操作名和字段名，tasks为空。
-- CLARIFY：缺少必要信息且系统补不了（如联网查天气却没有城市）。answer写一个问题，tasks为空。
+{"about":[],"action":"DIRECT|CLARIFY|PLAN","answer":"","tasks":[]}
+- about：最先写。客户想了解或选购的商品对应文末“在售品类”里的哪些，写品类原名。客户常用通称、用途、外形、错别字或英文，要按意思对应，例如“听歌戴的”对应无线耳机和降噪耳塞；拿不准就把可能的都写上。只说“1006买的东西”“那单的商品”而看不出是什么时写[]，不要猜；问它的规格或用法时仍要order.details加knowledge.search（knowledge_kind为product），系统会按订单里的商品去查。没问商品、只解释概念或只说偏好时写[]。
+- DIRECT：问候、闲聊、通用常识、说明能力边界。answer写完整回答，用日常说法，不出现操作名和字段名，tasks为空。answer讲的是通用知识（概念、原理、生活常识）而不是问候、本系统或本平台时，加上"general":true，系统会注明不是平台资料。
+- CLARIFY：只在两种情况用：从这句话和上下文完全看不出客户问的是什么；或必要信息系统查不到（如联网查天气却没有城市）。answer写一个问题，并给出两到四个具体选项供客户选，不要让客户去找型号、商品全名或订单号。tasks为空。
 - PLAN：业务、政策、商品或联网问题。answer留空。
 任务字段（默认值不用写）：
 - task_id按t1,t2递增；operation；source_text逐字摘自本轮原文的对应片段。
@@ -143,11 +145,14 @@ PLANNER_PROMPT = '''你是电商客服任务规划器。把客户本轮消息拆
 __GUIDE__
 
 # 规则
+0. 先查再问。客户说得笼统是常态：没说哪一款，就按品类查全部；问的是自己的订单却没给订单号，就先order.list，再用target_from和conditions只查有关的那几笔，最后用answer.explain给出结论；问规则或商品的一般情况不用查订单。查到的内容足以分情况回答时，不要反问。
 1. 保留全部问题、否定、条件和先后顺序。独立的查询可并行；明确要求先后时用depends_on。
 2. 付款、退款、工单必须有客户本轮明确意愿。“不要、先别、只查、如果可以吗”只查询不准备。金额、付款方式和最后确认由界面处理，不要追问。
 3. 订单号从本轮原文或上下文里唯一的指代得到。申请退款没给订单号且没有唯一指代时，仍规划refund.prepare且targets留空让客户选单，不要CLARIFY。
 4. 查订单详情或泛问某订单情况：order.details加payment.status。只问物流或付款就只查那一项。
-5. 平台政策、退货期限、到账、配送、投诉渠道、某个具体商品的规格一律knowledge.search，再用answer.explain依赖它作答，不能凭常识回答。只说品类、没有指定商品（有哪些款、有哪些容量、有没有支持某功能的），以及想买、想换、请你推荐某类商品时用advisor.consult，不能凭常识推荐。多个独立问题拆成多个检索。询问全部政策时query写“全部政策概览”。
+5. 平台政策、退货期限、到账、配送、投诉渠道一律knowledge.search，再用answer.explain依赖它作答，不能凭常识回答。多个独立问题拆成多个检索。没说是哪种商品、答案又可能写在商品说明里（如保修、清洁保养）时，不用问是哪款，knowledge_kind写all。
+   商品问题（about非空）也必须查资料：问规格、限制、用法、保修时，每个品类一个knowledge.search，knowledge_kind为product，客户说了完整商品名、型号或编号就写product_ref，否则category写品类原名，再用answer.explain依赖它们；请你推荐、挑选、对比、列出有哪些款，或按用途、人群、场合找商品时用一个advisor.consult，跨几个品类也只用一个，在query里写明这些品类。
+   客户问的商品不在“在售品类”里时，用DIRECT，第一句说明平台没有这类商品；客户还问了选购、用法等一般知识，就接着简要回答并写"general":true，不编造具体型号的参数和价格。其他情况下资料没有的内容，系统会自动联网补充并注明，不用另加search.web。询问全部政策时query写“全部政策概览”。
 6. 比较、计算、因果判断用answer.explain依赖所需查询；证据不足也要如实说明，不额外查无关订单。
 7. 付款成功后再查资格：payment.prepare，然后refund.check依赖它。条件已签收才退：order.shipment，然后refund.prepare带order_status eq delivered。
 8. 正式投诉或明确要人工才用escalate.ticket。问怎么投诉、问已有工单进度、情绪抱怨、拒绝人工都不建工单；问投诉渠道用knowledge.search。
@@ -165,13 +170,11 @@ __GUIDE__
 '''
 
 QUERY_FIELDS = set(Task.model_fields)
+_LOOKUPS = {'order.list', 'order.details', 'order.status', 'order.shipment', 'payment.status', 'refund.check'}
 _NOT = r"(?:不要|不想要?|先别|别|不用|无需|不必|不需要|没有?说要|don.?t|do not|not to|without)"
 _KIND = {'refund.prepare': r'(?:退款|退钱|退货|refund)', 'payment.prepare': r'(?:付款|支付|付钱|付|\bpay)'}
 _ASK = {'refund.prepare': r'(?:申请|帮我|给我|办理)[^，。？?]{0,8}(?:退款|退钱|退货|退了)|request (?:a )?refund|refund (?:order|it|me|my)',
     'payment.prepare': r'(?:先|帮我|帮忙|替我|给我|用\S{1,6})[^，。？?不别]{0,6}付|\bpay (?:for|order|it)|prepare payment'}
-
-_PRODUCT = re.compile(r'想(?:要)?(?:买|换|入手|挑|选)|(?<!不用)(?<!不要)推荐|怎么(?:选|挑)|[?？]|吗|\b(?:recommend|looking for|want to buy)\b', re.I)
-_CONCEPT = re.compile(r'什么是|是什么|是啥|什么意思|(?:一般|平时|通常)?(?:喜欢|偏好)|\bwhat (?:is|are) an?\b|\bmean\b', re.I)
 
 
 def explicit_orders(message):
@@ -194,11 +197,34 @@ def ticket_status_only(message):
     return bool(ticket and progress and not new_request)
 
 
+def catalog():
+    """资料库里真实的商品品类，由服务在每轮开始时读取；换了商品资料会自动更新。"""
+    from src.runtime_context import active_context
+    return active_context.get().get('catalog') or []
+
+
+def next_id(tasks):
+    used = [int(m[1]) for t in tasks if (m := re.fullmatch(r't(\d+)', str(t.get('task_id'))))]
+    return f't{max(used, default=0) + 1}'
+
+
+def fold(tasks, same):
+    """把同一件事的几个任务并成第一个，并改正其他任务的依赖。"""
+    first, extra = same[0]['task_id'], {t.get('task_id') for t in same[1:]}
+    tasks = [t for t in tasks if t.get('task_id') not in extra]
+    for task in tasks:
+        task['depends_on'] = list(dict.fromkeys(first if i in extra else i for i in task.get('depends_on') or [] if first != task.get('task_id') or i not in extra))
+    return tasks
+
+
 def complete(data, message):
     """补齐只读任务中程序能确定的内容；办理类任务的矛盾留给校验拒绝。"""
     if not isinstance(data, dict):
         raise ValueError('计划必须是对象')
-    data = {k: v for k, v in data.items() if k in {'action', 'answer', 'tasks', 'cannot'} and v is not None}
+    data = {k: v for k, v in data.items() if k in {'about', 'action', 'answer', 'tasks', 'cannot', 'general'} and v is not None}
+    data['general'] = data.get('general') is True and data.get('action') == 'DIRECT'
+    names, about = catalog(), data.get('about')
+    data['about'] = about = [v for v in dict.fromkeys(map(str, about)) if v in names] if isinstance(about, list) else []
     cannot = data.get('cannot')
     data['cannot'] = [str(v).strip()[:40] for v in cannot if str(v).strip()][:5] if isinstance(cannot, list) else []
     tasks = data.get('tasks') or []
@@ -223,6 +249,13 @@ def complete(data, message):
             source = str(task.get('source_text') or '')
             if not source or source not in message:
                 task['source_text'] = message
+            searching = capability.operation == 'knowledge.search'
+            if names and (task.get('category') not in names or searching and task.get('knowledge_kind') == 'policy'):
+                task.pop('category', None)
+            # 只涉及一个品类时，由程序补上，检索和顾问都不必再猜。
+            if len(about) == 1 and not (task.get('category') or task.get('product_ref') or task.get('targets')) and (
+                    capability.operation == 'advisor.consult' or searching and task.get('knowledge_kind') == 'product'):
+                task['category'] = about[0]
             if capability.operation in {'knowledge.search', 'search.web'} and not str(task.get('query') or '').strip():
                 task['query'] = task['source_text'][:128]
         else:
@@ -230,23 +263,38 @@ def complete(data, message):
     # “正式投诉并要求人工”是同一件事：一条消息最多登记一张工单，原文整句留在工单里。
     tickets = [t for t in tasks if t.get('operation') == 'escalate.ticket']
     if len(tickets) > 1:
-        first, extra = tickets[0], {t.get('task_id') for t in tickets[1:]}
-        first.update(source_text=message, reason='complaint' if any(t.get('reason') == 'complaint' for t in tickets) else first.get('reason'))
-        data['tasks'] = tasks = [t for t in tasks if t.get('task_id') not in extra]
-        for task in tasks:
-            task['depends_on'] = list(dict.fromkeys(first['task_id'] if i in extra else i for i in task.get('depends_on') or [] if first['task_id'] != task.get('task_id') or i not in extra))
+        tickets[0].update(source_text=message, reason='complaint' if any(t.get('reason') == 'complaint' for t in tickets) else tickets[0].get('reason'))
+        data['tasks'] = tasks = fold(tasks, tickets)
+    # 同一句选购问题跨几个品类时只问一次顾问，否则会得到几份重复的建议。
+    shopping = [t for t in tasks if t.get('operation') == 'advisor.consult' and not (t.get('targets') or t.get('depends_on') or t.get('target_from'))]
+    involved = list(dict.fromkeys([t['category'] for t in shopping if t.get('category')] + about))
+    if shopping and len({t['source_text'] for t in shopping}) == 1 and max(len(shopping), len(involved)) > 1:
+        shopping[0].update(query=str((shopping[0].get('query') if len(shopping) == 1 else '') or shopping[0]['source_text']) + (f'（涉及品类：{"、".join(involved)}）' if involved else ''), category='')
+        data['tasks'] = tasks = fold(tasks, shopping)
     # “1006买的东西能淋雨吗”：商品名要等订单详情查出来，否则检索不知道是哪件商品。
     details = [t['task_id'] for t in tasks if t.get('operation') == 'order.details' and t.get('task_id')]
     for task in tasks:
-        if details and task.get('operation') == 'knowledge.search' and task.get('knowledge_kind') == 'product' and not (task.get('category') or task.get('depends_on')):
-            if not task.get('product_ref') or explicit_orders(f"{task['product_ref']} {task.get('query')}"):
+        if details and task.get('operation') == 'knowledge.search' and task.get('knowledge_kind') != 'policy' and not task.get('depends_on'):
+            named = str(task.get('product_ref') or '')
+            unnamed = task.get('knowledge_kind') == 'product' and not named and not task.get('category')
+            if unnamed or explicit_orders(f"{named or task['source_text']} {task.get('query')}"):
                 task['depends_on'] = list(details)
     used = {i for t in tasks if t.get('operation') == 'answer.explain' for i in t.get('depends_on') or []}
     loose = [t for t in tasks if t.get('operation') == 'knowledge.search' and t.get('task_id') not in used]
     if loose:
-        number = max([int(m[1]) for t in tasks if (m := re.fullmatch(r't(\d+)', str(t.get('task_id'))))] or [0]) + 1
-        tasks.append({'task_id': f't{number}', 'operation': 'answer.explain', 'intent': 'query', 'depends_on': [t['task_id'] for t in loose],
+        tasks.append({'task_id': next_id(tasks), 'operation': 'answer.explain', 'intent': 'query', 'depends_on': [t['task_id'] for t in loose],
             'source_text': loose[0]['source_text'] if len(loose) == 1 else message})
+    # 同一句话只写一段综合说明，不分几段各说各的。
+    explains = [t for t in tasks if t.get('operation') == 'answer.explain']
+    relied = {i for t in tasks for i in [*(t.get('depends_on') or []), t.get('target_from')]}
+    if len(explains) > 1 and len({t['source_text'] for t in explains}) == 1 and not relied & {t.get('task_id') for t in explains}:
+        explains[-1]['depends_on'] = list(dict.fromkeys(i for t in explains for i in t.get('depends_on') or []))
+        data['tasks'] = tasks = fold(tasks, explains[::-1])
+    # 没给订单号、由程序从全部订单里找出来的，先用一句话说结论，再列订单。
+    listed = {t.get('task_id') for t in tasks if t.get('operation') == 'order.list'}
+    found = [t['task_id'] for t in tasks if t.get('target_from') in listed and t.get('task_id')]
+    if found and all(t.get('operation') in _LOOKUPS for t in tasks):
+        tasks.append({'task_id': next_id(tasks), 'operation': 'answer.explain', 'intent': 'query', 'depends_on': found, 'source_text': message})
     return data
 
 
@@ -271,8 +319,10 @@ def doubts(plan, message):
         only = None if asked else re.search(r'只(?:是)?(?:查|看|问|想知道|列)|仅查|(?:just|only) (?:check|tell|look)', message, re.I)
         if negated or only:
             issues.append(f'原文有“{(negated or only)[0]}”，请确认客户是否真的要求{task.operation}订单{task.targets or ""}；没有明确办理意愿就改为查询')
-    if plan.action in ('DIRECT', 'CLARIFY') and _PRODUCT.search(message) and not _CONCEPT.search(message) and any(re.search(p, message, re.I) for _, p in CATEGORIES):
-        issues.append('客户在问本平台的商品，不要凭常识回答，也不要反问是哪一款：选购推荐或没指明是哪一款时用advisor.consult，问具体某款时用knowledge.search加answer.explain')
+    if plan.action == 'DIRECT' and plan.about:
+        issues.append(f'你判断客户在问在售的{"、".join(plan.about)}，请查资料后回答，不要凭常识；如果客户只是说偏好或问概念，about写[]')
+    elif plan.action == 'CLARIFY':
+        issues.append('反问前再确认一次：客户说的商品按意思能否对应“在售品类”（可以是几个），能不能先查本人订单、政策或整个品类再分情况回答。能查就改成PLAN；确实无从判断才保留CLARIFY，并给出两到四个具体选项')
     if plan.action == 'PLAN' and not any(t.operation == 'order.list' or t.target_from for t in plan.tasks):
         covered = {i for t in plan.tasks for i in t.targets}
         products = [t.product_ref.lower() for t in plan.tasks if t.product_ref]
@@ -300,7 +350,8 @@ def _parse(raw):
 
 def system_prompt():
     from src.dialogue import STYLE
-    return PLANNER_PROMPT.replace('__GUIDE__', planner_guide()) + STYLE
+    names = catalog()
+    return PLANNER_PROMPT.replace('__GUIDE__', planner_guide()) + STYLE + ('\n\n# 在售品类\n' + '、'.join(names[:200]) if names else '')
 
 
 def situation(message, profile):
