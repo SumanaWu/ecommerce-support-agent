@@ -6,6 +6,7 @@ from src import tools, orchestrator as workflow
 from src.planning import Plan
 from src.service import SupportService
 from tests.test_customer_refunds import svc
+from tests.helpers import act
 from tests.test_actions import business
 
 
@@ -88,7 +89,7 @@ def test_cancelled_payment_skips_dependent_query(svc, monkeypatch):
 
 
 def test_query_after_paid_cannot_infer_unpaid_from_placed(svc, monkeypatch):
-    tools.process_payment(1003, 'wechat_pay')
+    act('payment', 1003, method='wechat_pay')
     install(monkeypatch, task('order.details', [1003]), task('payment.status', [1003]))
     result = ask(svc)
     assert '已付款' in result['reply'] and '微信支付' in result['reply']

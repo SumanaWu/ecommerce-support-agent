@@ -1,12 +1,4 @@
 from concurrent.futures import ThreadPoolExecutor
-from src.runtime_context import active_customer
-
-def as_customer(call):
-    token = active_customer.set("customer_a")
-    try:
-        return call()
-    finally:
-        active_customer.reset(token)
 
 import pytest
 from sqlalchemy import select
@@ -14,14 +6,10 @@ from src import tools
 from src.backend.db import get_engine, get_session_factory, Ticket, Refund
 from src.backend.seed import seed
 from src.service import SupportService
+from tests.helpers import act
 
 @pytest.fixture
 def isolated(tmp_path, monkeypatch):
-    from tests.fake_model import DemoChatModel
-    from src import orchestrator, service
-    from src.agents import base
-    monkeypatch.setattr(base, "get_llm", DemoChatModel)
-    monkeypatch.setattr("src.refund_flow.get_llm", DemoChatModel)
     engine = get_engine('sqlite:///' + str(tmp_path/'business.sqlite'))
     tools.configure_db(engine)
     with get_session_factory(engine)() as s:
@@ -76,11 +64,19 @@ def test_complaint_not_classified_by_old_order(isolated):
         assert s.get(Ticket,tid).status=='pending'
 
 
+def attempt(kind, order_id):
+    """并发办理：已被其他线程办完时，准备阶段会直接拒绝。"""
+    try:
+        return act(kind, order_id)['status']
+    except ValueError:
+        return 'refused'
+
+
 def test_concurrent_refund_at_most_one_change(isolated):
     _,engine=isolated
     with ThreadPoolExecutor(max_workers=4) as pool:
-        results=list(pool.map(lambda _:as_customer(lambda: tools.initiate_refund(1001,'test')), range(6)))
-    assert sum(r['success'] for r in results)==1
+        results=list(pool.map(lambda _:attempt('refund', 1001), range(6)))
+    assert results.count('completed')==1
     with get_session_factory(engine)() as s:
         rows=s.scalars(select(Refund).where(Refund.order_id==1001)).all()
         assert len(rows)==1 and rows[0].status=='requested'
@@ -88,18 +84,15 @@ def test_concurrent_refund_at_most_one_change(isolated):
 
 def test_concurrent_payment_at_most_one_change(isolated):
     with ThreadPoolExecutor(max_workers=4) as pool:
-        results=list(pool.map(lambda _:as_customer(lambda: tools.process_payment(1003,'card')), range(6)))
-    assert sum(r['success'] for r in results)==1
+        results=list(pool.map(lambda _:attempt('payment', 1003), range(6)))
+    assert results.count('completed')==1
 
 
 def test_prepared_actions_do_not_modify_business_data(isolated):
-    from src.agents.payment_agent import prepare_payment
-    from src.agents.refund_agent import prepare_refund
-
-    refund = prepare_refund.invoke({'order_id': 1001, 'reason': 'test'})
-    payment = prepare_payment.invoke({'order_id': 1003})
-    assert refund['pending_action']['type'] == 'refund'
-    assert payment['pending_action']['type'] == 'payment'
+    from src.actions import prepare_action
+    refund = prepare_action('customer_a', 'one', 'r', 0, {'type': 'refund', 'order_id': 1001, 'reason': 'test'})
+    payment = prepare_action('customer_a', 'one', 'p', 0, {'type': 'payment', 'order_id': 1003, 'method': 'card'})
+    assert refund['status'] == payment['status'] == 'pending'
     assert tools.check_refund_eligibility(1001)['eligible'] is True
     assert tools.get_payment_status(1003)['status'] == 'pending'
 
@@ -133,20 +126,3 @@ def test_invalid_input_and_ambiguous_route(isolated):
     svc,_=isolated
     for args in [('a/other','one','hi'),('customer_a','one','x'*2001)]:
         with pytest.raises(ValueError):svc.chat(*args)
-
-
-def test_extra_or_unknown_tool_is_rejected(monkeypatch):
-    from langchain_core.tools import tool
-    from src.agents import base
-    from .test_agent_base import FakeLLM,FakeToolCallMessage
-    @tool
-    def echo(value:str)->str:
-        """Echo."""
-        return value
-    fake=FakeLLM([FakeToolCallMessage(tool_calls=[{'name':'unknown','args':{},'id':'1'}]),FakeToolCallMessage(content='done')])
-    monkeypatch.setattr(base,'get_llm',lambda:fake)
-    result=base.run_tool_agent('test','test',[echo],'test')
-    assert 'error' in result['trace'][0]['result']
-    fake=FakeLLM([FakeToolCallMessage(tool_calls=[{'name':'echo','args':{'value':'x','user_id':'customer_b'},'id':'1'}]),FakeToolCallMessage(content='done')])
-    result=base.run_tool_agent('test','test',[echo],'test')
-    assert 'error' in result['trace'][0]['result']

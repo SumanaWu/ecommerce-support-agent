@@ -6,18 +6,19 @@ import pytest
 from src.memory import memory_candidates
 from src.storage import SupportStore
 from src.knowledge import KnowledgeStore, parse_document
+from tests.helpers import day
 
 
 def test_memory_evidence_revocation_and_ordering(tmp_path):
     store = SupportStore(tmp_path/'memory.sqlite')
     item = dict(key='detail',value='详细',origin='observed',operation='set',evidence='详细一点')
     for n in range(3):
-        store.apply_memories('a',str(n),[item],f'2026-01-0{n+1}')
+        store.apply_memories('a',str(n),[item],day(n-9))
     assert store.profile('a')['learned_preferences'][0]['status'] == 'active'
-    store.apply_memories('a','2',[item],'2026-01-03')
+    store.apply_memories('a','2',[item],day(-7))
     assert len(store.memories('a')[0]['evidence']) == 3
     store.forget_memory('a','detail')
-    store.apply_memories('a','new',[item],'2099-01-01')
+    store.apply_memories('a','new',[item],day(1))
     assert not store.profile('a').get('learned_preferences')
     assert store.profile('b') == {}
 

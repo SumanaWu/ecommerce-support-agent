@@ -3,6 +3,7 @@ import pytest
 from src import tools
 from src.backend.db import get_engine, get_session_factory
 from src.backend.seed import seed
+from tests.helpers import act
 
 
 @pytest.fixture(autouse=True)
@@ -51,34 +52,22 @@ def test_refund_eligibility_already_requested():
     assert result["reason_code"] == "REFUND_IN_PROGRESS"
 
 
-def test_initiate_refund_succeeds_when_eligible():
-    result = tools.initiate_refund(1001, "Item not as described")
-    assert result["success"] is True
-    assert result["status"] == "requested"
-    # DB actually changed
-    assert tools.check_refund_eligibility(1001)["eligible"] is False
-
-
-def test_initiate_refund_refuses_when_not_delivered():
-    result = tools.initiate_refund(1002, "Changed my mind")
-    assert result["success"] is False
-    assert result["reason_code"] == "STATUS_NOT_ELIGIBLE"
-
-
 def test_get_payment_status():
     result = tools.get_payment_status(1003)
     assert result["status"] == "pending"
 
 
-def test_process_payment_succeeds_when_pending():
-    result = tools.process_payment(1003, "paypal")
-    assert result["success"] is True
-    assert tools.get_payment_status(1003)["status"] == "paid"
-
-
-def test_process_payment_refuses_when_already_paid():
-    result = tools.process_payment(1001, "card")
-    assert result["success"] is False
+def test_only_confirmed_actions_change_money():
+    """没有绕过确认的直接付款或退款函数。"""
+    assert not hasattr(tools, 'initiate_refund') and not hasattr(tools, 'process_payment')
+    assert act('refund', 1001)['status'] == 'completed'
+    assert tools.check_refund_eligibility(1001)['eligible'] is False
+    assert act('payment', 1003, method='paypal')['status'] == 'completed'
+    assert tools.get_payment_status(1003)['status'] == 'paid'
+    with pytest.raises(ValueError):
+        act('refund', 1002)
+    with pytest.raises(ValueError):
+        act('payment', 1001)
 
 
 def test_business_actions_can_be_rolled_back_with_caller_transaction():
@@ -90,21 +79,11 @@ def test_business_actions_can_be_rolled_back_with_caller_transaction():
     assert tools.get_payment_status(1003)['status'] == 'pending'
 
 
-def test_answer_faq_shipping():
-    answer = tools.answer_faq("shipping")
-    assert "3–5个工作日" in answer
-
-
-def test_answer_faq_fallback():
-    answer = tools.answer_faq("unknown")
-    assert "没有找到" in answer
-
-
-@pytest.mark.parametrize("topic", ["shipping", "return", "cancel", "refund", "contact"])
-def test_answer_faq_contains_three_sample_questions(topic):
-    answer = tools.answer_faq(topic)
-    assert answer.count("问：") == 3
-    assert answer.count("答：") == 3
+def test_system_help_covers_usage_and_does_not_replace_platform_policy():
+    text = tools.system_help()
+    assert text.count('问：') == text.count('答：') >= 12
+    assert '已付款、有可退余额' in text and '以资料库为准' in text
+    assert 'support@example.com' not in text
 
 
 def test_escalate_to_human():

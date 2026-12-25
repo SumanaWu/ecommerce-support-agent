@@ -9,6 +9,7 @@ from src import tools, actions
 from src.backend.db import Order, Payment, Refund, PendingAction
 from src.runtime_context import active_customer
 from src.service import SupportService, ConflictError
+from tests.helpers import act
 from tests.test_actions import business
 
 
@@ -34,15 +35,15 @@ def test_scope_every_tool_and_missing_identity(business):
         result = function(1009)
         assert result['reason_code'] == 'ORDER_NOT_ACCESSIBLE'
         assert 'amount' not in result and 'status' not in result and 'customer_name' not in result
-    assert tools.initiate_refund(1009, 'test')['reason_code'] == 'ORDER_NOT_ACCESSIBLE'
-    assert tools.process_payment(1008, 'card')['reason_code'] == 'ORDER_NOT_ACCESSIBLE'
     token = active_customer.set(None)
     try:
         assert tools.get_order_details(1001)['reason_code'] == 'ORDER_NOT_ACCESSIBLE'
     finally:
         active_customer.reset(token)
-    with pytest.raises(ValueError):
-        actions.prepare_action('customer_b', 'one', 'bad', 0, {'type': 'refund', 'order_id': 1006, 'reason': 'x'})
+    for user, proposal in [('customer_b', {'type': 'refund', 'order_id': 1006, 'reason': 'x'}), ('customer_a', {'type': 'refund', 'order_id': 1009, 'reason': 'x'}),
+            ('customer_a', {'type': 'payment', 'order_id': 1008, 'method': 'card'})]:
+        with pytest.raises(ValueError):
+            actions.prepare_action(user, 'one', 'bad', 0, proposal)
 
 
 @pytest.mark.parametrize('oid,code', [(1001, 'ELIGIBLE'), (1002, 'STATUS_NOT_ELIGIBLE'),
@@ -55,7 +56,7 @@ def test_paid_placed_and_zero_balance(business):
     with tools._session() as session, session.begin():
         session.execute(update(Payment).where(Payment.order_id == 1003).values(status='paid'))
     assert tools.check_refund_eligibility(1003)['eligible']
-    assert tools.initiate_refund(1003, 'x')['success']
+    assert act('refund', 1003)['status'] == 'completed'
     with tools._session() as session, session.begin():
         session.execute(update(Payment).where(Payment.order_id == 1006).values(amount=0))
     assert tools.check_refund_eligibility(1006)['reason_code'] == 'NO_REFUNDABLE_BALANCE'
@@ -254,17 +255,6 @@ def test_chat_recovers_chosen_batch_after_preparation_failure(svc, monkeypatch):
     recovered = ask(svc, '退款', request='select')
     assert recovered['status'] == 'awaiting_confirmation'
     assert [a['order_id'] for a in recovered['actions']] == [1001, 1006]
-
-
-def test_refund_intent_is_conservative(monkeypatch):
-    from src.refund_flow import parse_intent, explicit_orders
-    from langchain_core.messages import AIMessage
-    class Model:
-        def invoke(self, text):
-            return AIMessage(content='not JSON')
-    monkeypatch.setattr('src.refund_flow.get_llm', Model)
-    assert parse_intent('不要退款')[0] == 'unclear'
-    assert explicit_orders('退款1001到1003和1006和1001') == [1001, 1002, 1003, 1006]
 
 
 def test_ui_refund_preview_and_expand(svc, monkeypatch):

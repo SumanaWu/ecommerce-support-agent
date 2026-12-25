@@ -7,7 +7,6 @@ import uuid
 from decimal import Decimal
 from src.runtime_context import active_customer
 from src.payment_methods import PAYMENT_METHODS
-from functools import lru_cache
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 
@@ -131,18 +130,6 @@ def check_refund_eligibility(order_id: int) -> dict:
         return refund_eligibility(s, order_id)
 
 
-def initiate_refund(order_id: int, reason: str) -> dict:
-    """申请本地样例退款；工具内重查规则，用条件更新避免同订单重复申请。"""
-    with _session() as s:
-        try:
-            result = _initiate_refund(s, order_id, reason)
-        except IntegrityError:
-            s.rollback()
-            return {"success": False, "order_id": order_id, "reason": "A refund is already requested."}
-        s.commit()
-        return result
-
-
 def _initiate_refund(s, order_id: int, reason: str) -> dict:
     """Apply a refund within the caller's transaction, without committing it."""
     order = owned_order(s, order_id)
@@ -179,14 +166,6 @@ def get_payment_status(order_id: int) -> dict:
         }
 
 
-def process_payment(order_id: int, method: str) -> dict:
-    """仅把本地 pending 支付状态改为 paid；不连接支付网关。"""
-    with _session() as s:
-        result = _process_payment(s, order_id, method)
-        s.commit()
-        return result
-
-
 def _process_payment(s, order_id: int, method: str) -> dict:
     """Apply a payment within the caller's transaction, without committing it."""
     if not owned_order(s, order_id):
@@ -202,20 +181,12 @@ def _process_payment(s, order_id: int, method: str) -> dict:
     return {"success": True, "order_id": order_id, "status": "paid", "method": method}
 
 
-_FAQ = {
-    "shipping": "问：配送需要多久？答：普通配送示例时效为3–5个工作日，并非实际预计送达时间。\n问：如何查看运输状态？答：请提供订单编号查询本地样例状态。\n问：能加急或修改配送吗？答：本系统尚未接入这些功能。",
-    "return": "问：退款有什么条件？答：样例订单必须已付款、有可退余额、没有已有退款，且为已下单或已签收状态。\n问：未送达可以退款吗？答：已付款且尚未发货可申请；已发货暂不允许。\n问：有退货期限或包装要求吗？答：本系统未校验期限、包装或商品类别。",
-    "cancel": "问：可以取消订单吗？答：本系统没有取消订单工具。\n问：已发货如何取消？答：当前不能办理取消或安排退货物流。\n问：查询取消政策是否代表已取消？答：不代表，订单状态不会因此改变。",
-    "refund": "问：申请退款后就到账了吗？答：requested 只表示本地申请已记录。\n问：可以重复申请吗？答：已有申请时不能重复申请。\n问：什么时候到账？答：本系统未连接真实退款渠道，无法承诺到账时间。",
-    "system": "问：如何开始使用？答：选择客户编号，在客服对话输入问题；客户编号只是本地演示身份。\n问：为什么不能继续输入？答：请先完成当前选单、支付方式或逐项确认。\n问：聊天说确认会执行吗？答：不会，资金动作必须使用按钮。\n问：新建会话会清空订单吗？答：不会，业务数据和长期偏好保留。\n问：历史保存多久？答：页面展示最近50条请求，模型读取最近6个完成轮次。\n问：如何忘记偏好？答：在记忆页删除对应类别；也可明确要求忘记。\n问：如何查看规则全文？答：打开平台资料详情页按分类或商品查找。\n问：如何更新知识库？答：停止应用，修改目录及manifest.json，运行目录导入命令后重启。\n问：导入需要什么？答：本地Qdrant和缓存的多语言E5；首次下载需要联网。\n问：删除数据库后怎么办？答：启动会创建新业务与记忆库并初始化十笔样例订单；知识库需要重新导入。\n问：技术失败会转人工吗？答：不会，只有明确要求人工或投诉才创建本地工单。\n问：联系偏好会发消息吗？答：不会，目前没有真实通知渠道。",
-    "contact": "问：如何联系人工？答：系统可以生成本地待处理工单。\n问：工单会通知真人吗？答：尚未连接通知或接单渠道。\n问：客服邮箱是什么？答：support@example.com 仅为示例占位，不代表可联系的邮箱。",
-}
+_SYSTEM_HELP = "问：如何开始使用？答：选择客户编号，在客服对话输入问题；客户编号只是本地演示身份。\n问：为什么不能继续输入？答：请先完成当前选单、支付方式或逐项确认。\n问：聊天说确认会执行吗？答：不会，资金动作必须使用按钮。\n问：新建会话会清空订单吗？答：不会，业务数据和长期偏好保留。\n问：历史保存多久？答：页面展示最近50条请求，助手读取最近6个完成轮次和更早诉求的摘要。\n问：如何忘记偏好？答：在“我的偏好”页点忘记；也可明确要求忘记。\n问：如何查看规则全文？答：打开“资料库”页，上下滑动或搜索即可。\n问：如何更新知识库？答：停止应用，修改目录及manifest.json，运行目录导入命令后重启。\n问：导入需要什么？答：本地Qdrant和缓存的多语言E5；首次下载需要联网。\n问：删除数据库后怎么办？答：启动会创建新业务与记忆库并初始化十笔样例订单；知识库需要重新导入。\n问：本系统按什么判断能否退款？答：订单已付款、有可退余额、没有已有退款，且为已下单或已签收状态；已发货未签收暂不能申请。平台退货期限和品类规定以资料库为准，本系统不会自动核验期限。\n问：申请退款后就到账了吗？答：不是，只记录本地申请，本系统没有连接真实退款渠道。\n问：技术失败会转人工吗？答：不会，只有明确要求人工或投诉才创建本地工单。\n问：联系偏好会发消息吗？答：不会，目前没有真实通知渠道。"
 
 
-@lru_cache(maxsize=128)
-def answer_faq(question: str) -> str:
-    """Answer a general policy question (shipping, returns, cancellations, refunds, contact info)."""
-    return _FAQ.get(question, "没有找到对应的样例政策。")
+def system_help() -> str:
+    """本系统自身的使用说明；平台政策一律以资料库为准。"""
+    return _SYSTEM_HELP
 
 
 def escalate_to_human(reason: str, context: str) -> dict:

@@ -92,15 +92,13 @@ def test_search_error_retries(monkeypatch, status, attempts):
     assert len(calls) == attempts
 
 
-def test_policy_retrieval_always_grounded(monkeypatch):
-    from src.agents.faq_agent import run_faq_agent, get_policies
-    model = Model({'text': 'policy summary'})
+def test_system_help_answers_are_grounded(monkeypatch):
+    from src.experts import get_policies
+    model = Model({'text': 'help summary'})
     monkeypatch.setattr(dialogue, 'get_llm', lambda: model)
-    assert len(get_policies()) == 5
-    result = run_faq_agent('全部政策')
-    assert len(result['trace'][0]['result']) == 5
+    dialogue.compose('怎么新建会话', get_policies())
     assert '仅依据' in model.seen[0][0].content
-    assert 'shipping' in model.seen[0][-1].content
+    assert '新建会话' in model.seen[0][-1].content
 
 
 def test_ticket_claim_without_receipt_is_suppressed():

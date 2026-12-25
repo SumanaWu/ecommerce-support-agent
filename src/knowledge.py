@@ -71,6 +71,21 @@ class KnowledgeStore:
             rows = db.execute("SELECT DISTINCT json_extract(payload,'$.category') FROM documents WHERE (? = '' OR json_extract(payload,'$.kind') = ?) ORDER BY 1", (kind, kind)).fetchall()
         return [row[0] for row in rows if row[0]]
 
+    def catalog(self, kind='', category=''):
+        """一次返回全部条目的正文分段，供资料库页面连续浏览和顾问按品类对比。"""
+        with self.connect() as db:
+            rows = db.execute("SELECT payload FROM documents WHERE (?='' OR json_extract(payload,'$.kind')=?) AND (?='' OR json_extract(payload,'$.category')=?) ORDER BY id", (kind, kind, category, category)).fetchall()
+        return [json.loads(r[0]) for r in rows]
+
+    def browse(self, category):
+        """某品类全部商品的规格与限制，引用编号与目录版本绑定。"""
+        sources = []
+        for item in self.catalog('product', category):
+            parts = [r['text'].split('\n', 1)[-1].strip() for r in item['sections'] if re.search(r'规格|限制|兼容|spec|limit', r['location'], re.I)] or [r['text'] for r in item['sections'][:2]]
+            sources.append({'id': str(uuid.uuid5(uuid.NAMESPACE_URL, item['id'] + item['hash'] + 'browse')), 'doc_id': item['id'], 'kind': 'product', 'category': category,
+                'title': f"{item['id']} {item['title']}", 'version': item['version'], 'location': '规格与限制', 'section': 'browse', 'content': '；'.join(parts)[:500]})
+        return {'knowledge': True, 'sources': sources[:20], 'message': '' if sources else '没有这个品类的商品资料。'}
+
     def document(self, document_id):
         with self.connect() as db:
             row = db.execute('SELECT payload FROM documents WHERE id=?', (document_id,)).fetchone()
@@ -196,6 +211,8 @@ class KnowledgeStore:
                     # Permit only an optional English article, never fuzzy product matching.
                     reference = re.sub(r'^the\s+', '', product_ref.strip(), flags=re.I)
                     matches = db.execute('SELECT product_id,payload FROM aliases WHERE alias=?', (normalized(reference),)).fetchall()
+            if len(matches) != 1 and product_ref.strip() in self.categories('product'):
+                return self.browse(product_ref.strip())
             if len(matches) != 1:
                 return {'knowledge':True,'sources':[], 'message':'请提供准确商品名称、型号或编号。', 'candidates':[json.loads(r[1]) for r in matches]}
             product_condition = models.FieldCondition(key='product_id',match=models.MatchValue(value=matches[0][0]))

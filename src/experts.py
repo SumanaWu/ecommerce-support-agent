@@ -1,0 +1,124 @@
+"""各能力的执行函数。只读能力在这里直接返回事实；付款、退款和工单由 orchestrator 串行准备。
+
+每个函数接收 (task, state, call)，返回需要合并进任务结果的字段；call 负责执行工具并留下轨迹。
+"""
+import copy
+import logging
+
+from src import dialogue, tools
+from src.errors import ServiceError
+
+logger = logging.getLogger('support_agent.experts')
+KNOWLEDGE_DOWN = '平台资料库暂时连接不上，这部分没有查到。请确认本地 Qdrant 已启动，稍后重试。'
+_ORDER_TOOLS = {'order.details': 'get_order_details', 'order.status': 'get_order_status', 'order.shipment': 'track_shipment',
+    'payment.status': 'get_payment_status', 'refund.check': 'check_refund_eligibility'}
+
+
+def customer_orders(user_id):
+    with tools._session() as db:
+        return [o.order_id for o in db.query(tools.Order).filter_by(customer_id=user_id).order_by(tools.Order.order_id)]
+
+
+def list_orders(task, state, call):
+    facts = []
+    for oid in customer_orders(state['user_id']):
+        row = call('get_order_details', {'order_id': oid}, tools.get_order_details)
+        facts.append({**row, 'order_status': row['status']})
+    return {'facts': facts}
+
+
+def order_facts(task, state, call):
+    if not task['targets']:
+        raise ValueError('缺少明确订单，请提供订单号')
+    name, facts = _ORDER_TOOLS[task['operation']], []
+    for oid in task['targets']:
+        row = call(name, {'order_id': oid}, getattr(tools, name))
+        if 'status' in row:
+            row = {**row, ('payment_status' if task['operation'] == 'payment.status' else 'order_status'): row['status']}
+        facts.append(row)
+    return {'facts': facts}
+
+
+def query_knowledge(root, **args):
+    """资料库的连接类故障统一成可理解的说明；技术细节只写日志。"""
+    from src.knowledge import get_knowledge
+    try:
+        return get_knowledge(root).search(**args)
+    except ValueError:
+        raise
+    except Exception as exc:
+        logger.exception('knowledge search failed')
+        raise ServiceError(KNOWLEDGE_DOWN, 'KNOWLEDGE_UNAVAILABLE') from exc
+
+
+def search_knowledge(task, state, call):
+    ref = task.get('product_ref', '')
+    if not ref:
+        names = list(dict.fromkeys(r['item'] for dep in task['depends_on'] for r in state['results'][dep].get('facts', []) if r.get('item')))
+        if len(names) == 1:
+            ref = names[0]
+    args = {'query': task['query'], 'kind': task.get('knowledge_kind', 'all'), 'product_ref': ref, 'category': task.get('category', '')}
+    return {'facts': [call('knowledge_search', args, lambda **a: query_knowledge(state.get('knowledge_root'), **a))]}
+
+
+def search_web(task, state, call):
+    facts = [call('search_web', {'query': task['query']}, dialogue.search_web)]
+    if facts[0].get('error') or task.get('deferred'):
+        return {'facts': facts}
+    return {'facts': facts, **_answer(state, facts[0])}
+
+
+def get_policies(topics=None):
+    return {'system': tools.system_help()}
+
+
+def system_help(task, state, call):
+    facts = [call('get_policies', {}, get_policies)]
+    return {'facts': facts} if task.get('deferred') else {'facts': facts, **_answer(state, facts[0])}
+
+
+def _answer(state, facts, focus=None):
+    answer, usage = dialogue.compose(state['message'], facts, state.get('history'), focus)
+    return {'answer': str(answer), 'usage': usage, 'insufficient': getattr(answer, 'insufficient', False)}
+
+
+def merge_documents(evidence, limit=6000):
+    """多路检索结果去重并轮流取用，避免某一路占满输入预算。"""
+    from src.context import estimate
+    groups = [fact for result in evidence.values() for fact in result.get('facts', []) if fact.get('knowledge')]
+    originals, seen = [fact.get('sources', []) for fact in groups], set()
+    for fact in groups:
+        fact['sources'] = []
+    for position in range(max(map(len, originals), default=0)):
+        for fact, candidates in zip(groups, originals):
+            if position < len(candidates) and candidates[position]['id'] not in seen:
+                size = estimate(candidates[position]['content'])
+                if size <= limit:
+                    fact['sources'].append(candidates[position])
+                    seen.add(candidates[position]['id'])
+                    limit -= size
+
+
+def explain(task, state, call):
+    evidence = {tid: copy.deepcopy({k: v for k, v in state['results'][tid].items() if k in {'status', 'facts', 'answer', 'reason'}}) for tid in task['depends_on']}
+    merge_documents(evidence)
+    from src.receipts import readable
+    for item in evidence.values():
+        item['facts'] = [readable(row) for row in item.get('facts', [])]
+    try:
+        result = _answer(state, evidence, task['source_text'])
+    except ServiceError:
+        # 综合失败时至少保留联网资料或系统帮助的单独说明。
+        parts = [fact for item in evidence.values() for fact in item.get('facts', []) if fact.get('sources') and not fact.get('knowledge')]
+        if not parts:
+            raise
+        result = _answer(state, parts[0], task['source_text'])
+    call('compose', {'depends_on': task['depends_on']}, lambda depends_on: {'answer': result['answer']})
+    sources = [source for item in evidence.values() for fact in item.get('facts', []) if fact.get('knowledge')
+        for source in fact.get('sources', []) if source['id'] in result['answer']]
+    return {'facts': [], 'sources': sources, **result}
+
+
+def consult(task, state, call):
+    from src.agents.advisor import run
+    return run(task, state, call)

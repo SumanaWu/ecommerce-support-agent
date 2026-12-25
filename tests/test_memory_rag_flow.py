@@ -10,7 +10,8 @@ from tests.test_actions import business
 
 def test_memory_persisted_on_completed_request_and_replay(svc, monkeypatch):
     item=dict(key='detail',value='详细',origin='explicit',operation='set',evidence='以后详细回答')
-    monkeypatch.setattr(orchestrator,'make_plan',lambda *a:({'action':'DIRECT','answer':'好的','tasks':[],'memory_candidates':[item]},{}))
+    monkeypatch.setattr(orchestrator,'make_plan',lambda *a:({'action':'DIRECT','answer':'好的','tasks':[]},{}))
+    monkeypatch.setattr(orchestrator,'extract_memory',lambda message:([item],{}))
     result=svc.chat('customer_a','one','以后详细回答',request_id='pref')
     assert result['memory']['status']=='applied'
     svc.chat('customer_a','one','以后详细回答',request_id='pref')
@@ -23,7 +24,7 @@ def test_bad_memory_does_not_invalidate_business_plan():
         def invoke(self,messages):
             return AIMessage(content=json.dumps({'action':'DIRECT','answer':'你好','memory_candidates':'bad'}))
     plan,_=make_plan('你好',model=Model())
-    assert not plan['memory_candidates']
+    assert plan['answer']=='你好' and 'memory_candidates' not in plan
 
 
 def test_knowledge_composition_validates_sources(monkeypatch):

@@ -1,0 +1,137 @@
+"""规划的程序补齐与复核：只读任务宽松补全，办理任务严格。"""
+import json
+
+import pytest
+from langchain_core.messages import AIMessage, HumanMessage
+
+from src import planning
+from src.planning import Plan, explicit_orders, make_followup, make_plan
+from src.runtime_context import active_context
+from tests.helpers import install_plan, task
+from tests.test_actions import business
+from tests.test_customer_refunds import svc
+
+
+class Script:
+    """按顺序返回预设输出，并保存收到的消息。"""
+
+    def __init__(self, *outputs):
+        self.outputs, self.seen = list(outputs), []
+
+    def invoke(self, messages):
+        self.seen.append(list(messages))
+        output = self.outputs[min(len(self.seen), len(self.outputs)) - 1]
+        return AIMessage(content=output if isinstance(output, str) else json.dumps(output, ensure_ascii=False))
+
+
+def plan(*tasks):
+    return {'action': 'PLAN', 'tasks': [{'task_id': f't{i + 1}', **t} for i, t in enumerate(tasks)]}
+
+
+def test_read_only_gaps_are_filled_without_another_model_call():
+    model = Script(plan({'operation': 'knowledge.search', 'intent': 'prepare', 'query': '退货期限', 'source_text': '不在原文里', 'note': '多余字段'}))
+    result, _ = make_plan('退货期限是几天', model=model)
+    assert len(model.seen) == 1
+    assert [t['operation'] for t in result['tasks']] == ['knowledge.search', 'answer.explain']
+    assert result['tasks'][1]['depends_on'] == ['t1'] and result['tasks'][0]['source_text'] == '退货期限是几天'
+
+
+def test_money_tasks_reject_extra_fields_and_wrong_intent():
+    for bad in ({'intent': 'query'}, {'amount': 5}):
+        with pytest.raises(RuntimeError):
+            make_plan('付1003', model=Script(plan({'operation': 'payment.prepare', 'targets': [1003], 'source_text': '付1003', **bad})))
+
+
+def test_money_target_must_come_from_the_customer():
+    model = Script(plan({'operation': 'refund.prepare', 'targets': [1006], 'source_text': '申请退款'}), plan({'operation': 'refund.prepare', 'targets': [], 'source_text': '申请退款'}))
+    result, _ = make_plan('申请退款', model=model)
+    assert result['tasks'][0]['targets'] == [] and len(model.seen) == 2
+    token = active_context.set({'recent_orders': [1006]})
+    try:
+        accepted, _ = make_plan('申请退款', model=Script(plan({'operation': 'refund.prepare', 'targets': [1006], 'source_text': '申请退款'})))
+    finally:
+        active_context.reset(token)
+    assert accepted['tasks'][0]['targets'] == [1006]
+
+
+def test_repair_includes_previous_output_and_reason():
+    model = Script('不是JSON', {'action': 'DIRECT', 'answer': '你好'})
+    make_plan('你好', model=model)
+    assert model.seen[1][-2].content == '不是JSON' and '不是JSON对象' in model.seen[1][-1].content
+
+
+@pytest.mark.parametrize('message,doubted', [('不要退款，只看1001能不能退', True), ('先别付1003', True), ('只查1003', True),
+    ('先付1003，付款成功后查它能不能退款，只查不申请', False), ('帮我申请1003退款，1001不要动', False)])
+def test_negation_is_rechecked_once(message, doubted):
+    kind = 'refund.prepare' if '退' in message and '付' not in message else 'payment.prepare'
+    first = plan({'operation': kind, 'targets': [1003 if '1003' in message else 1001], 'source_text': message})
+    model = Script(first, {'action': 'DIRECT', 'answer': '好的，不办理。'})
+    result, _ = make_plan(message, model=model)
+    assert (len(model.seen) == 2) is doubted
+    assert (result['action'] == 'DIRECT') is doubted
+
+
+def test_forgotten_order_is_rechecked_but_declined_order_is_not():
+    only = plan({'operation': 'refund.prepare', 'targets': [1006], 'source_text': '申请退款'})
+    model = Script(only)
+    make_plan('1001和1006里，只给1006申请退款，1001不要动', model=model)
+    assert len(model.seen) == 1
+    model = Script(plan({'operation': 'order.shipment', 'targets': [1002], 'source_text': '物流'}),
+        plan({'operation': 'order.shipment', 'targets': [1002, 1007], 'source_text': '物流'}))
+    result, _ = make_plan('查1002和1007的物流', model=model)
+    assert result['tasks'][0]['targets'] == [1002, 1007] and '1007' in model.seen[1][-1].content
+
+
+def test_order_numbers_ignore_prices_years_and_specs():
+    assert explicit_orders('退款1001到1003和1006和1001') == [1001, 1002, 1003, 1006]
+    assert explicit_orders('pay for 1008. Then 1009, please') == [1008, 1009]
+    assert explicit_orders('预算1000元，2026年，1080p，SKU-1001，3.1415') == []
+
+
+def test_context_and_stable_prefix():
+    token = active_context.set({'recent_orders': [1001, 1006], 'actions': [{'order_id': 1003, 'type': 'payment', 'status': 'completed'}], 'earlier': ['问过保修']})
+    model = Script({'action': 'DIRECT', 'answer': '好的'})
+    try:
+        make_plan('那两笔呢', [HumanMessage(content='早'), AIMessage(content='你好')], {'tone': '简洁'}, model=model)
+        make_plan('别的问题', model=model)
+    finally:
+        active_context.reset(token)
+    first, second = model.seen
+    assert first[0].content == second[0].content
+    assert '1001、1006' in first[-2].content and '1003付款已完成' in first[-2].content and '问过保修' in first[-2].content
+    assert '"回答详略": "简洁"' in first[-2].content
+    assert first[-1].content == '那两笔呢'
+
+
+def test_followup_is_read_only():
+    base = Plan.model_validate(plan({'operation': 'order.status', 'targets': [1001], 'source_text': '查'})).model_dump()
+    model = Script({'action': 'PLAN', 'tasks': [{'task_id': 't2', 'operation': 'refund.prepare', 'targets': [1001], 'source_text': '查'}]}, {'action': 'DIRECT', 'answer': '无需补充'})
+    tasks, _ = make_followup('查', [], {}, base, [], model=model)
+    assert tasks == [] and '只读' in model.seen[1][-1].content
+
+
+def test_advisor_can_be_switched_off(monkeypatch):
+    monkeypatch.setenv('SUPPORT_DISABLE', 'advisor')
+    assert 'advisor.consult：' not in planning.system_prompt()
+    monkeypatch.delenv('SUPPORT_DISABLE')
+    assert 'advisor.consult：' in planning.system_prompt()
+
+
+def test_unsupported_requests_are_listed_next_to_the_result(svc, monkeypatch):
+    message = '取消1010订单，改收货地址，再查1002物流'
+    data = plan({'operation': 'order.shipment', 'targets': [1002], 'source_text': '查1002物流'}) | {'cannot': ['取消1010订单', '改收货地址', '', 5]}
+    result, _ = make_plan(message, model=Script(data, data))
+    assert result['cannot'] == ['取消1010订单', '改收货地址', '5']
+    install_plan(monkeypatch, task('order.shipment', [1002]))
+    from src import orchestrator
+    base = orchestrator.make_plan
+    monkeypatch.setattr(orchestrator, 'make_plan', lambda *a: ({**base(*a)[0], 'cannot': ['取消订单']}, {}))
+    response = svc.chat('customer_a', 'one', '模拟指令')
+    assert response['reply'].startswith('这些事目前不能在这里办理：取消订单。') and '已发货' in response['reply']
+
+
+def test_order_mentioned_only_to_name_a_product_is_not_rechecked():
+    message = 'Does the Webcam 1080p in order 1008 support 4K?'
+    model = Script(plan({'operation': 'knowledge.search', 'query': '4K', 'product_ref': 'Webcam 1080p', 'source_text': message}))
+    make_plan(message, model=model)
+    assert len(model.seen) == 1

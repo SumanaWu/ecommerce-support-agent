@@ -6,7 +6,6 @@ from sqlalchemy import select
 from streamlit.testing.v1 import AppTest
 
 from src import tools
-from src.agents.payment_agent import prepare_payment
 from src.backend.db import Payment, PendingAction
 from src.payment_methods import PAYMENT_METHODS
 from src.service import ConflictError, SupportService
@@ -15,7 +14,7 @@ from tests.test_actions import business
 
 
 def payment_runner(message, history=None):
-    result = prepare_payment.invoke({'order_id': 1003})
+    result = {'pending_action': {'type': 'payment', 'order_id': 1003}}
     return {'agent': 'payment', 'reply': '', 'trace': [
         {'agent': 'payment', 'tool': 'prepare_payment', 'args': {'order_id': 1003}, 'result': result}], 'usage': {}}
 

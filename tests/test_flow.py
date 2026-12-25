@@ -103,3 +103,16 @@ def test_resume_retries_unconsumed_decision_immediately(business, tmp_path, monk
     assert result['current_action']['order_id'] == 1006
     assert not tools.check_refund_eligibility(1001)['eligible']
     service.close()
+
+
+def test_graph_replays_action_already_committed_elsewhere(business, tmp_path):
+    """数据库已提交但图尚未消费确认时，再次确认只读取原结果，不重复执行。"""
+    from src import actions
+    service = SupportService(tmp_path / 'memory.sqlite')
+    initial = service.chat('customer_a', 'one', '申请退款', runner=runner, request_id='chat')
+    action = initial['current_action']
+    actions.decide_action('customer_a', 'one', action['action_id'], 'confirm')
+    result = service.resume('customer_a', 'one', 'chat', 'decision', action['action_id'], 'confirm')
+    assert result['actions'][0]['status'] == 'completed'
+    assert result['current_action']['order_id'] == 1006
+    service.close()

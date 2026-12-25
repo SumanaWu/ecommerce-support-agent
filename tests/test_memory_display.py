@@ -3,6 +3,7 @@ from pathlib import Path
 from streamlit.testing.v1 import AppTest
 
 from tests.test_customer_refunds import svc
+from tests.helpers import day
 from tests.test_actions import business
 
 
@@ -12,11 +13,11 @@ def test_memory_page_shows_real_evidence_progress(svc, monkeypatch):
                                        ('language', '中文', 1, 'explicit')]:
         candidate = dict(key=key, value=value, origin=origin, operation='set', evidence=value)
         for index in range(count):
-            svc.store.apply_memories('customer_a', f'{key}{index}', [candidate], f'2026-01-0{index+1}')
-        svc.store.apply_memories('customer_a', f'{key}0', [candidate], '2026-01-01')
+            svc.store.apply_memories('customer_a', f'{key}{index}', [candidate], day(index-9))
+        svc.store.apply_memories('customer_a', f'{key}0', [candidate], day(-9))
     svc.store.forget_memory('customer_a', 'tone')
     other = dict(key='detail', value='不要泄露其他客户', origin='observed', operation='set', evidence='其他客户的原话')
-    svc.store.apply_memories('customer_b', 'foreign', [other], '2026-01-01')
+    svc.store.apply_memories('customer_b', 'foreign', [other], day(-9))
     monkeypatch.setattr('src.service.SupportService', lambda: svc)
     app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py')).run()
     assert not app.exception
@@ -41,7 +42,7 @@ def test_memory_page_shows_real_evidence_progress(svc, monkeypatch):
 def test_third_distinct_request_promotes_candidate(svc):
     candidate = dict(key='detail', value='详细', origin='observed', operation='set', evidence='详细一点')
     for count in range(1, 4):
-        svc.store.apply_memories('customer_a', str(count), [candidate], f'2026-01-0{count}')
+        svc.store.apply_memories('customer_a', str(count), [candidate], day(count-9))
         item = svc.store.memories('customer_a')[0]
         assert len(item['evidence']) == count
         assert item['status'] == ('candidate' if count < 3 else 'active')

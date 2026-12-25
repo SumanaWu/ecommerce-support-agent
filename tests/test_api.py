@@ -39,7 +39,7 @@ def test_chat_returns_agent_reply_and_trace(monkeypatch):
 
     assert response.status_code == 200
     body = response.json()
-    assert "已签收" in body["reply"]
+    assert "Delivered" in body["reply"] and "已签收" not in body["reply"]
     assert body["agent"] == "order"
     assert body["trace"][0]["tool"] == "get_order_status"
     assert body["usage"]["total_tokens"] == 15
