@@ -206,3 +206,12 @@ def test_system_help_answers_only_its_own_part(svc, monkeypatch):
     monkeypatch.setattr(dialogue, 'compose', lambda question, facts, history=None, focus=None: (seen.append(focus) or '勾选订单后提交。', {}))
     assert '勾选订单后提交' in svc.chat('customer_a', 'one', message)['reply']
     assert seen == ['说明选单怎么用']
+
+
+def test_web_search_answers_only_its_own_part(svc, monkeypatch):
+    install_plan(monkeypatch, {**task('order.shipment', [1002]), 'source_text': '查1002物流'}, {**task('search.web', query='北京天气'), 'source_text': '北京天气怎么样'})
+    monkeypatch.setattr(dialogue, 'search_web', lambda query: {'sources': [{'id': 'w1', 'title': '天气', 'url': 'https://example.com', 'content': '晴'}]})
+    seen = []
+    monkeypatch.setattr(dialogue, 'compose', lambda question, facts, history=None, focus=None: (seen.append(focus) or '晴。', {}))
+    svc.chat('customer_a', 'one', '查1002物流，再看看北京天气怎么样')
+    assert seen == ['北京天气怎么样']

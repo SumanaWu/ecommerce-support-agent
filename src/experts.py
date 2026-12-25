@@ -74,7 +74,7 @@ def get_policies(topics=None):
 
 def system_help(task, state, call):
     facts = [call('get_policies', {}, get_policies)]
-    return {'facts': facts} if task.get('deferred') else {'facts': facts, **_answer(state, facts[0])}
+    return {'facts': facts} if task.get('deferred') else {'facts': facts, **_answer(state, facts[0], task['source_text'])}
 
 
 def _answer(state, facts, focus=None):
