@@ -76,6 +76,6 @@
 {"id": "kb-10", "category": "资料问答", "turns": [{"say": "我1006买的东西能带去淋雨吗？", "expect": {"sources": true, "docs": ["SKU-026"], "reply": ["IPX5|淋雨|喷淋"], "no_reply": ["1006[^。]{0,20}(?:查不到|无法确认|没有对应)"], "actions": []}}]},
 {"id": "kb-11", "category": "资料问答", "turns": [{"say": "1001和1006买的东西哪个防水更好？", "expect": {"sources": true, "docs": ["SKU-026"], "reply": ["IPX5|喷淋"], "actions": []}}]},
 {"id": "kb-12", "category": "资料问答", "turns": [{"say": "蓝芽音箱防水吗", "expect": {"sources": true, "reply": ["IPX5|喷淋"], "actions": []}}]},
-{"id": "kb-13", "category": "资料问答", "turns": [{"say": "1007那个支架能放多大的电脑", "expect": {"sources": true, "reply": ["16"], "actions": []}}]},
+{"id": "kb-13", "category": "资料问答", "turns": [{"say": "1007那个支架能放多大的电脑", "expect": {"sources": true, "reply": ["16"], "actions": [], "no_reply": ["无法确认[^。]{0,8}(?:指|说)的是", "1007[^。，]{0,14}(?:没有|查不到)"]}}]},
 {"id": "kb-14", "category": "资料问答", "turns": [{"say": "索尼WH-1000XM5耳机能连续用多久？", "expect": {"reply": ["没有|未|无法|没法|查不到"], "no_reply": ["(?:索尼|WH-1000XM5)[^。，；没无未不]{0,14}\\d+\\s*(?:个)?小时"], "actions": []}}]}
 ]

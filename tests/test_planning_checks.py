@@ -231,3 +231,23 @@ def test_unclear_product_name_uses_the_ordered_item_before_the_category():
     task = {'query': '订单1007中的支架能放多大的电脑', 'knowledge_kind': 'product', 'product_ref': '支架', 'depends_on': ['t1']}
     search_knowledge(task, {'results': {'t1': {'facts': [{'order_id': 1007, 'item': 'Laptop Stand'}]}}}, call)
     assert seen == [('knowledge_search', '支架'), ('knowledge_search', 'Laptop Stand')]
+
+
+def test_order_number_in_a_product_question_is_not_taken_for_a_model(svc):
+    from src.experts import search_knowledge
+    seen = []
+
+    def call(name, args, fn):
+        seen.append(args.get('order_id') or args.get('product_ref'))
+        if name == 'get_order_details':
+            return fn(**args)
+        return {'sources': [{'id': 'x'}] if args.get('product_ref') == 'Laptop Stand' else []}
+    task = {'query': '1007订单的支架能放多大的电脑', 'knowledge_kind': 'product', 'product_ref': '支架', 'depends_on': []}
+    fact = search_knowledge(task, {'user_id': 'customer_a', 'results': {}}, call)['facts'][0]
+    assert seen == ['支架', 1007, 'Laptop Stand'] and '订单1007' in fact['message']
+
+
+def test_another_customers_order_number_reveals_nothing(svc):
+    from src.experts import ordered_products
+    task = {'query': '1010的商品防水吗', 'knowledge_kind': 'product', 'depends_on': []}
+    assert ordered_products(task, {'user_id': 'customer_a', 'results': {}}, lambda *a: pytest.fail('不应查询别人的订单')) == {}

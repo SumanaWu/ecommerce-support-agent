@@ -4,6 +4,7 @@
 """
 import copy
 import logging
+import re
 
 from src import dialogue, tools
 from src.errors import ServiceError
@@ -51,29 +52,34 @@ def query_knowledge(root, **args):
         raise ServiceError(KNOWLEDGE_DOWN, 'KNOWLEDGE_UNAVAILABLE') from exc
 
 
-def ordered_products(task, state):
-    """上游订单里的商品名。一次查了几笔时，只看检索词里提到的那笔。"""
+def ordered_products(task, state, call):
+    """检索涉及的订单商品，返回 {商品名: 订单号}。先用上游订单，再认检索词里客户自己的订单号。"""
     orders = [r for dep in task['depends_on'] for r in state['results'][dep].get('facts', []) if r.get('item')]
+    if not orders and task.get('knowledge_kind') == 'product':
+        mentioned = re.findall(r'(?<!\d)\d{4,8}(?!\d)', f"{task.get('product_ref', '')} {task['query']} {task.get('source_text', '')}")
+        mine = [i for i in customer_orders(state['user_id']) if str(i) in mentioned] if mentioned else []
+        orders = [call('get_order_details', {'order_id': i}, tools.get_order_details) for i in mine[:4]]
+    # 一次查了几笔时，只看检索词里提到的那笔。
     orders = [r for r in orders if str(r.get('order_id')) in task['query']] or orders
-    return list(dict.fromkeys(r['item'] for r in orders))
+    names = {r['item']: r['order_id'] for r in orders if r.get('item')}
+    return names if len(names) <= (4 if task.get('knowledge_kind') == 'product' else 1) else {}
 
 
 def search_knowledge(task, state, call):
     """按“客户说的商品名、订单里的商品名、品类”的顺序查，不让客户去找型号。"""
     root, kind, named = state.get('knowledge_root'), task.get('knowledge_kind', 'all'), task.get('product_ref', '')
-    names = ordered_products(task, state)
-    if len(names) > (4 if kind == 'product' else 1):
-        names = []
 
-    def lookup(refs):
-        return [call('knowledge_search', {'query': task['query'], 'kind': kind, 'product_ref': ref, 'category': task.get('category', '')},
-            lambda **a: query_knowledge(root, **a)) for ref in refs]
+    def lookup(ref):
+        return call('knowledge_search', {'query': task['query'], 'kind': kind, 'product_ref': ref, 'category': task.get('category', '')},
+            lambda **a: query_knowledge(root, **a))
 
     def empty(facts):
         return not any(f.get('sources') or f.get('candidates') for f in facts)
-    facts = lookup([named] if named or not names else names)
-    if named and names and empty(facts):
-        facts = lookup(names)
+    facts = [lookup(named)] if named else []
+    if empty(facts):
+        names = ordered_products(task, state, call)
+        found = [{**lookup(name), 'message': f'订单{order_id}买的就是这件商品：{name}。'} for name, order_id in names.items()]
+        facts = found if found and not empty(found) else facts or [lookup('')]
     if empty(facts) and kind != 'policy' and (named or kind == 'product'):
         from src.knowledge import get_knowledge
         category = get_knowledge(root).category_for(named or task['query'])
