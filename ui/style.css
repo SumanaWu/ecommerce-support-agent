@@ -200,12 +200,16 @@ button:active:not(:disabled) { transform: translateY(1px); }
 [class*="st-key-notes_"] { margin-top: 1.4rem; }
 
 /* 使用指南目录 */
-.toc { position: sticky; top: 4.5rem; max-height: calc(100vh - 6rem); overflow-y: auto; }
+/* 目录所在的整列固定：里层容器只有内容那么高，单独固定目录不会生效。 */
+[data-testid="stColumn"]:has(.toc) { position: sticky; top: 4.8rem; align-self: flex-start; }
+.toc { max-height: calc(100vh - 7rem); overflow-y: auto; }
+/* 长话术自动换行，不用横向拖动。 */
+[data-testid="stColumn"]:has(.toc) + [data-testid="stColumn"] pre, [data-testid="stColumn"]:has(.toc) + [data-testid="stColumn"] pre code, [data-testid="stColumn"]:has(.toc) + [data-testid="stColumn"] pre code span { white-space: pre-wrap !important; overflow-wrap: anywhere; }
 .toc a { display: block; padding: .38rem .8rem; border-left: 2px solid var(--line); color: var(--ink); text-decoration: none; font-size: .95rem; line-height: 1.5; }
 .toc a:hover { border-left-color: var(--orange); color: var(--pine); background: var(--mist); }
-[data-testid="stColumn"]:has(.toc), [data-testid="stColumn"]:has(.toc) > div, [data-testid="stColumn"]:has(.toc) [data-testid="stElementContainer"], [data-testid="stColumn"]:has(.toc) .stMarkdown, [data-testid="stColumn"]:has(.toc) .stMarkdown > div { height: 100%; }
 
 @media (max-width: 700px) {
+  [data-testid="stColumn"]:has(.toc) { position: static; } .toc { max-height: none; }
   [data-testid="stMainBlockContainer"] { padding-left: 1rem; padding-right: 1rem; }
   .waybill { display: block; mask: none; } .waybill .wb-stub { border-left: 0; border-top: 2px dashed var(--line); flex-direction: row; align-items: center; }
   .counter { width: 150%; margin-left: -46%; } [data-testid="stMainBlockContainer"] { overflow-x: clip; }
