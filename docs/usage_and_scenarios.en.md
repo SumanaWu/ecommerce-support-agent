@@ -2,7 +2,7 @@
 
 [中文](usage_and_scenarios.md) · English
 
-Start with “Using the four pages”, then run the longer scripts if you need them. All orders, policies, product data and payments are fictional and local. For installation and reset, see section 2 of the [README](../README.en.md).
+Start with “Using the four pages”, then run the longer scripts if you need them. All orders, policies, product data and payments are fictional and local. For installation and reset, see section 3 of the [README](../README.en.md).
 
 ## Using the four pages
 
