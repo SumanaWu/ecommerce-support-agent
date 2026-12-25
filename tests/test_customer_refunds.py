@@ -1,14 +1,14 @@
-from pathlib import Path
+import re
 
 import pytest
 from sqlalchemy import update, select
-from streamlit.testing.v1 import AppTest
 from fastapi.testclient import TestClient
 
 from src import tools, actions
 from src.backend.db import Order, Payment, Refund, PendingAction
 from src.runtime_context import active_customer
 from src.service import SupportService, ConflictError
+from tests.helpers import act, install_plan, open_app, press, say, slips
 from tests.test_actions import business
 
 
@@ -34,15 +34,15 @@ def test_scope_every_tool_and_missing_identity(business):
         result = function(1009)
         assert result['reason_code'] == 'ORDER_NOT_ACCESSIBLE'
         assert 'amount' not in result and 'status' not in result and 'customer_name' not in result
-    assert tools.initiate_refund(1009, 'test')['reason_code'] == 'ORDER_NOT_ACCESSIBLE'
-    assert tools.process_payment(1008, 'card')['reason_code'] == 'ORDER_NOT_ACCESSIBLE'
     token = active_customer.set(None)
     try:
         assert tools.get_order_details(1001)['reason_code'] == 'ORDER_NOT_ACCESSIBLE'
     finally:
         active_customer.reset(token)
-    with pytest.raises(ValueError):
-        actions.prepare_action('customer_b', 'one', 'bad', 0, {'type': 'refund', 'order_id': 1006, 'reason': 'x'})
+    for user, proposal in [('customer_b', {'type': 'refund', 'order_id': 1006, 'reason': 'x'}), ('customer_a', {'type': 'refund', 'order_id': 1009, 'reason': 'x'}),
+            ('customer_a', {'type': 'payment', 'order_id': 1008, 'method': 'card'})]:
+        with pytest.raises(ValueError):
+            actions.prepare_action(user, 'one', 'bad', 0, proposal)
 
 
 @pytest.mark.parametrize('oid,code', [(1001, 'ELIGIBLE'), (1002, 'STATUS_NOT_ELIGIBLE'),
@@ -55,7 +55,7 @@ def test_paid_placed_and_zero_balance(business):
     with tools._session() as session, session.begin():
         session.execute(update(Payment).where(Payment.order_id == 1003).values(status='paid'))
     assert tools.check_refund_eligibility(1003)['eligible']
-    assert tools.initiate_refund(1003, 'x')['success']
+    assert act('refund', 1003)['status'] == 'completed'
     with tools._session() as session, session.begin():
         session.execute(update(Payment).where(Payment.order_id == 1006).values(amount=0))
     assert tools.check_refund_eligibility(1006)['reason_code'] == 'NO_REFUNDABLE_BALANCE'
@@ -157,11 +157,8 @@ def test_http_selection_and_validation(svc, monkeypatch):
 
 
 def test_ui_customer_switch_and_selection(svc, monkeypatch):
-    monkeypatch.setattr('src.service.SupportService', lambda: svc)
     monkeypatch.setattr('src.service.run_orchestrator', refund_runner, raising=False)
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'), default_timeout=15).run()
-    app.chat_input[0].set_value('退款').run()
-    assert not app.exception
+    app = say(open_app(service=svc, monkeypatch=monkeypatch), '退款')
     assert len(app.toggle) == 2 and not any(t.value for t in app.toggle)
     app.toggle[1].set_value(True).run()
     app.toggle[1].set_value(False).run()
@@ -169,17 +166,17 @@ def test_ui_customer_switch_and_selection(svc, monkeypatch):
     app.toggle[1].set_value(True).run()
     app.sidebar.text_input[0].set_value('customer_b').run()
     assert not app.chat_message and not app.exception
-    app.chat_input[0].set_value('退款1009').run()
+    say(app, '退款1009')
     app.sidebar.text_input[0].set_value('customer_a').run()
     assert app.toggle[1].value
-    next(b for b in app.button if b.label == '准备所选订单退款').click().run()
-    assert not app.exception
-    assert any('1006' in t.value for t in app.markdown)
+    press(app, '准备所选订单退款')
+    assert slips(app) == [('refund', 1006, 'pending')]
     app.sidebar.text_input[0].set_value('customer_b').run()
-    assert any('1009' in t.value for t in app.markdown)
+    assert slips(app) == [('refund', 1009, 'pending')]
     app.sidebar.text_input[0].set_value('customer_a').run()
-    next(b for b in app.button if b.label == '确认办理').click().run()
-    assert not app.exception and not app.chat_input[0].disabled
+    press(app, '确认退款')
+    assert not app.chat_input[0].disabled
+    assert slips(app) == [('refund', 1006, 'completed')]
 
 
 def test_selection_recovers_after_graph_failure(svc, monkeypatch):
@@ -196,21 +193,22 @@ def test_selection_recovers_after_graph_failure(svc, monkeypatch):
 
 
 def test_ui_current_sessions_are_independent_and_persist(svc, monkeypatch):
-    monkeypatch.setattr('src.service.SupportService', lambda: svc)
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'), default_timeout=15).run()
-    app.sidebar.text_input[1].set_value('a_custom').run()
+    install_plan(monkeypatch, action='DIRECT', answer='你好')
+    app = say(open_app(service=svc, monkeypatch=monkeypatch), 'A的第一句')
     app.sidebar.text_input[0].set_value('customer_b').run()
-    assert app.sidebar.text_input[1].value == 'case_1'
-    app.sidebar.text_input[1].set_value('b_custom').run()
+    assert not app.chat_message and not any(b.label == 'A的第一句' for b in app.sidebar.button)
+    say(app, 'B的第一句')
     app.sidebar.text_input[0].set_value('customer_a').run()
-    assert app.sidebar.text_input[1].value == 'a_custom'
-    next(b for b in app.button if b.label == '新建会话').click().run()
-    a_new = app.sidebar.text_input[1].value
-    assert a_new != 'a_custom'
+    assert [t.value for t in app.text] == ['A的第一句']
+    press(app, '新建会话')
+    a_new = svc.store.current_session('customer_a')
+    assert a_new != 'case_1' and not app.chat_message
+    press(app, 'A的第一句')
+    assert svc.store.current_session('customer_a') == 'case_1' and len(app.chat_message) == 2
     app.sidebar.text_input[0].set_value('customer_b').run()
-    assert app.sidebar.text_input[1].value == 'b_custom'
-    fresh = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'), default_timeout=15).run()
-    assert fresh.sidebar.text_input[1].value == a_new
+    assert [t.value for t in app.text] == ['B的第一句']
+    fresh = open_app(service=svc, monkeypatch=monkeypatch)
+    assert [t.value for t in fresh.text] == ['A的第一句']
 
 
 def test_replayed_result_rechecks_order_scope(svc, business):
@@ -256,71 +254,42 @@ def test_chat_recovers_chosen_batch_after_preparation_failure(svc, monkeypatch):
     assert [a['order_id'] for a in recovered['actions']] == [1001, 1006]
 
 
-def test_refund_intent_is_conservative(monkeypatch):
-    from src.refund_flow import parse_intent, explicit_orders
-    from langchain_core.messages import AIMessage
-    class Model:
-        def invoke(self, text):
-            return AIMessage(content='not JSON')
-    monkeypatch.setattr('src.refund_flow.get_llm', Model)
-    assert parse_intent('不要退款')[0] == 'unclear'
-    assert explicit_orders('退款1001到1003和1006和1001') == [1001, 1002, 1003, 1006]
+def listed(app):
+    """选单里暂时不能退的订单号。"""
+    return [int(m[1]) for x in app.markdown if (m := re.match(r'\*\*(\d{4})\*\* · ', x.value))]
 
 
 def test_ui_refund_preview_and_expand(svc, monkeypatch):
-    monkeypatch.setattr('src.service.SupportService', lambda: svc)
     monkeypatch.setattr('src.service.run_orchestrator', refund_runner, raising=False)
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'), default_timeout=15).run()
-    app.chat_input[0].set_value('退款').run()
-    assert not app.exception
-    assert [t.label.split(' · ')[0] for t in app.toggle] == ['订单 1001', '订单 1006']
-    rows = [m.value for m in app.markdown if m.value.startswith('订单 ') and ' · ' in m.value]
-    assert [r.split(' · ')[0] for r in rows] == ['订单 1002']
+    app = say(open_app(service=svc, monkeypatch=monkeypatch), '退款')
+    assert [t.label.split(' · ')[0] for t in app.toggle] == ['1001', '1006']
+    assert listed(app) == [1002, 1003, 1004, 1005, 1007]
+    folded = next(e for e in app.expander if '5 笔' in e.label)
+    assert not folded.proto.expanded
     assert next(b for b in app.button if b.label == '准备所选订单退款').disabled
     app.toggle[1].set_value(True).run()
-    app.checkbox[0].set_value(True).run()
-    assert len(app.toggle) == 2 and app.toggle[1].value
-    rows = [m.value for m in app.markdown if m.value.startswith('订单 ') and ' · ' in m.value]
-    assert [r.split(' · ')[0] for r in rows] == ['订单 1002', '订单 1003', '订单 1004', '订单 1005', '订单 1007']
-    app.checkbox[0].set_value(False).run()
-    assert app.toggle[1].value
+    assert app.toggle[1].value and not next(b for b in app.button if b.label == '准备所选订单退款').disabled
 
 
 def test_ui_refund_preview_without_eligible_orders(svc, monkeypatch):
     with tools._session() as session, session.begin():
         session.execute(update(Payment).where(Payment.order_id.in_([1001, 1006])).values(status='refunded'))
-    monkeypatch.setattr('src.service.SupportService', lambda: svc)
     monkeypatch.setattr('src.service.run_orchestrator', refund_runner, raising=False)
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'), default_timeout=15).run()
-    app.chat_input[0].set_value('退款').run()
-    assert not app.exception and not app.toggle
-    rows = [m.value for m in app.markdown if m.value.startswith('订单 ') and ' · ' in m.value]
-    assert [r.split(' · ')[0] for r in rows] == ['订单 1001', '订单 1002', '订单 1003']
+    app = say(open_app(service=svc, monkeypatch=monkeypatch), '退款')
+    assert not app.toggle and len(listed(app)) == 7
+    assert next(e for e in app.expander if '7 笔' in e.label).proto.expanded
     assert next(b for b in app.button if b.label == '准备所选订单退款').disabled
-    app.checkbox[0].set_value(True).run()
-    assert not app.toggle
-    rows = [m.value for m in app.markdown if m.value.startswith('订单 ') and ' · ' in m.value]
-    assert len(rows) == 7
 
 
-def test_ui_refund_hidden_selection_survives_collapse(svc, monkeypatch):
+def test_ui_all_eligible_orders_are_offered(svc, monkeypatch):
     with tools._session() as session, session.begin():
         session.execute(update(Payment).where(Payment.order_id == 1003).values(status='paid'))
         session.execute(update(Order).where(Order.order_id == 1007).values(status='delivered'))
-    monkeypatch.setattr('src.service.SupportService', lambda: svc)
     monkeypatch.setattr('src.service.run_orchestrator', refund_runner, raising=False)
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'), default_timeout=15).run()
-    app.chat_input[0].set_value('退款').run()
-    assert [t.label.split(' · ')[0] for t in app.toggle] == ['订单 1001', '订单 1003', '订单 1006']
-    app.checkbox[0].set_value(True).run()
-    assert len(app.toggle) == 4
+    app = say(open_app(service=svc, monkeypatch=monkeypatch), '退款')
+    assert [t.label.split(' · ')[0] for t in app.toggle] == ['1001', '1003', '1006', '1007']
     app.toggle[3].set_value(True).run()
-    app.checkbox[0].set_value(False).run()
-    assert len(app.toggle) == 3
-    assert any(c.value == '已选 1 笔' for c in app.caption)
-    app.checkbox[0].set_value(True).run()
-    assert app.toggle[3].value
-    next(b for b in app.button if b.label == '准备所选订单退款').click().run()
-    assert not app.exception
+    assert any(c.value.startswith('已选 1 笔') for c in app.caption)
+    press(app, '准备所选订单退款')
     current = svc.snapshot('customer_a', 'case_1')['turns'][-1]['current_action']
     assert current['order_id'] == 1007

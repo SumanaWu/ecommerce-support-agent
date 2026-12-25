@@ -2,9 +2,24 @@
 
 English · [中文](IMPROVE.md)
 
-Phase 6 is current. Earlier phases are historical; current implementation takes precedence where behavior changed.
+Phase 7 is current. Earlier phases are historical records; files and behavior they mention may have been replaced.
 
-## Phase 6: current changes
+## Phase 7: current changes
+
+Before/after results are in the [verification record](eval/results/README.en.md).
+
+1. **Agent structure.** Added an after-sales and shopping advisor for questions that need looking things up while answering; it has read-only tools and at most four steps. Preference extraction moved out of planning into a memory agent that runs in parallel. When a product name is unclear, code looks it up through the ordered item and then its category. Orders, payments and refunds remain deterministic code. A second planning round for insufficient evidence was tried and removed because comparison runs showed no gain.
+2. **Steadier planning.** JSON mode is on, derivable fields are filled by code, and a rejected plan returns with its previous output and the specific error. Payment and refund orders must come from the message or recent orders. Plans that miss a mentioned order or act against “do not” are sent back. One message creates at most one ticket.
+3. **Usable when things fail.** A failed plan no longer locks the conversation. If one source fails, the remaining results are still used and the gap is stated; if all fail, the actual cause is shown. Internal exceptions are never displayed. The global lock became a per-customer lock, and each turn has call and time limits.
+4. **Fact checks.** Code checks amounts, periods, dates and completion claims, asks for one rewrite, and otherwise marks what could not be confirmed. The model cites short IDs that code restores. Receipts and facts are English in English conversations.
+5. **Preference quality and correction (README 12.3).** Synonyms are merged before counting, conflicts follow fixed rules, and manual and automatic settings produce one result. Failed writes are retried in the background, and long-unmentioned observations pause. Preferences can be edited, confirmed, forgotten and undone from the page, chat or API. Code, not the model, states whether something was saved.
+6. **Evaluation and metrics (README 12.5).** Duration, tokens and outcome are recorded for every agent, model call, tool and retry, without conversation content. Input budgets cover the whole prompt. 79 scenarios and 64 labeled preferences replace three separate evaluations.
+7. **New interface.** Four pages: chat, library, preferences and guide. The library is one scrollable page with instant search and in-place expansion. Orders appear as slips, payments and refunds as receipts that are stamped after confirmation, and progress follows real events. Recent conversations are in the sidebar.
+8. **Capability registry.** The planner prompt, validation, scheduling and labels are generated from `src/capabilities.py`. A new read capability needs one entry and one function.
+9. **Cleanup.** Removed the old standalone agents, confirmation graph, refund parser, logging config, page modules, three evaluators, about 12 MB of raw reports, outdated images, two payment/refund functions that bypassed confirmation, and 11 unused dependencies.
+10. **Verification.** 285 offline tests pass. Real-API scenarios rose from 131/158 to 237/237, with no category below the old code. Median turn time fell from 1.76 s to 1.04 s and median input from 4654 to 2332 tokens. On 24 phrasings the code was not tuned on, the first run passed 45/48 against 36/48 for the old code. Preference labels: 64/64.
+
+## Phase 6: historical changes
 
 1. **Shopping memory.** Brand, category and budget candidates share the existing planning call and quoted evidence. Explicit settings activate immediately; observations need three distinct requests. Active shopping preferences require explicit changes.
 2. **Modular interface.** Chat, memory, catalog and guide are separated into presentation modules. Light-theme configuration fixes sidebar contrast under dark system themes. Task summaries reflect actual state without implying a serial order for parallel reads.

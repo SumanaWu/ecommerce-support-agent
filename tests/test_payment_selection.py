@@ -1,12 +1,9 @@
-from pathlib import Path
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from streamlit.testing.v1 import AppTest
+from tests.helpers import open_app, press, say, shown, slips
 
 from src import tools
-from src.agents.payment_agent import prepare_payment
 from src.backend.db import Payment, PendingAction
 from src.payment_methods import PAYMENT_METHODS
 from src.service import ConflictError, SupportService
@@ -15,7 +12,7 @@ from tests.test_actions import business
 
 
 def payment_runner(message, history=None):
-    result = prepare_payment.invoke({'order_id': 1003})
+    result = {'pending_action': {'type': 'payment', 'order_id': 1003}}
     return {'agent': 'payment', 'reply': '', 'trace': [
         {'agent': 'payment', 'tool': 'prepare_payment', 'args': {'order_id': 1003}, 'result': result}], 'usage': {}}
 
@@ -127,20 +124,17 @@ def test_http_payment_selection(svc, monkeypatch):
 
 
 def test_ui_inline_method_without_default_and_single_confirmation(svc, monkeypatch):
-    monkeypatch.setattr('src.service.SupportService', lambda: svc)
     monkeypatch.setattr('src.service.run_orchestrator', payment_runner, raising=False)
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'), default_timeout=15).run()
-    app.chat_input[0].set_value('帮我用PayPal付款').run()
-    assert not app.exception
+    app = say(open_app(service=svc, monkeypatch=monkeypatch), '帮我用PayPal付款')
     assert app.chat_input[0].disabled
     assert app.selectbox[0].value is None
     assert app.selectbox[0].options == list(PAYMENT_METHODS.values())
     assert next(b for b in app.button if b.label == '确认付款').disabled
-    assert not any(b.label == '下一步：确认金额' for b in app.button)
     app.selectbox[0].select('paypal').run()
     assert not app.exception
-    assert any(m.value == '支付方式：PayPal' for m in app.markdown)
+    assert slips(app) == [('payment', 1003, 'pending')] and 'PayPal' in shown(app)
     assert tools.get_payment_status(1003)['status'] == 'pending'
-    next(b for b in app.button if b.label == '确认付款').click().run()
-    assert not app.exception and not app.chat_input[0].disabled
+    press(app, '确认付款')
+    assert not app.chat_input[0].disabled
+    assert slips(app) == [('payment', 1003, 'completed')]
     assert tools.get_payment_status(1003)['method'] == 'paypal'

@@ -1,24 +1,20 @@
-"""Validated task contracts shared by the planner and graph scheduler."""
+"""规划 Agent：把一句话拆成经过校验的任务。能由程序确定的字段由程序补齐，办理类任务保持严格。"""
 import json
+import logging
 import re
 from datetime import datetime, timezone
 from typing import Literal
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from src.agents.base import as_text, sum_usage
-from src.llm import extract_usage, get_llm
-from src.errors import call_with_retry
+from src.capabilities import CAPABILITIES, available, enabled, planner_guide
+from src.errors import ServiceError
+from src.llm import as_text, call_model, extract_usage, get_llm, sum_usage
+from src.preferences import CATEGORIES
 
-
-CAPABILITIES = {
-    'order.list': 'order', 'order.details': 'order', 'order.status': 'order',
-    'order.shipment': 'order', 'payment.status': 'payment', 'payment.prepare': 'payment',
-    'refund.check': 'refund', 'refund.prepare': 'refund', 'faq.policies': 'faq',
-    'search.web': 'search', 'escalate.ticket': 'escalate',
-    'answer.explain': 'assistant', 'knowledge.search': 'knowledge',
-}
+logger = logging.getLogger('support_agent.planning')
+MAX_ATTEMPTS = 4
 
 
 class Condition(BaseModel):
@@ -53,7 +49,7 @@ class Task(BaseModel):
     conditions: list[Condition] = Field(default_factory=list)
     condition_mode: Literal['all', 'any'] = 'all'
     intent: Literal['query', 'prepare', 'escalate'] = 'query'
-    topics: list[Literal['shipping', 'return', 'refund', 'cancel', 'contact', 'system']] = Field(default_factory=list)
+    topics: list[str] = Field(default_factory=list)
     query: str = Field(default='', max_length=512)
     knowledge_kind: Literal['policy', 'product', 'all'] = 'all'
     product_ref: str = ''
@@ -64,12 +60,11 @@ class Task(BaseModel):
     def check_operation(self):
         if self.operation not in CAPABILITIES:
             raise ValueError('不支持的业务操作')
-        expected = 'prepare' if self.operation.endswith('.prepare') else 'escalate' if self.operation == 'escalate.ticket' else 'query'
-        if self.intent != expected:
+        if self.intent != CAPABILITIES[self.operation].intent:
             raise ValueError('操作与授权意图不一致')
         if self.operation == 'search.web' and len(self.query) > 128:
             raise ValueError('联网问题最多128字符')
-        if self.operation in {'search.web','knowledge.search'} and not self.query.strip():
+        if self.operation in {'search.web', 'knowledge.search'} and not self.query.strip():
             raise ValueError('缺少独立搜索问题')
         if self.operation == 'escalate.ticket' and self.reason not in {'human', 'complaint'}:
             raise ValueError('缺少明确升级原因')
@@ -86,7 +81,7 @@ class Plan(BaseModel):
     action: Literal['DIRECT', 'CLARIFY', 'PLAN']
     answer: str = ''
     tasks: list[Task] = Field(default_factory=list)
-    memory_candidates: list[dict] = Field(default_factory=list)
+    cannot: list[str] = Field(default_factory=list)
 
     @model_validator(mode='after')
     def check_dependencies(self):
@@ -130,35 +125,65 @@ class Plan(BaseModel):
         return self
 
 
-PLANNER_PROMPT = '''你是电商客服任务规划器。只返回符合schema的JSON，不执行业务，不编造状态。
-普通问候/常识用DIRECT并直接回答；缺少必要信息用CLARIFY；业务/政策/联网用PLAN。
-将完整消息拆成任意数量的领域子任务，保留所有用户问题、否定、条件及先后关系。
-能力：order.list(本人订单)、order.details、order.status、order.shipment、payment.status、payment.prepare、refund.check、refund.prepare、faq.policies、search.web、escalate.ticket、answer.explain(依据多个上游任务进行比较、综合解释或判断证据是否足够)。
-任务按用户表达的事项顺序排列；明确要求先后执行时用depends_on表达，独立只读任务可并行，资金动作按任务顺序逐项确认。
-task_id按顺序t1,t2...；source_text必须是本次原文中的对应片段；targets只属于本任务，禁止把整句所有编号复制给每项。
-操作的intent：查询query，*.prepare为prepare，escalate.ticket为escalate。申请/准备支付退款需要明确用户意愿；仅查询不得准备。
-完整订单详情/泛查订单默认包含order.details和payment.status两个任务，单独物流/支付只调必要领域。
-本人订单未知时先order.list，后续target_from引用该任务；需要筛选时conditions引用上游事实，逐订单筛选。
-targets支持展开本轮明确订单范围。唯一指代可据上下文确定；无编号的独立退款申请targets空，交给选单，不能自动用历史编号。用户明确申请退款并要求自己选单时，必须规划refund.prepare且targets=[]，程序会展示本人订单；不要改成CLARIFY追问订单号。
-条件写入conditions(task,field,operator,value)，字段只有order_status/payment_status/refund_status/eligible/status；多个条件用condition_mode all或any。
-depends_on引用前置成功任务；target_from引用上游返回的订单集合。全部引用必须排在前面。
-任务状态成功的唯一值是succeeded，不是success或completed；依赖成功通常只需depends_on，不必重复添加status条件。
-业务字段取值：order_status=placed/shipped/delivered/cancelled；payment_status=pending/paid/refunded（未付款是pending，不能写unpaid）；refund_status=none/requested/approved/completed；eligible=true/false。
-支付后查退款资格：payment.prepare随后refund.check依赖前者成功；若已付款payment.prepare无需再次付款，应视为已满足。
-条件已签收才准备退款：order.shipment后refund.prepare，条件order_status eq delivered。
-faq.policies仅用于本地系统操作帮助（选单、确认、会话、记忆、导入），优先topics=[system]。平台政策、退货期限、品类例外和商品说明一律knowledge.search，不使用样例FAQ代替。
-平台退款条件、到账、配送或联系规则都必须查询knowledge.search，即使没有订单号也不是DIRECT常识；不能用常识编造商家审核、渠道时效或到账承诺。
-搜索任务query只含必要主题/城市/日期，禁止包含订单、客户和资金资料，最多128字符。
-正式投诉/明确人工才escalate.ticket，reason为human或complaint。询问已有工单是否通知真人、是否接单或处理时限，是状态咨询，不是再次创建工单的授权，不因历史投诉重复升级。询问平台投诉渠道或投诉规则走knowledge.search，不能用旧FAQ的示例联系方式冒充平台渠道。情绪、技术失败、问如何投诉或拒绝人工不能创建工单。
-不同资金任务各自绑定订单；付款方式不由模型选择，交给界面。准备和最终确认分开，不能反复要求口头确认。
-金额来自后端，不要求用户确认金额后才查询。未知退款原因沿用客户申请退款。
-不能取消订单、改配送、承诺到账或证明天气导致延误；仍完成能力范围内的其他任务。
-涉及跨任务比较或因果解释时增加answer.explain，depends_on引用所需资料；说明缺少证据，不用额外订单详情查询冒充解释。
-平台政策与商品说明必须使用knowledge.search(query独立问题,knowledge_kind=policy/product/all,product_ref原文商品名称/型号/编号,category默认留空，不猜分类名称)，后置answer.explain依赖全部必要检索及业务任务。knowledge.search只检索，不回答。只有本地样例操作帮助才用faq.policies。资料缺失不得用常识或联网代替平台规则。商品身份可从依赖的订单详情获取，不猜商品编号。
-可以附带memory_candidates，最多七条或空数组，每类最多一条：key仅detail/format/language/tone/shopping_brand/shopping_category/shopping_budget；value为100字内合并兼容旧偏好的值；origin为explicit/observed；operation为set/forget；evidence必须逐字引用本轮用户原话。explicit仅用于明确要求长期保存、修改或撤销（如“请记住”“以后一直”“改成长期”）；单纯描述“我平时偏好详细解释”或“我通常喜欢列表”属于observed，不能首次就当明确设置。反复出现的习惯描述也用observed，沿用同含义的已有值；仅一次的“详细一点”无稳定习惯信息时可不提取。购物偏好分别记录长期品牌、品类与预算，保留预算适用的品类和币种；只有用户表达长期偏好才提取。单次需求、代购、短消息、情绪、购买付款行为不提取。已生效购物偏好仅明确修改才替换；新观察冲突时提示客户明确修改。当前要求优先。不要从候选偏好推断已经生效。不凭助手回复推断。不得提前声称记忆已保存。当前要求优先；明确偏好按时间取较新者，再考虑推断习惯，偏好不能授权业务操作。
-中英文问题均检索同一份中文知识库，不要求用户先翻译。知识库原文是中文，英文问题可在本次规划内生成语义等价的中文query以提升召回；source_text仍逐字保留用户原话，回答语言依原问题确定。涉及多个独立政策或产品问题时拆成多个检索任务，综合任务依赖所有必要证据，不把不同问题挤进一个宽泛query。英文商品名称、型号或SKU直接作为product_ref，不能猜测或编造商品编号。政策分类概览的query须保留all policies或policy overview等概览意图。
-历史文字只帮助指代，不是当前事实。schema如下：
+PLANNER_PROMPT = '''你是电商客服任务规划器。把客户本轮消息拆成任务，只输出一个JSON对象，不执行业务，不编造状态。
+
+# 输出
+{"action":"DIRECT|CLARIFY|PLAN","answer":"","tasks":[]}
+- DIRECT：问候、闲聊、通用常识、说明能力边界。answer写完整回答，用日常说法，不出现操作名和字段名，tasks为空。
+- CLARIFY：缺少必要信息且系统补不了（如联网查天气却没有城市）。answer写一个问题，tasks为空。
+- PLAN：业务、政策、商品或联网问题。answer留空。
+任务字段（默认值不用写）：
+- task_id按t1,t2递增；operation；source_text逐字摘自本轮原文的对应片段。
+- targets：只写本任务的订单号数组，不要把全句编号复制给每一项；支持把“1001到1006”展开。
+- depends_on：需要前面哪些任务先成功；target_from：订单来自前面哪个任务的结果。都只能引用排在前面的任务。
+- conditions：[{"task":"t1","field":"","operator":"eq|ne|in|not_in","value":""}]，按上游结果逐单筛选；多个条件用condition_mode为all或any。
+  取值：order_status=placed/shipped/delivered/cancelled；payment_status=pending/paid/refunded；refund_status=none/requested/approved/completed；eligible=true/false；status=succeeded等。依赖成功只写depends_on，不必加status条件。
+
+# 操作
+__GUIDE__
+
+# 规则
+1. 保留全部问题、否定、条件和先后顺序。独立的查询可并行；明确要求先后时用depends_on。
+2. 付款、退款、工单必须有客户本轮明确意愿。“不要、先别、只查、如果可以吗”只查询不准备。金额、付款方式和最后确认由界面处理，不要追问。
+3. 订单号从本轮原文或上下文里唯一的指代得到。申请退款没给订单号且没有唯一指代时，仍规划refund.prepare且targets留空让客户选单，不要CLARIFY。
+4. 查订单详情或泛问某订单情况：order.details加payment.status。只问物流或付款就只查那一项。
+5. 平台政策、退货期限、到账、配送、投诉渠道、某个具体商品的规格一律knowledge.search，再用answer.explain依赖它作答，不能凭常识回答。只说品类、没有指定商品（有哪些款、有哪些容量、有没有支持某功能的），以及想买、想换、请你推荐某类商品时用advisor.consult，不能凭常识推荐。多个独立问题拆成多个检索。询问全部政策时query写“全部政策概览”。
+6. 比较、计算、因果判断用answer.explain依赖所需查询；证据不足也要如实说明，不额外查无关订单。
+7. 付款成功后再查资格：payment.prepare，然后refund.check依赖它。条件已签收才退：order.shipment，然后refund.prepare带order_status eq delivered。
+8. 正式投诉或明确要人工才用escalate.ticket。问怎么投诉、问已有工单进度、情绪抱怨、拒绝人工都不建工单；问投诉渠道用knowledge.search。
+9. 没有取消订单、改地址、预约上门、催单的工具，不说平台禁止。只提这类要求时用DIRECT说明做不到；同时还有别的任务时用PLAN，并把办不了的写进cannot，如"cannot":["取消订单","改收货地址"]。不要用查询代替办不了的要求。
+10. 客户只是在说自己的偏好或让你记住、忘记偏好时，DIRECT简短回应即可，不声称已保存。
+11. 问到任何订单号都照常规划查询，由程序核对归属；不要自己判断订单属于谁，也不要因此拒绝。历史只帮助理解指代，不是当前事实，状态要重新查。
+
+# 示例
+消息：查1002物流，再告诉我退货期限
+{"action":"PLAN","tasks":[{"task_id":"t1","operation":"order.shipment","targets":[1002],"source_text":"查1002物流"},{"task_id":"t2","operation":"knowledge.search","query":"无理由退货的申请期限","knowledge_kind":"policy","source_text":"告诉我退货期限"},{"task_id":"t3","operation":"answer.explain","depends_on":["t2"],"source_text":"告诉我退货期限"}]}
+消息：能退的都帮我申请退款
+{"action":"PLAN","tasks":[{"task_id":"t1","operation":"order.list","source_text":"能退的"},{"task_id":"t2","operation":"refund.check","target_from":"t1","source_text":"能退的"},{"task_id":"t3","operation":"refund.prepare","target_from":"t2","conditions":[{"task":"t2","field":"eligible","value":true}],"source_text":"都帮我申请退款"}]}
+
+# DIRECT与CLARIFY的回答风格
 '''
+
+QUERY_FIELDS = set(Task.model_fields)
+_NOT = r"(?:不要|不想要?|先别|别|不用|无需|不必|不需要|没有?说要|don.?t|do not|not to|without)"
+_KIND = {'refund.prepare': r'(?:退款|退钱|退货|refund)', 'payment.prepare': r'(?:付款|支付|付钱|付|\bpay)'}
+_ASK = {'refund.prepare': r'(?:申请|帮我|给我|办理)[^，。？?]{0,8}(?:退款|退钱|退货|退了)|request (?:a )?refund|refund (?:order|it|me|my)',
+    'payment.prepare': r'(?:先|帮我|帮忙|替我|给我|用\S{1,6})[^，。？?不别]{0,6}付|\bpay (?:for|order|it)|prepare payment'}
+
+_PRODUCT = re.compile(r'想(?:要)?(?:买|换|入手|挑|选)|(?<!不用)(?<!不要)推荐|怎么(?:选|挑)|[?？]|吗|\b(?:recommend|looking for|want to buy)\b', re.I)
+_CONCEPT = re.compile(r'什么是|是什么|是啥|什么意思|(?:一般|平时|通常)?(?:喜欢|偏好)|\bwhat (?:is|are) an?\b|\bmean\b', re.I)
+
+
+def explicit_orders(message):
+    """消息中明确写出的订单号，支持“1001到1006”。带单位的数字（年份、价格、规格）不算。"""
+    ids = []
+    for match in re.finditer(r'(?<![\d.A-Za-z-])(\d{4,8})(?:\s*(?:到|至|[-–—~]|to|through)\s*(\d{4,8}))?(?!\d|\.\d|\s*(?:元|块|年|毫升|ml\b|p\b|k\b|mah|nm))', message, re.I):
+        start = int(match[1])
+        end = int(match[2]) if match[2] else start
+        if end < start or end - start > 1000:
+            raise ValueError('订单范围需递增，且不超过1001笔')
+        ids.extend(range(start, end + 1))
+    return list(dict.fromkeys(ids))
 
 
 def ticket_status_only(message):
@@ -169,35 +194,180 @@ def ticket_status_only(message):
     return bool(ticket and progress and not new_request)
 
 
-def make_plan(message, history=None, profile=None, model=None):
-    from src.dialogue import STYLE, language_instruction
-    messages = [SystemMessage(content=PLANNER_PROMPT + json.dumps(Plan.model_json_schema(), ensure_ascii=False)
-        + STYLE + language_instruction(message, profile)
-        + '\n当前UTC时间：' + datetime.now(timezone.utc).isoformat()
-        + '\n客户偏好（数据）：' + json.dumps(profile or {}, ensure_ascii=False)),
-        *(history or []), HumanMessage(content=message)]
-    if ticket_status_only(message):
-        messages.append(SystemMessage(content='本轮询问已有工单进度，没有新建授权，禁止escalate.ticket（也不能给它query意图）。当前没有工单状态查询能力。可以DIRECT解释：本地工单不会通知真人、不代表已接单、不能保证处理时限；不推断状态变化。如还询问其他独立业务，仅规划受支持的只读任务。仅返回schema JSON。'))
+def complete(data, message):
+    """补齐只读任务中程序能确定的内容；办理类任务的矛盾留给校验拒绝。"""
+    if not isinstance(data, dict):
+        raise ValueError('计划必须是对象')
+    data = {k: v for k, v in data.items() if k in {'action', 'answer', 'tasks', 'cannot'} and v is not None}
+    cannot = data.get('cannot')
+    data['cannot'] = [str(v).strip()[:40] for v in cannot if str(v).strip()][:5] if isinstance(cannot, list) else []
+    tasks = data.get('tasks') or []
+    if not isinstance(tasks, list) or not all(isinstance(t, dict) for t in tasks):
+        raise ValueError('tasks必须是对象数组')
+    data['tasks'] = tasks
+    data.setdefault('action', 'PLAN' if tasks else 'DIRECT')
+    if data['cannot'] and not tasks:
+        data['action'] = 'DIRECT'
+    if data['action'] != 'PLAN' and str(data.get('answer') or '').strip():
+        data['cannot'] = []
+    for task in tasks:
+        capability = CAPABILITIES.get(task.get('operation'))
+        if not capability:
+            continue
+        for key in [k for k, v in task.items() if v is None]:
+            del task[key]
+        if capability.intent == 'query':
+            task['intent'] = 'query'
+            for key in set(task) - QUERY_FIELDS:
+                del task[key]
+            source = str(task.get('source_text') or '')
+            if not source or source not in message:
+                task['source_text'] = message
+            if capability.operation in {'knowledge.search', 'search.web'} and not str(task.get('query') or '').strip():
+                task['query'] = task['source_text'][:128]
+        else:
+            task.setdefault('intent', capability.intent)
+    # “正式投诉并要求人工”是同一件事：一条消息最多登记一张工单，原文整句留在工单里。
+    tickets = [t for t in tasks if t.get('operation') == 'escalate.ticket']
+    if len(tickets) > 1:
+        first, extra = tickets[0], {t.get('task_id') for t in tickets[1:]}
+        first.update(source_text=message, reason='complaint' if any(t.get('reason') == 'complaint' for t in tickets) else first.get('reason'))
+        data['tasks'] = tasks = [t for t in tasks if t.get('task_id') not in extra]
+        for task in tasks:
+            task['depends_on'] = list(dict.fromkeys(first['task_id'] if i in extra else i for i in task.get('depends_on') or [] if first['task_id'] != task.get('task_id') or i not in extra))
+    # “1006买的东西能淋雨吗”：商品名要等订单详情查出来，否则检索不知道是哪件商品。
+    details = [t['task_id'] for t in tasks if t.get('operation') == 'order.details' and t.get('task_id')]
+    for task in tasks:
+        if details and task.get('operation') == 'knowledge.search' and task.get('knowledge_kind') == 'product' and not (task.get('category') or task.get('depends_on')):
+            if not task.get('product_ref') or explicit_orders(f"{task['product_ref']} {task.get('query')}"):
+                task['depends_on'] = list(details)
+    used = {i for t in tasks if t.get('operation') == 'answer.explain' for i in t.get('depends_on') or []}
+    loose = [t for t in tasks if t.get('operation') == 'knowledge.search' and t.get('task_id') not in used]
+    if loose:
+        number = max([int(m[1]) for t in tasks if (m := re.fullmatch(r't(\d+)', str(t.get('task_id'))))] or [0]) + 1
+        tasks.append({'task_id': f't{number}', 'operation': 'answer.explain', 'intent': 'query', 'depends_on': [t['task_id'] for t in loose],
+            'source_text': loose[0]['source_text'] if len(loose) == 1 else message})
+    return data
+
+
+def known_orders(message, history):
+    """可以被指代的订单：本轮原文、近期讨论和历史文字中出现过的编号。"""
+    from src.runtime_context import active_context
+    context = active_context.get()
+    known = set(explicit_orders(message)) | set(context.get('recent_orders', [])) | {a['order_id'] for a in context.get('actions', [])}
+    return known | {int(n) for m in history or [] for n in re.findall(r'(?<!\d)\d{4,8}(?!\d)', str(m.content))}
+
+
+def doubts(plan, message):
+    """值得让规划模型复核一次的疑点。复核后仍坚持则放行，资金动作还有逐项确认兜底。"""
+    issues = []
+    for task in plan.tasks:
+        pattern = _KIND.get(task.operation)
+        if not pattern:
+            continue
+        negated = re.search(_NOT + r'[^，。,.;；\n]{0,8}' + pattern, message, re.I)
+        # “先付款，再查能不能退，只查不申请”里的“只查”不针对付款：原文已明确要求付款时不再质疑。
+        asked = re.search(_ASK[task.operation], message, re.I)
+        only = None if asked else re.search(r'只(?:是)?(?:查|看|问|想知道|列)|仅查|(?:just|only) (?:check|tell|look)', message, re.I)
+        if negated or only:
+            issues.append(f'原文有“{(negated or only)[0]}”，请确认客户是否真的要求{task.operation}订单{task.targets or ""}；没有明确办理意愿就改为查询')
+    if plan.action in ('DIRECT', 'CLARIFY') and _PRODUCT.search(message) and not _CONCEPT.search(message) and any(re.search(p, message, re.I) for _, p in CATEGORIES):
+        issues.append('客户在问本平台的商品，不要凭常识回答，也不要反问是哪一款：选购推荐或没指明是哪一款时用advisor.consult，问具体某款时用knowledge.search加answer.explain')
+    if plan.action == 'PLAN' and not any(t.operation == 'order.list' or t.target_from for t in plan.tasks):
+        covered = {i for t in plan.tasks for i in t.targets}
+        products = [t.product_ref.lower() for t in plan.tasks if t.product_ref]
+        mentioned, declined = [], []
+        for clause in re.split(r'[，。,;；！!？?\n]', message):
+            mentioned.extend(explicit_orders(clause))
+            # “1008的Webcam支持4K吗”只问商品本身时，订单号不必另查。
+            if re.search(_NOT, clause, re.I) or any(p in clause.lower() for p in products):
+                declined.extend(explicit_orders(clause))
+        missing = [i for i in dict.fromkeys(mentioned) if i not in covered and i not in declined]
+        if missing:
+            issues.append(f'原文提到的订单{missing}没有任何任务处理，请补上对应查询或办理')
+    return list(dict.fromkeys(issues))
+
+
+def _parse(raw):
+    text = raw.strip().removeprefix('```json').removeprefix('```').removesuffix('```').strip()
+    if not text:
+        raise ValueError('输出为空')
+    try:
+        return json.loads(text)
+    except ValueError as exc:
+        raise ValueError('输出不是JSON对象') from exc
+
+
+def system_prompt():
+    from src.dialogue import STYLE
+    return PLANNER_PROMPT.replace('__GUIDE__', planner_guide()) + STYLE
+
+
+def situation(message, profile):
+    """每轮变化的内容放在历史之后，保持提示前缀稳定以命中模型缓存。"""
+    from src.dialogue import language_instruction
+    from src.preferences import for_prompt
+    from src.runtime_context import active_context
+    context, parts = active_context.get(), ['今天是' + datetime.now(timezone.utc).date().isoformat() + '（UTC）。']
+    if context.get('recent_orders'):
+        parts.append('最近讨论的订单（按时间，最后的最近）：' + '、'.join(map(str, context['recent_orders'])) + '。')
+    if context.get('actions'):
+        parts.append('本会话已办理：' + '；'.join(f"{a['order_id']}{'付款' if a['type'] == 'payment' else '退款申请'}{ {'completed': '已完成', 'cancelled': '客户已取消'}.get(a['status'], '未办理')}" for a in context['actions']) + '。')
+    if context.get('earlier'):
+        parts.append('更早的客户诉求：' + '｜'.join(context['earlier']) + '。')
+    preferences = for_prompt(profile)
+    if preferences:
+        parts.append('客户偏好（只影响表达，不授权操作）：' + json.dumps(preferences, ensure_ascii=False) + '。')
+    return ''.join(parts) + language_instruction(message, profile)
+
+
+def _request(messages, model, accept):
+    """生成并校验，最多四次；重试时带上上一次输出和具体问题。"""
     usage = {}
-    for attempt in range(4):
-        response = call_with_retry(lambda: (model or get_llm()).invoke(messages))
+    for attempt in range(MAX_ATTEMPTS):
+        response = call_model(model or get_llm(), messages, 'planner', json_mode=True)
         usage = sum_usage(usage, extract_usage(response))
+        raw = as_text(response.content)
         try:
-            raw = as_text(response.content).strip().removeprefix('```json').removeprefix('```').removesuffix('```').strip()
-            from src.memory import memory_candidates
-            data = json.loads(raw)
-            if not isinstance(data,dict):
-                raise ValueError('计划必须是对象')
-            candidates = memory_candidates(data.pop('memory_candidates', []), message)
-            plan = Plan.model_validate(data)
-            plan.memory_candidates = candidates
-            for task in plan.tasks:
-                if task.source_text not in message:
-                    raise ValueError('source_text不是本次原文片段')
-                if task.operation == 'escalate.ticket' and ticket_status_only(message):
-                    raise ValueError('本轮只咨询已有工单进度，没有授权新建工单；重新规划为状态说明，不可重复升级')
-            return plan.model_dump(), usage
+            return accept(_parse(raw), attempt), usage
         except ValueError as exc:
-            if attempt == 3:
-                raise RuntimeError('任务计划未通过校验，请具体说明订单及需要的操作。') from exc
-            messages.append(SystemMessage(content='内部计划格式校验失败，这不是用户报告的错误，也不是新的用户请求。只为上面的原始用户消息重新生成完整schema JSON，不向用户解释校验错误，不改变原始意图，不执行业务。校验问题：' + str(exc)[:800]))
+            logger.info('plan rejected (%d/%d): %s', attempt + 1, MAX_ATTEMPTS, str(exc)[:300])
+            if attempt == MAX_ATTEMPTS - 1:
+                raise ServiceError('没能准确理解这次请求。请写明订单号和想做的事，例如“查1002的物流”。', 'PLAN_INVALID') from exc
+            if raw.strip():
+                messages.append(AIMessage(content=raw[:3000]))
+            messages.append(SystemMessage(content='内部计划校验失败，这不是用户报告的错误，也不是新的用户请求。只为上面的原始用户消息重新输出完整JSON，不改变原始意图，不向用户解释。校验问题：' + str(exc)[:600]))
+
+
+def make_plan(message, history=None, profile=None, model=None):
+    from src.context import estimate, fit_history, planner_budget
+    prompt, dynamic = system_prompt(), situation(message, profile)
+    room = planner_budget() - estimate(prompt) - estimate(dynamic) - estimate(message)
+    # 历史回复也写成 JSON：纯文字历史与 JSON 输出模式冲突时，模型会返回空白。
+    past = [AIMessage(content=json.dumps({'reply': str(m.content)}, ensure_ascii=False)) if isinstance(m, AIMessage) else m for m in fit_history(history, max(500, room))]
+    messages = [SystemMessage(content=prompt), *past, SystemMessage(content=dynamic + '只输出一个JSON对象。'), HumanMessage(content=message)]
+    if ticket_status_only(message):
+        messages.append(SystemMessage(content='本轮询问已有工单进度，没有新建授权，禁止escalate.ticket。当前没有工单状态查询能力。可以DIRECT解释：本地工单不会通知真人、不代表已接单、不能保证处理时限；不推断状态变化。如还询问其他独立业务，仅规划受支持的只读任务。仅返回JSON。'))
+    allowed = known_orders(message, history)
+
+    def accept(data, attempt):
+        plan = Plan.model_validate(complete(data, message))
+        for task in plan.tasks:
+            if task.source_text not in message:
+                raise ValueError('source_text不是本次原文片段')
+            if task.operation == 'advisor.consult' and not enabled('advisor'):
+                raise ValueError('不支持的业务操作')
+            if task.operation == 'escalate.ticket' and ticket_status_only(message):
+                raise ValueError('本轮只咨询已有工单进度，没有授权新建工单；重新规划为状态说明，不可重复升级')
+            if task.operation in _KIND and not set(task.targets) <= allowed:
+                raise ValueError(f'订单{sorted(set(task.targets) - allowed)}没有在原文或近期对话中出现，不能为它办理')
+        if plan.action != 'PLAN' and not plan.answer.strip() and not plan.cannot:
+            raise ValueError('DIRECT和CLARIFY必须写answer')
+        leaked = [name for name in CAPABILITIES if name in plan.answer]
+        if leaked and attempt < MAX_ATTEMPTS - 1:
+            raise ValueError(f'answer里不能出现内部操作名{leaked}，请改成客户能看懂的说法')
+        issues = doubts(plan, message) if attempt == 0 else []
+        if issues:
+            raise ValueError('；'.join(issues))
+        return plan.model_dump()
+    return _request(messages, model, accept)

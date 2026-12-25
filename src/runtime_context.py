@@ -5,3 +5,6 @@ active_profile = ContextVar('active_profile', default={})
 active_request = ContextVar('active_request', default=None)
 
 active_customer = ContextVar('active_customer', default=None)
+
+# 本会话最近讨论的订单、已完成办理和更早诉求；只供规划理解指代，不作为当前业务事实。
+active_context = ContextVar('active_context', default={})

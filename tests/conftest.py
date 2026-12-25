@@ -30,7 +30,7 @@ def offline_planner(monkeypatch):
         output = Plan.model_validate({'action': 'PLAN', 'tasks': tasks}).model_dump() if tasks else plan_query(message, history)
         return output, result.get('usage', {})
 
-    def chat(self, user_id, session_id, message, runner=None, request_id=None):
+    def chat(self, user_id, session_id, message, runner=None, request_id=None, listener=None):
         # A scripted provider is test-only; production has one execution graph.
         if runner is None:
             import src.service as service_module
@@ -40,11 +40,13 @@ def offline_planner(monkeypatch):
                 runner = getattr(sys.modules.get('api'), 'run_orchestrator', None)
         token = stub_runner.set(runner)
         try:
-            return original_chat(self, user_id, session_id, message, request_id=request_id)
+            return original_chat(self, user_id, session_id, message, request_id=request_id, listener=listener)
         finally:
             stub_runner.reset(token)
 
     monkeypatch.setattr(workflow, 'make_plan', plan)
+    # 离线测试默认不提取记忆；对应行为在各自的测试里单独覆盖。
+    monkeypatch.setattr(workflow, 'extract_memory', lambda message: ([], {}))
     monkeypatch.setattr(dialogue, 'get_llm', DemoChatModel)
     monkeypatch.setattr(SupportService, 'chat', chat)
 

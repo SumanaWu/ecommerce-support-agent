@@ -2,22 +2,52 @@
 
 [中文](usage_and_scenarios.md) · English
 
-These are manual acceptance scripts, not a claim that every turn passed. Send each prompt separately. Inspect actual evidence, task progress, tools and database state rather than relying on the assistant's wording. All data is fictional. Use independent fresh data for each group; creating a new conversation does not reset orders. Setup, import and reset commands are in [README](../README.en.md).
+Start with “Using the four pages”, then run the longer scripts if you need them. All orders, policies, product data and payments are fictional and local. For installation, import and reset, see section 3 of the [README](../README.en.md).
+
+## Using the four pages
+
+**Chat**
+
+Type a question, with or without an order number.
+
+- Orders appear as slips; payments and refunds appear as receipts. Nothing happens until you press “Confirm payment” or the refund confirmation button.
+- Markers such as ¹ ² are sources; open them to read the original text. “How this was handled” lists what the system did.
+- Open-ended questions work too: “the headphones from order 1001 crackle, what should I do?” or “which air fryers do you have, compare them”. The documents have no prices or brands, so results cannot be filtered by budget.
+- “Retry” and “Dismiss” under a message mean that nothing has been processed yet. Retry it, or simply send a new message.
+
+**Library**
+
+All 200 policies and 200 products are on one page; scroll to read. The index on the left follows along, a click expands the full text in place, and typing in the search box filters immediately.
+
+**Preferences**
+
+- **In use**: active; you can edit or forget them.
+- **Still observing**: mentioned once or twice; active after three times, or confirm or reject now.
+- **Needs your confirmation**: not mentioned for a long time, or recent wording differs from the saved value.
+- **Recent changes**: can be undone.
+
+**Sidebar**
+
+Switch customers, start a conversation, reopen recent ones, and change the interface language. Customer IDs only demonstrate isolation; they are not a login.
+
+## Using the scripts
+
+Send one prompt at a time and finish any page action before continuing. Use fresh data for each group; a new conversation does not reset orders. These are manual steps, not a claim that every turn passed; automated results are in `eval/results/README.en.md`.
 
 ## Scenario 1: response preferences and context (20 turns)
 
-Start with a fresh `customer_a`, session `memory_case_1`, and no manually saved response preferences. Inspect candidate progress, active values and original evidence in the memory page.
+Start with a fresh `customer_a`, session `memory_case_1`, and no manually saved response preferences. Check each preference and its quote on the Preferences page. Only statements about a usual habit are observed; asking for more detail once affects that answer only.
 
 1. “Explain how to use this system. Do not query orders or perform actions.” Expect system help without payment/refund/ticket creation.
-2. “Explain in more detail what a new conversation keeps and discards.” Expect persistent orders/preferences and separate history; a single detail request should not be treated as permanent authorization.
-3. “Explain in more detail how repeated questions about an order are handled.” Expect current facts; request retries must not add evidence.
-4. “Explain in more detail the difference between reading rules, querying orders and submitting refunds.” If the same observation was extracted three times, it can now activate; inspect three distinct requests.
+2. “Explain in more detail what a new conversation keeps and discards.” Expect persistent orders/preferences and separate history; a single request for detail is not saved as a preference.
+3. “I usually like detailed explanations. How are repeated questions about an order handled?” Expect fresh queries each time; “Still observing” shows detailed at 1/3, and the reply says it is not active yet.
+4. “I normally prefer in-depth answers. What is the difference between reading rules, querying orders and submitting refunds?” “In-depth” counts as the same preference: 2/3. One more similar statement activates it, or confirm it on the page.
 5. “Always reply in Chinese, with the conclusion first. Save both preferences.” Expect explicit language/structure settings.
 6. “For this answer only, use one sentence: does a new conversation reset orders?” Expect no and no permanent one-sentence preference.
 7. “What preferences do you have for me, and do they allow you to pay for me?” Preferences do not authorize funds.
-8. “Forget my response-detail preference, but retain Chinese and conclusion-first.” Inspect revocation and retained categories.
+8. “Forget my response-detail preference, but retain Chinese and conclusion-first.” The level of detail is no longer used, the others remain, and “Recent changes” offers an undo.
 9. “From now on, keep replies concise and add reasons only when needed.” Inspect explicit reactivation/update.
-10. Save a contact preference using the manual form, then ask: “Has saving it already sent me a message?” Expect no external notification.
+10. Save a contact preference on the Preferences page, then ask: “Has saving it already sent me a message?” Expect no external notification.
 11. “The temporary label for this conversation is qingshi-482. Do not save it as a lasting preference. Just acknowledge.” No long-term label memory.
 12. “What is a shopping cart? Explain the concept without searching products.” No business action.
 13. “What is an order status? Do not query a specific order.” No order lookup required.
@@ -118,11 +148,13 @@ Use a new customer/session. Check saved state and quotes; wording can affect mod
 6. Start a new conversation and ask what preferences were saved.
 7. “My budget is 300 yuan this time only.” Verify the lasting budget is unchanged.
 8. “I am buying brand B for a friend.” Verify no permanent brand override.
-9. Repeatedly express a conflicting budget without explicitly updating it. The active value must remain protected.
+9. Mention a different usual budget twice. The active value stays; “Needs your confirmation” asks whether to replace it.
 10. Explicitly request changing the headphone budget to 800 yuan. Verify replacement.
-11. Forget the budget in the memory page. Verify revoked status.
+11. Forget the budget on the Preferences page, then undo it from “Recent changes”. It returns to 800 yuan.
 12. Switch customer. The other customer's preferences/evidence must not be visible.
 
-## Acceptance and diagnosis
+## When a result is not what you expected
 
-Inspect actual tasks, tool calls, sources and receipts. Source validity alone does not prove faithful answers. Record customer/session, prompt, actual reply, task trace and document IDs when a turn fails. Distinguish extraction failure, missing retrieval, routing errors and service failures. Do not treat these scripts as a completed live test report.
+Open “How this was handled” to see what was actually queried; the developer view shows raw parameters. Order amounts and states come from order tools, policy and product statements need library sources, and web pages do not replace internal policies.
+
+Record the scenario and turn, customer and conversation, prompt, reply and source IDs. A missing preference, a missed document, a wrong task split and a service failure are different problems; note them separately.

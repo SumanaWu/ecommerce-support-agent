@@ -92,15 +92,13 @@ def test_search_error_retries(monkeypatch, status, attempts):
     assert len(calls) == attempts
 
 
-def test_policy_retrieval_always_grounded(monkeypatch):
-    from src.agents.faq_agent import run_faq_agent, get_policies
-    model = Model({'text': 'policy summary'})
+def test_system_help_answers_are_grounded(monkeypatch):
+    from src.experts import get_policies
+    model = Model({'text': 'help summary'})
     monkeypatch.setattr(dialogue, 'get_llm', lambda: model)
-    assert len(get_policies()) == 5
-    result = run_faq_agent('全部政策')
-    assert len(result['trace'][0]['result']) == 5
+    dialogue.compose('怎么新建会话', get_policies())
     assert '仅依据' in model.seen[0][0].content
-    assert 'shipping' in model.seen[0][-1].content
+    assert '新建会话' in model.seen[0][-1].content
 
 
 def test_ticket_claim_without_receipt_is_suppressed():
@@ -116,16 +114,13 @@ def test_confirmation_failure_does_not_create_ticket(svc, monkeypatch):
 
 
 def test_ui_main_reply_and_sources(svc, monkeypatch):
-    from pathlib import Path
-    from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr('src.service.SupportService', lambda: svc)
+    from tests.helpers import open_app, say, shown
     monkeypatch.setattr(dialogue, 'search_web', lambda query: {'sources': [{'title': '天气来源', 'url': 'https://example.com/weather', 'content': '预报', 'retrieved_at': '2026-11-06T12:00:00Z'}]})
-    monkeypatch.setattr(dialogue, 'compose', lambda *a: ('查询到了天气预报 ☀️', {}))
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'), default_timeout=15).run()
-    app.chat_input[0].set_value('北京天气').run()
-    assert not app.exception and not app.chat_input[0].disabled
-    assert any(c.value == '主对话层' for c in app.caption)
-    assert any('[天气来源](https://example.com/weather)' in m.value for m in app.markdown), [m.value for m in app.markdown]
+    monkeypatch.setattr(dialogue, 'compose', lambda *a: ('查询到了天气预报', {}))
+    app = say(open_app(service=svc, monkeypatch=monkeypatch), '北京天气')
+    assert not app.chat_input[0].disabled
+    assert '查询到了天气预报' in shown(app)
+    assert '[天气来源](https://example.com/weather)' in shown(app)
 
 
 @pytest.mark.parametrize('base', ['https://api.deepseek.com', 'https://api.deepseek.com/v1/'])

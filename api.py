@@ -8,13 +8,14 @@ from src.service import ConflictError, SupportService
 
 @asynccontextmanager
 async def lifespan(app):
+    service.start_background()
     try:
         yield
     finally:
         service.close()
 
 
-app = FastAPI(title='电商订单与售后助手 API', version='1.2.0', lifespan=lifespan)
+app = FastAPI(title='电商订单与售后助手 API', version='1.3.0', lifespan=lifespan)
 service = SupportService()
 
 class ChatRequest(BaseModel):
@@ -117,20 +118,73 @@ def select_payment_method(chat_request_id: str, req: SelectPaymentMethodRequest)
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
+def bad_request(action, *args):
+    """执行一次校验过的写入，把输入错误转成 400。"""
+    try:
+        service.validate(args[0])
+        action(*args)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.get('/users/{user_id}/memories')
 def memories(user_id: str):
+    from src.preferences import effective
     service.validate(user_id)
-    return {'profile': service.store.profile(user_id), 'items': service.store.memories(user_id)}
+    profile = service.store.profile(user_id)
+    return {'profile': profile, 'items': service.store.memories(user_id), 'effective': effective(profile), 'events': service.store.memory_events(user_id)}
+
+
+class MemoryRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    value: str = Field(min_length=1, max_length=100)
+
+
+@app.put('/users/{user_id}/memories/{key}')
+def set_memory(user_id: str, key: str, req: MemoryRequest):
+    bad_request(service.store.set_memory, user_id, key, req.value)
+    return {'status': 'active'}
+
+
+@app.post('/users/{user_id}/memories/{key}/confirm')
+def confirm_memory(user_id: str, key: str):
+    bad_request(service.store.confirm_memory, user_id, key)
+    return {'status': 'active'}
+
+
+@app.post('/users/{user_id}/memories/{key}/restore')
+def restore_memory(user_id: str, key: str):
+    bad_request(service.store.restore_memory, user_id, key)
+    return {'status': 'restored'}
+
+
+@app.get('/users/{user_id}/sessions')
+def sessions(user_id: str):
+    try:
+        return service.sessions(user_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get('/requests/{request_id}/metrics')
+def request_metrics(request_id: str, user_id: str, session_id: str):
+    try:
+        return service.request_metrics(user_id, session_id, request_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get('/metrics/summary')
+def metrics_summary(user_id: str | None = None, limit: int = 200):
+    if not 1 <= limit <= 1000:
+        raise HTTPException(status_code=422, detail='limit需为1至1000')
+    return service.metrics_summary(user_id, limit)
 
 
 @app.delete('/users/{user_id}/memories/{key}')
 def forget_memory(user_id: str, key: str):
-    try:
-        service.validate(user_id)
-        service.store.forget_memory(user_id, key)
-        return {'status': 'revoked'}
-    except ValueError as exc:
-        raise HTTPException(status_code=400,detail=str(exc)) from exc
+    bad_request(service.store.forget_memory, user_id, key)
+    return {'status': 'revoked'}
 
 
 @app.get('/knowledge/documents')
