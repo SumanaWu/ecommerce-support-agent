@@ -211,6 +211,11 @@ def reflect(state):
         reset(tokens)
     if not extra:
         return {'reviewed': True, 'usage': sum_usage(state.get('usage'), usage)}
+    # 补查后的回答仍要看到原来的订单事实，否则会说“查不到这笔订单”。
+    known = [d for t in state['plan']['tasks'] if t['task_id'] in missing for d in t['depends_on'] if any(f.get('order_id') for f in state['results'][d].get('facts', []))]
+    for task in extra:
+        if task['operation'] == 'answer.explain':
+            task['depends_on'] = list(dict.fromkeys([*known, *task['depends_on']]))
     replaced = {tid: {**state['results'][tid], 'superseded': True} for tid in missing}
     return {'reviewed': True, 'usage': sum_usage(state.get('usage'), usage), 'results': replaced, 'plan': {**state['plan'], 'tasks': [*state['plan']['tasks'], *extra]}}
 

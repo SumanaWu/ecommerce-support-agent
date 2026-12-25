@@ -215,3 +215,23 @@ def test_web_search_answers_only_its_own_part(svc, monkeypatch):
     monkeypatch.setattr(dialogue, 'compose', lambda question, facts, history=None, focus=None: (seen.append(focus) or '晴。', {}))
     svc.chat('customer_a', 'one', '查1002物流，再看看北京天气怎么样')
     assert seen == ['北京天气怎么样']
+
+
+def test_follow_up_answer_keeps_the_order_facts(svc, monkeypatch):
+    install_plan(monkeypatch, task('order.details', [1006]), task('knowledge.search', query='防水'), task('answer.explain', depends_on=['t1', 't2']))
+    source = {'id': '0a0a0a0a-0000-0000-0000-000000000009', 'doc_id': 'SKU-026', 'title': '音箱', 'location': '限制', 'version': '1', 'content': 'IPX5'}
+    monkeypatch.setattr(svc.knowledge, 'search', lambda **kwargs: {'knowledge': True, 'sources': [source]})
+    base = dict(target_from=None, conditions=[], condition_mode='all', topics=[], knowledge_kind='product', product_ref='', category='', reason='', targets=[], source_text='防水吗')
+    monkeypatch.setattr(orchestrator, 'make_followup', lambda *a: ([{**base, 'task_id': 't4', 'operation': 'knowledge.search', 'intent': 'query', 'query': '音箱防水', 'depends_on': []},
+        {**base, 'task_id': 't5', 'operation': 'answer.explain', 'intent': 'query', 'query': '', 'depends_on': ['t4']}], {}))
+    seen = []
+
+    def compose(question, facts, history=None, focus=None):
+        seen.append(facts)
+        answer = dialogue.Answer('资料不足。' if len(seen) == 1 else '可以短时间淋雨。')
+        answer.insufficient = len(seen) == 1
+        return answer, {}
+    monkeypatch.setattr(dialogue, 'compose', compose)
+    result = ask(svc)
+    assert '可以短时间淋雨' in result['reply'] and '资料不足' not in result['reply']
+    assert seen[1][0]['facts'][0]['订单号'] == 1006 and len(seen) == 2

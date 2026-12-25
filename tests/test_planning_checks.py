@@ -182,5 +182,6 @@ def test_shopping_advice_must_use_the_catalog():
     from src.planning import Plan, doubts
     direct = Plan(action='DIRECT', answer='可以选垂直鼠标。')
     assert doubts(direct, '手腕疼，想换个鼠标，有什么建议？')
-    assert not doubts(direct, '鼠标是什么？')
+    assert doubts(direct, '会议用的那个摄像头要装驱动吗？')
+    assert not doubts(direct, '鼠标是什么？') and not doubts(direct, '我平时喜欢耳机')
     assert not doubts(direct, '谢谢，不用推荐了')

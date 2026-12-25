@@ -170,7 +170,8 @@ _KIND = {'refund.prepare': r'(?:退款|退钱|退货|refund)', 'payment.prepare'
 _ASK = {'refund.prepare': r'(?:申请|帮我|给我|办理)[^，。？?]{0,8}(?:退款|退钱|退货|退了)|request (?:a )?refund|refund (?:order|it|me|my)',
     'payment.prepare': r'(?:先|帮我|帮忙|替我|给我|用\S{1,6})[^，。？?不别]{0,6}付|\bpay (?:for|order|it)|prepare payment'}
 
-_SHOPPING = re.compile(r'想(?:要)?(?:买|换|入手|挑|选)|推荐|怎么(?:选|挑)|哪(?:款|种|个)(?:更|比较)?(?:好|合适)|\b(?:recommend|looking for|want to buy|which .{0,20} should i)\b', re.I)
+_PRODUCT = re.compile(r'想(?:要)?(?:买|换|入手|挑|选)|(?<!不用)(?<!不要)推荐|怎么(?:选|挑)|[?？]|吗|\b(?:recommend|looking for|want to buy)\b', re.I)
+_CONCEPT = re.compile(r'什么是|是什么|是啥|什么意思|(?:一般|平时|通常)?(?:喜欢|偏好)|\bwhat (?:is|are) an?\b|\bmean\b', re.I)
 
 
 def explicit_orders(message):
@@ -264,8 +265,8 @@ def doubts(plan, message):
         only = None if asked else re.search(r'只(?:是)?(?:查|看|问|想知道|列)|仅查|(?:just|only) (?:check|tell|look)', message, re.I)
         if negated or only:
             issues.append(f'原文有“{(negated or only)[0]}”，请确认客户是否真的要求{task.operation}订单{task.targets or ""}；没有明确办理意愿就改为查询')
-    if plan.action == 'DIRECT' and enabled('advisor') and _SHOPPING.search(message) and any(re.search(p, message, re.I) for _, p in CATEGORIES):
-        issues.append('客户想选购商品，请用advisor.consult查本平台的商品目录，不要凭常识推荐')
+    if plan.action == 'DIRECT' and _PRODUCT.search(message) and not _CONCEPT.search(message) and any(re.search(p, message, re.I) for _, p in CATEGORIES):
+        issues.append('客户在问本平台的商品，不要凭常识回答：选购推荐或没指明是哪一款时用advisor.consult，问具体某款时用knowledge.search加answer.explain')
     if plan.action == 'PLAN' and not any(t.operation == 'order.list' or t.target_from for t in plan.tasks):
         covered = {i for t in plan.tasks for i in t.targets}
         products = [t.product_ref.lower() for t in plan.tasks if t.product_ref]
