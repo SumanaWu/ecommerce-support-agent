@@ -2,17 +2,19 @@
 
 [中文](usage_and_scenarios.md) · English
 
-Start with “Using the four pages”, then run the longer scripts if you need them. All orders, policies, product data and payments are fictional and local. For installation, import and reset, see section 3 of the [README](../README.en.md).
+Start with “Using the four pages”, then run the longer scripts if you need them. All orders, policies, product data and payments are fictional and local. For installation and reset, see section 2 of the [README](../README.en.md).
 
 ## Using the four pages
 
 **Chat**
 
-Type a question, with or without an order number.
+Type a question, with or without an order number. An empty conversation lists twelve examples grouped by capability, built from this customer's orders and the categories in the library; click one to send it.
 
 - Orders appear as slips; payments and refunds appear as receipts. Nothing happens until you press “Confirm payment” or the refund confirmation button.
 - Markers such as ¹ ² are sources; open them to read the original text. “How this was handled” lists what the system did.
 - Open-ended questions work too: “the headphones from order 1001 crackle, what should I do?” or “which air fryers do you have, compare them”. The documents have no prices or brands, so results cannot be filtered by budget.
+- Vague questions are fine: “How much weight can the desk hold?” is answered for the whole category, with no model number needed.
+- A paragraph marked “Beyond our own documents” comes from a web search or the AI's general knowledge and is not a statement by the store. Prices, stock, orders and store rules are never filled in this way.
 - “Retry” and “Dismiss” under a message mean that nothing has been processed yet. Retry it, or simply send a new message.
 
 **Library**

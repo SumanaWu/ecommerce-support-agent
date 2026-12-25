@@ -110,3 +110,21 @@ def test_language_check_allows_names_and_short_answers():
     assert not wrong_language('PayPal', False)
     assert wrong_language('订单 1001 已签收，可以申请退款。', True)
     assert wrong_language('The order has been delivered and it can be refunded once you confirm the request in the page.', False)
+
+
+def test_order_questions_check_the_rules_even_when_a_category_is_given(desk):
+    result = desk(Model('先停用[S1]。'), [1001], category='无线耳机')
+    tools = [t['tool'] for t in result['trace']]
+    assert 'knowledge_search' in tools and 'browse_products' not in tools
+
+
+def test_advice_without_any_lookup_is_marked_as_general_knowledge(desk):
+    assert 'AI 的通用知识' in desk(Model('一般选 300 升左右。'))['reply']
+    assert 'AI 的通用知识' not in desk(Model('可以申请退款[S1]。'), [1001])['reply']
+
+
+def test_every_category_in_the_question_is_browsed_first(desk, svc, monkeypatch):
+    monkeypatch.setattr(svc.knowledge, 'categories', lambda kind='': ['无线耳机', '降噪耳塞', '台灯'])
+    monkeypatch.setattr(svc.knowledge, 'browse', lambda category: {'knowledge': True, 'sources': [SOURCE]})
+    result = desk(Model('没有价格信息[S1]。'), query='耳机多少钱（涉及品类：无线耳机、降噪耳塞）')
+    assert [t['args']['category'] for t in result['trace'] if t['tool'] == 'browse_products'] == ['无线耳机', '降噪耳塞']

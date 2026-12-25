@@ -27,8 +27,8 @@ _ALL = [
     Capability('refund.check', 'refund', 'query', '退款资格', 'Refund eligibility', '只查能否退款、可退金额和退款进度', experts.order_facts),
     Capability('refund.prepare', 'refund', 'prepare', '准备退款', 'Prepare refund', '客户明确要求申请退款时使用；没给订单号则targets留空，界面会让客户选单', None),
     Capability('knowledge.search', 'knowledge', 'query', '查阅资料', 'Search documents',
-        '平台政策和具体商品说明。query写补全指代后的独立中文问题；knowledge_kind为policy/product/all；问到具体商品时product_ref写原文商品名、型号或编号', experts.search_knowledge, ('query', 'knowledge_kind', 'product_ref')),
-    Capability('search.web', 'search', 'query', '联网搜索', 'Web search', '天气等实时信息。query最多128字符，不得包含客户、订单或资金信息', experts.search_web, ('query',)),
+        '平台政策和具体商品说明。query写补全指代后的独立中文问题；knowledge_kind为policy/product/all；客户说了商品全名、型号或编号时写product_ref，只说了大概是什么时用category写在售品类的原名', experts.search_knowledge, ('query', 'knowledge_kind', 'product_ref', 'category')),
+    Capability('search.web', 'search', 'query', '联网搜索', 'Web search', '天气、新闻等实时信息，以及与本平台商品和规则无关、需要查证的公开知识。query最多128字符，不得包含客户、订单或资金信息', experts.search_web, ('query',)),
     Capability('faq.policies', 'faq', 'query', '系统使用帮助', 'System help', '本系统的使用方法：选单、确认、会话、记忆、导入资料、本地退款资格规则', experts.system_help),
     Capability('answer.explain', 'assistant', 'query', '综合说明', 'Explanation', '依据depends_on中的结果作比较、计算、解释或回答资料问题；没有依赖不能用', experts.explain),
     Capability('advisor.consult', 'advisor', 'query', '售后与选购顾问', 'Service advisor',
@@ -39,7 +39,7 @@ CAPABILITIES = {c.operation: c for c in _ALL}
 
 
 def enabled(feature):
-    """可选环节的开关，用于对比评估和应急关闭：advisor、memory、verify。"""
+    """可选环节的开关，用于对比评估和应急关闭：advisor、memory、verify、web（资料没有时联网补充）。"""
     return feature not in {v.strip() for v in os.environ.get('SUPPORT_DISABLE', '').split(',')}
 
 

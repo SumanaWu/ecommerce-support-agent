@@ -171,14 +171,31 @@ def test_english_facts_and_ticket_receipt_contain_no_chinese():
     assert '#abc' in reply and not re.search('[\u4e00-\u9fff]', reply)
 
 
-def test_shopping_advice_must_use_the_catalog():
+def test_catalog_questions_are_looked_up_and_asking_back_is_reviewed():
     from src.planning import Plan, doubts
-    direct = Plan(action='DIRECT', answer='可以选垂直鼠标。')
-    assert doubts(direct, '手腕疼，想换个鼠标，有什么建议？')
-    assert doubts(direct, '会议用的那个摄像头要装驱动吗？')
-    assert doubts(Plan(action='CLARIFY', answer='请问是哪一款摄像头？'), '会议用的那个摄像头要装驱动吗？')
-    assert not doubts(direct, '鼠标是什么？') and not doubts(direct, '我平时喜欢耳机')
-    assert not doubts(direct, '谢谢，不用推荐了')
+    assert '不要凭常识' in doubts(Plan(about=['人体工学鼠标'], action='DIRECT', answer='可以选垂直鼠标。'), '手腕疼，想换个鼠标')[0]
+    assert not doubts(Plan(action='DIRECT', answer='鼠标是输入设备。'), '鼠标是什么？')
+    assert '反问前再确认一次' in doubts(Plan(action='CLARIFY', answer='请问是哪一款？'), '随便什么问题')[0]
+
+
+@pytest.fixture
+def garden_catalog():
+    """换一套完全不同的商品资料，确认没有写死任何品类。"""
+    token = active_context.set({'catalog': ['割草机', '洒水壶']})
+    yield
+    active_context.reset(token)
+
+
+def test_catalog_comes_from_the_library(garden_catalog):
+    from src.planning import complete, system_prompt
+    assert system_prompt().endswith('# 在售品类\n割草机、洒水壶')
+    message = '推草的那个声音大吗'
+    ask = lambda about, **extra: complete({'about': about, 'action': 'PLAN', 'tasks': [{'task_id': 't1', 'operation': 'knowledge.search', 'query': '噪音', 'knowledge_kind': 'product', 'source_text': message, **extra}]}, message)
+    assert ask(['割草机', '升降桌'])['about'] == ['割草机'] and ask(['割草机'])['tasks'][0]['category'] == '割草机'
+    assert 'category' not in ask(['割草机', '洒水壶'])['tasks'][0]
+    assert ask([], category='升降桌')['tasks'][0].get('category') is None
+    assert 'category' not in ask(['割草机'], knowledge_kind='policy', category='割草机')['tasks'][0]
+    assert 'category' not in ask(['割草机'], product_ref='GM-01')['tasks'][0]
 
 
 def test_product_search_waits_for_the_order_that_names_the_product():
@@ -205,20 +222,26 @@ def test_product_name_comes_from_the_order_mentioned_in_the_query():
     assert [a['product_ref'] for a in seen] == ['Wireless Headphones', 'Bluetooth Speaker']
 
 
-@pytest.mark.parametrize('ref,query,browsed', [('蓝芽音箱', '是否防水', '蓝牙音箱'), ('', '订单里的支架能放多大的电脑', '笔记本支架'), ('SKU-999', '材质', None)])
-def test_unknown_product_name_falls_back_to_its_category(monkeypatch, ref, query, browsed):
+@pytest.mark.parametrize('ref,query,category,browsed', [('蓝芽音箱', '是否防水', '蓝牙音箱', '蓝牙音箱'), ('', '承重', '升降桌', '升降桌'), ('支架', '能放多大的电脑', '', '笔记本支架'), ('SKU-999', '材质', '', None)])
+@pytest.mark.parametrize('outage', [False, True])
+def test_unclear_product_is_answered_for_the_whole_category(monkeypatch, ref, query, category, browsed, outage):
     from src import experts, knowledge
+    from src.errors import ServiceError
     store = knowledge.KnowledgeStore.__new__(knowledge.KnowledgeStore)
-    monkeypatch.setattr(store, 'categories', lambda kind='': ['蓝牙音箱', '笔记本支架', '无线耳机'], raising=False)
+    monkeypatch.setattr(store, 'categories', lambda kind='': ['蓝牙音箱', '笔记本支架', '升降桌'], raising=False)
     monkeypatch.setattr(store, 'browse', lambda category: {'knowledge': True, 'sources': [{'id': category}], 'message': ''}, raising=False)
-    monkeypatch.setattr(store, 'search', lambda **kwargs: {'knowledge': True, 'sources': [], 'message': '请提供准确商品名称、型号或编号。'}, raising=False)
     monkeypatch.setattr(knowledge, 'get_knowledge', lambda root=None: store)
-    task = {'query': query, 'knowledge_kind': 'product', 'product_ref': ref, 'depends_on': []}
-    fact = experts.search_knowledge(task, {'results': {}}, lambda name, args, fn: fn(**args))['facts'][0]
-    if browsed:
-        assert fact['sources'] == [{'id': browsed}] and browsed in fact['message']
-    else:
-        assert not fact['sources']
+
+    def query_knowledge(root, **args):
+        if outage and args['category']:
+            raise ServiceError('连不上')
+        return {'knowledge': True, 'sources': [{'id': 'detail'}] if args['category'] else [], 'message': ''}
+    monkeypatch.setattr(experts, 'query_knowledge', query_knowledge)
+    monkeypatch.setattr(experts, 'customer_orders', lambda user: [])
+    task = {'query': query, 'knowledge_kind': 'product', 'product_ref': ref, 'category': category, 'depends_on': []}
+    facts = experts.search_knowledge(task, {'user_id': 'customer_a', 'results': {}}, lambda name, args, fn: fn(**args))['facts']
+    found = [s['id'] for f in facts for s in f['sources']]
+    assert found == ([browsed] + ([] if outage else ['detail']) if browsed else [])
 
 
 def test_unclear_product_name_uses_the_ordered_item_before_the_category():
@@ -251,3 +274,59 @@ def test_another_customers_order_number_reveals_nothing(svc):
     from src.experts import ordered_products
     task = {'query': '1010的商品防水吗', 'knowledge_kind': 'product', 'depends_on': []}
     assert ordered_products(task, {'user_id': 'customer_a', 'results': {}}, lambda *a: pytest.fail('不应查询别人的订单')) == {}
+
+
+def test_orders_found_by_the_program_come_with_a_conclusion():
+    complete = lambda data, message: Plan.model_validate(planning.complete(data, message)).model_dump()  # 补全后的计划必须通过正式校验
+    lookup = [{'task_id': 't1', 'operation': 'order.list'}, {'task_id': 't2', 'operation': 'order.shipment', 'target_from': 't1'}]
+    tasks = complete({'action': 'PLAN', 'tasks': [*lookup]}, '我的快递到哪了')['tasks']
+    assert tasks[-1]['operation'] == 'answer.explain' and tasks[-1]['depends_on'] == ['t2']
+    refund = {'task_id': 't3', 'operation': 'refund.prepare', 'target_from': 't2', 'source_text': '帮我退'}
+    for extra in ([refund], [{'task_id': 't3', 'operation': 'answer.explain', 'depends_on': ['t2']}]):
+        assert len(complete({'action': 'PLAN', 'tasks': [*lookup, *extra]}, '帮我退')['tasks']) == 3
+    assert len(complete({'action': 'PLAN', 'tasks': [{'task_id': 't1', 'operation': 'order.shipment', 'targets': [1002]}]}, '1002到哪了')['tasks']) == 1
+
+
+def test_one_shopping_question_consults_the_advisor_once(garden_catalog):
+    complete = lambda data, message: Plan.model_validate(planning.complete(data, message)).model_dump()
+    ask = [{'task_id': f't{i}', 'operation': 'advisor.consult', 'query': name, 'category': name} for i, name in ((1, '割草机'), (2, '洒水壶'))]
+    tasks = complete({'about': ['割草机', '洒水壶'], 'action': 'PLAN', 'tasks': ask}, '院子里用的多少钱')['tasks']
+    assert len(tasks) == 1 and tasks[0]['category'] == '' and '割草机、洒水壶' in tasks[0]['query']
+    single = complete({'about': ['割草机', '洒水壶'], 'action': 'PLAN', 'tasks': [dict(ask[0])]}, '院子里用的多少钱')['tasks'][0]
+    assert single['category'] == '' and '洒水壶' in single['query']
+    apart = [{**ask[0], 'source_text': '推荐割草机'}, {**ask[1], 'source_text': '对比洒水壶'}]
+    assert len(complete({'action': 'PLAN', 'tasks': apart}, '推荐割草机，再对比洒水壶')['tasks']) == 2
+
+
+def test_one_question_gets_one_explanation():
+    complete = lambda data, message: Plan.model_validate(planning.complete(data, message)).model_dump()
+    tasks = [{'task_id': 't1', 'operation': 'knowledge.search', 'query': '键盘'}, {'task_id': 't2', 'operation': 'answer.explain', 'depends_on': ['t1']},
+        {'task_id': 't3', 'operation': 'knowledge.search', 'query': '鼠标'}, {'task_id': 't4', 'operation': 'answer.explain', 'depends_on': ['t3']}]
+    merged = complete({'action': 'PLAN', 'tasks': [dict(t) for t in tasks]}, '那鼠标能连蓝牙不')['tasks']
+    assert [t['task_id'] for t in merged] == ['t1', 't3', 't4'] and merged[-1]['depends_on'] == ['t1', 't3']
+    apart = [{**t, 'source_text': '查键盘' if t['task_id'] in {'t1', 't2'} else '查鼠标'} for t in tasks]
+    assert len(complete({'action': 'PLAN', 'tasks': apart}, '查键盘，再查鼠标')['tasks']) == 4
+
+
+def test_citation_without_its_letter_is_still_linked():
+    from src.dialogue import restore_citations
+    source = {'id': '11111111-1111-5111-8111-111111111111', 'title': '扩展坞'}
+    answer, _, used = restore_citations('最高85W[1]，其他[7]。', {'S1': source})
+    assert answer == f"最高85W[{source['id']}]，其他。" and used == ['S1']
+
+
+def test_ordered_item_outranks_a_guessed_category(monkeypatch):
+    from src import experts
+    message = '我1006买的东西能带去淋雨吗？'
+    plan = planning.complete({'action': 'PLAN', 'tasks': [{'task_id': 't1', 'operation': 'order.details', 'targets': [1006]},
+        {'task_id': 't2', 'operation': 'knowledge.search', 'query': '能否淋雨', 'knowledge_kind': 'product', 'category': '旅行箱', 'source_text': message}]}, message)
+    search = next(t for t in plan['tasks'] if t['operation'] == 'knowledge.search')
+    assert search['depends_on'] == ['t1']
+    vague = {'task_id': 't2', 'operation': 'knowledge.search', 'query': '能否淋雨', 'source_text': message}
+    order = {'task_id': 't1', 'operation': 'order.details', 'targets': [1006]}
+    assert planning.complete({'action': 'PLAN', 'tasks': [order, vague]}, message)['tasks'][1]['depends_on'] == ['t1']
+    monkeypatch.setattr(experts, 'query_knowledge', lambda root, **args: {'knowledge': True, 'sources': [{'id': 'speaker', 'category': '蓝牙音箱'}]})
+    monkeypatch.setattr(experts, 'category_facts', lambda category, *rest: [{'knowledge': True, 'sources': [{'id': category}]}])
+    state = {'user_id': 'customer_a', 'results': {'t1': {'facts': [{'order_id': 1006, 'item': 'Bluetooth Speaker'}]}}}
+    look = lambda category: [f['sources'][0]['id'] for f in experts.search_knowledge({'product_ref': '', **search, 'category': category}, state, lambda name, args, fn: fn(**args))['facts']]
+    assert look('旅行箱') == ['speaker', '旅行箱'] and look('蓝牙音箱') == ['speaker']
