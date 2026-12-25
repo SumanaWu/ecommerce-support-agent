@@ -57,15 +57,3 @@ def fit_history(history, available):
         size = max(200, available)
         history = [AIMessage(content=_shorten(str(m.content), size)) if isinstance(m, AIMessage) else m for m in history]
     return history
-
-
-def fit_sources(sources, available):
-    """按排名保留资料，至少保留排名第一的一份。"""
-    kept, used = [], 0
-    for source in sources:
-        size = estimate(str(source.get('content', ''))) + 30
-        if kept and used + size > available:
-            break
-        kept.append(source)
-        used += size
-    return kept
