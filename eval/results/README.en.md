@@ -2,11 +2,51 @@
 
 English · [中文](README.md)
 
-Data is in [stage7.json](stage7.json): the summary and categories of every run, plus the prompt and reply of each failed scenario (in Chinese).
+The data file of each phase holds the summary and categories of every run, plus the prompt and reply of each failed scenario (in Chinese).
+
+## Phase 8: vague questions and topics outside the documents
+
+50 scenarios were written for this change ([broad_scenarios.json](../broad_scenarios.json)) and run twice on the old code (phase 7, `2fe0791`) and the new code. 24 were used during development. The 26 starting with `x-` were written up front, set aside, and first run once the code was mostly finished. Data is in [stage8.json](stage8.json).
+
+| Scenarios | Old code | New code |
+| --- | --- | --- |
+| **Held out, first run** | **32/52 (62%)** | **52/52 (100%)** |
+| of which vague questions | 28/40 | 40/40 |
+| of which outside the documents | 4/12 | 12/12 |
+| Development | 26/48 (54%) | 48/48 (100%) |
+| Held out, final code | — | 52/52 (100%) |
+
+- **The first run is the best indication of how other questions will do.** The code changed afterwards, so the last row is only a regression check.
+- Although the first run passed completely, reading the replies showed two problems the assertions did not cover: one question answered with two separate explanations, and a citation number left unresolved. Both are fixed.
+- Filling gaps from outside the documents is a new capability that the old code never had, so that part of the gap does not mean the old code was faulty.
+
+The existing scenarios were run again on the final code to check for regressions:
+
+| Set | Phase 7 | Phase 8 |
+| --- | --- | --- |
+| 79 scenarios, three runs each | 237/237 | 237/237 |
+| 24 scenarios with other phrasings, two runs each | 48/48 | 48/48 |
+| 64 preference labels | 64/64 | 64/64 |
+| First plan valid | 96% | 94% |
+| Median / p90 turn time | 1.04 s / 2.93 s | 1.27 s / 3.02 s |
+| Median input tokens per turn | 2332 | 3104 |
+
+The final run had no failures.That does not mean it will never fail, since model output varies. **Cost:** the planner now carries the category list and whole categories are searched, so input tokens and turn time are higher than in phase 7 (see the table), though still below phase 6 (4654 and 1.76 s). The share of valid first plans also fell slightly; invalid plans are sent back and rewritten.
+
+Corrected assertion: `kb-14` used to forbid any battery-life figure in the reply. Web additions are now allowed, so it checks only the store's part, before the source note.
+
+Problems found and fixed along the way:
+
+- A task ID added by code had an invalid format, so “where are my parcels?” failed to plan every time.
+- “How much are the headphones?” was given prices from the web, and “how long is the warranty?” checked only the store rules and missed the 12 months in the product documents.
+- “Can the thing from order 1006 get rained on” was guessed to be a suitcase instead of checking the order.
+- A reply that already listed every shipment still offered more detail in exchange for an order number.
+- Editing source while the page ran triggered a hot reload, and the customer's own order was reported as missing.
+- Clicking through the example questions showed one reply without a source note, which no assertion covered; code now adds it.
 
 ## Phase 7: old and new code
 
-The same scenarios ran against the old code (phase 6, `8590e31`, twice each) and the new code (three times each) with the real DeepSeek API. Each scenario uses its own temporary business database and only reads the shared knowledge index.
+Data is in [stage7.json](stage7.json). The same scenarios ran against the old code (phase 6, `8590e31`, twice each) and the new code (three times each) with the real DeepSeek API. Each scenario uses its own temporary business database and only reads the shared knowledge index.
 
 | Category | Old code | New code |
 | --- | --- | --- |
@@ -84,6 +124,7 @@ Each step was turned off in turn, three runs per scenario. The advisor, memory a
 ```bash
 python eval/run_quality.py --jobs 4 --repeats 3 --report /tmp/quality.json
 python eval/run_quality.py --jobs 4 --repeats 2 --scenarios eval/unseen_scenarios.json --report /tmp/unseen.json
+python eval/run_quality.py --jobs 4 --repeats 2 --scenarios eval/broad_scenarios.json --report /tmp/broad.json
 python eval/run_quality.py --memory --report /tmp/memory.json
 ```
 
@@ -93,6 +134,7 @@ This needs a key, Qdrant and the imported library, and incurs model and search c
 
 - The scenarios were written for this project and are few; they do not represent real traffic or other models.
 - Assertions check operations, orders, actions, sources and database state. They do not prove every sentence faithful or judge tone.
+- For web additions, only the figures are checked against the search results, not whether the pages are right.
 - Timing depends on network and server load, and the two versions did not run at the same moment.
 - Financial actions change local synthetic records only, and tickets notify nobody. Production payments, multi-instance concurrency and full container deployment were not tested.
 

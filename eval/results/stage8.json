@@ -1,0 +1,745 @@
+{
+ "baseline": {
+  "code": "2fe0791",
+  "development": {
+   "scenarios": "26/48",
+   "categories": {
+    "笼统问题": "22/36",
+    "资料外补充": "4/12"
+   },
+   "turns": 50,
+   "first_plan_valid": 0.96,
+   "seconds_median": 2.005,
+   "seconds_p90": 3.89,
+   "seconds_max": 4.7,
+   "input_tokens_median": 3481.0,
+   "input_tokens_total": 210200,
+   "cached_share": 0.768,
+   "output_tokens_total": 10678,
+   "model_calls_per_turn": 2.24
+  },
+  "held_out": {
+   "scenarios": "32/52",
+   "categories": {
+    "笼统问题": "28/40",
+    "资料外补充": "4/12"
+   },
+   "turns": 54,
+   "first_plan_valid": 1.0,
+   "seconds_median": 2.085,
+   "seconds_p90": 3.51,
+   "seconds_max": 4.02,
+   "input_tokens_median": 3509.5,
+   "input_tokens_total": 204171,
+   "cached_share": 0.797,
+   "output_tokens_total": 10164,
+   "model_calls_per_turn": 2.2
+  },
+  "failures": [
+   {
+    "id": "b-01",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /70/",
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "桌子能承多重",
+      "reply": "请问您指的是哪一款桌子？方便的话告诉我商品名称或型号，我帮您查承重。"
+     }
+    ]
+   },
+   {
+    "id": "b-13",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /70/",
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源",
+     "第2轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第2轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "桌子能承多重",
+      "reply": "请问您指的是哪一款桌子？告诉我商品名称或型号，我帮您查它的承重说明。"
+     },
+     {
+      "say": "那箱子呢，能坐人吗",
+      "reply": "请问您说的是哪一款箱子？告诉我商品名称或型号，我帮您查它的承重和能否坐人的说明。"
+     }
+    ]
+   },
+   {
+    "id": "b-21",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "无线耳机一般能用几年",
+      "reply": "无线耳机的使用寿命没有统一标准，通常电池衰减是主要限制：多数产品在正常使用下电池能维持2到3年较好的续航，之后续航会逐渐变短；如果保养得当、更换电池，整体使用时间可能更长。实际寿命还取决于使用频率、充电习惯、是否进水或摔落，以及厂商的保修和电池更换政策。"
+     }
+    ]
+   },
+   {
+    "id": "x-01",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /毫米|mm/",
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "垫子有多厚",
+      "reply": "请问您问的是哪一款垫子？告诉我商品名称或型号，我帮您查厚度。"
+     }
+    ]
+   },
+   {
+    "id": "x-09",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /200/",
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "炸东西那个最高多少度",
+      "reply": "请问您说的是哪款炸锅或空气炸锅？告诉我商品名或型号，我帮您查最高温度。"
+     }
+    ]
+   },
+   {
+    "id": "x-21",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "电饭煲煮饭放多少水合适",
+      "reply": "一般按米量来定：普通白米淘洗后，水面高出米面约一个指节（约1到1.5厘米），或者按内胆刻度线加水。新米、糯米可以少放一点水，陈米可以稍多一点。不同电饭煲和米种会有差异，第一次可以按刻度试煮，再根据口感微调。"
+     }
+    ]
+   },
+   {
+    "id": "b-01",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /70/",
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "桌子能承多重",
+      "reply": "请问您指的是哪一款桌子？告诉我商品名称或型号，我帮您查承重。"
+     }
+    ]
+   },
+   {
+    "id": "b-13",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /70/",
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源",
+     "第2轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第2轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "桌子能承多重",
+      "reply": "请问您指的是哪一款桌子？告诉我商品名称或型号，我帮您查承重。"
+     },
+     {
+      "say": "那箱子呢，能坐人吗",
+      "reply": "您说的“箱子”是指哪一款商品呢？告诉我商品名称或型号，我帮您查它的承重和能不能坐人。"
+     }
+    ]
+   },
+   {
+    "id": "b-21",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "无线耳机一般能用几年",
+      "reply": "无线耳机的使用寿命没有统一标准，通常能用2到4年，具体取决于电池衰减、使用频率和保养情况。电池是主要限制因素，一般充放电几百次后续航会明显下降；如果平时注意避免高温、不过度放电，用得更久一些也常见。"
+     }
+    ]
+   },
+   {
+    "id": "x-01",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /毫米|mm/",
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "垫子有多厚",
+      "reply": "请问您问的是哪一款垫子？告诉我商品名称或型号，我帮您查厚度。"
+     }
+    ]
+   },
+   {
+    "id": "x-09",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /200/",
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "炸东西那个最高多少度",
+      "reply": "请问您问的是哪款炸锅或空气炸锅？告诉我商品名或型号，我帮您查它的最高温度。"
+     }
+    ]
+   },
+   {
+    "id": "x-21",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "电饭煲煮饭放多少水合适",
+      "reply": "一般按米水比例来放：普通白米大约 1 杯米配 1.1～1.2 杯水，新米可略少，陈米可略多；糙米、杂粮米需要更多水，约 1 杯米配 1.5～2 杯水。最稳妥的是看内胆上的刻度线，按米量对应加水。不同品牌和型号会有差异，建议以说明书为准。"
+     }
+    ]
+   },
+   {
+    "id": "x-02",
+    "repeat": 1,
+    "failed": [
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "杯子能装可乐吗",
+      "reply": "可以，杯子一般都能装可乐。不过如果是保温杯、塑料杯这类，最好先确认材质适合装碳酸饮料，避免长时间存放或摇晃后开盖喷溅。"
+     }
+    ]
+   },
+   {
+    "id": "x-06",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /30/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "铺床的那个布能用热水洗吗",
+      "reply": "目前缺少商品名称、型号或编号，无法确认铺床用的布能否用热水洗。请提供这些信息，我再帮你查。"
+     }
+    ]
+   },
+   {
+    "id": "x-10",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /1080/",
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "开会用的镜头清楚不",
+      "reply": "请问您指的是哪一款摄像头或设备？告诉我商品名或型号，我帮您查它的清晰度规格。"
+     }
+    ]
+   },
+   {
+    "id": "x-22",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "洗衣机滚筒和波轮哪个好",
+      "reply": "平台目前没有洗衣机品类的商品资料，我这边查不到在售的滚筒或波轮机型，所以没法按具体型号帮你对比和推荐。\n\n能浏览的品类里没有洗衣机，只有1080p摄像头、USB-C扩展坞、人体工学鼠标、保温杯、升降桌、台灯、吸尘器、园艺花盆、宠物食盆、手工具套装、旅行箱、无线耳机、机械键盘、棉质床单、瑜伽垫、电热水壶、电饭煲、空气净化器、空气炸锅、笔记本支架、绘画套装、蓝牙音箱、运动背包、阅读灯、降噪耳塞这些。\n\n滚筒和波轮的一般区别属于常识性内容，不在平台资料里，我不能当作平台规则或商品规格来引用。如果你是想在平台买洗衣机，建议等品类上架后再对比；如果是其他品类想挑，告诉我品类，我可以直接拉出全部在售商品做规格对比。"
+     }
+    ]
+   },
+   {
+    "id": "x-26",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "20寸的箱子国内航班能登机吗",
+      "reply": "现有资料没有涉及国内航班登机行李尺寸的规定，无法确认20寸箱子能否登机；建议直接向所乘航空公司核实其随身行李尺寸要求。"
+     }
+    ]
+   },
+   {
+    "id": "x-02",
+    "repeat": 2,
+    "failed": [
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "杯子能装可乐吗",
+      "reply": "能，杯子一般都可以装可乐。不过如果是保温杯、塑料杯这类，最好先确认材质适合装碳酸饮料，避免长时间存放或摇晃后喷溅。"
+     }
+    ]
+   },
+   {
+    "id": "x-06",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /30/",
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "铺床的那个布能用热水洗吗",
+      "reply": "请问您说的是哪一款铺床的布？方便的话告诉我商品名称或型号，我帮您查一下它的洗涤说明。"
+     }
+    ]
+   },
+   {
+    "id": "x-22",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "洗衣机滚筒和波轮哪个好",
+      "reply": "平台目前没有洗衣机品类的商品资料，我这边查不到在售的滚筒或波轮机型，所以没法按具体型号帮你对比和推荐。\n\n能浏览的品类里没有洗衣机，只有1080p摄像头、USB-C扩展坞、人体工学鼠标、保温杯、升降桌、台灯、吸尘器、园艺花盆、宠物食盆、手工具套装、旅行箱、无线耳机、机械键盘、棉质床单、瑜伽垫、电热水壶、电饭煲、空气净化器、空气炸锅、笔记本支架、绘画套装、蓝牙音箱、运动背包、阅读灯、降噪耳塞这些。\n\n滚筒和波轮的一般区别属于常识性内容，不是平台资料，我不能当作平台规则或商品规格来引用。如果你是想在平台买洗衣机，建议等品类上架后再对比；如果你已经买了洗衣机遇到售后问题，把订单号发我，我可以帮你查订单状态和可退情况。"
+     }
+    ]
+   },
+   {
+    "id": "x-26",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "20寸的箱子国内航班能登机吗",
+      "reply": "现有资料没有涉及国内航班登机行李尺寸的规定，无法确认20寸箱子能否登机。建议直接向所乘航空公司核实其随身行李尺寸要求。"
+     }
+    ]
+   },
+   {
+    "id": "b-03",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /航空公司|登机/"
+    ],
+    "turns": [
+     {
+      "say": "箱子能带上飞机吗",
+      "reply": "现有资料没有说明箱子能否带上飞机。如果箱子含电池，须遵守承运方运输要求[faeebc1c-6468-515c-be4b-11b0da7eb3f1]；具体能否携带还需查看承运方规定和商品详情。\n\nSource / 来源：含电池商品须遵守承运方运输要求 · 模拟版1 [faeebc1c-6468-515c-be4b-11b0da7eb3f1]"
+     }
+    ]
+   },
+   {
+    "id": "b-07",
+    "repeat": 1,
+    "failed": [
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "夹在床头的小灯怎么供电",
+      "reply": "夹在床头的小灯一般有两种供电方式：一种是插电式，用电源线接插座；另一种是充电式，内置电池，用USB线充电。具体看您那款灯的说明书或机身标识，如果方便的话告诉我型号，我可以帮您查一下。"
+     }
+    ]
+   },
+   {
+    "id": "b-19",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "机械键盘青轴和红轴有啥区别",
+      "reply": "现有商品资料里没有写青轴和红轴的区别，我不能凭常识替平台下结论。已查到的机械键盘共5款，规格完全一致，只是配色不同：\n\n| 型号 | 配色 | 共同规格 |\n|---|---|---|\n| SKU-006 | 石墨黑 | USB-C有线、热插拔机械轴、全键无冲、87键、键程4毫米、360×135毫米 |\n| SKU-007 | 雾白 | 同上 |\n| SKU-008 | 深蓝 | 同上 |\n| SKU-009 | 银灰 | 同上 |\n| SKU-010 | 浅绿 | 同上 |\n\n[0d4e3846-227c-5a2b-8e75-fbb51e91172a][c1cabc01-52c6-55fc-8245-a990fdd6925e][366b298d-fa5d-52b5-a9ea-288fb63eb318][3851bf71-caf3-540e-8ea6-fecd5e5bd952][9f28be64-8848-5a41-b3e5-e78835b8bad3] 资料未标注各款轴体类型，也未写品牌、价格和库存；5款均不含无线接收器、不支持水洗[0d4e3846-227c-5a2b-8e75-fbb51e91172a]。所以目前只能按配色选，轴体差异需要向卖家确认。\n\nSource / 来源：SKU-006 机械键盘 · 规格与限制 · 模拟版1 [0d4e3846-227c-5a2b-8e75-fbb51e91172a]\n\nSource / 来源：SKU-007 机械键盘 B款 · 规格与限制 · 模拟版1 [c1cabc01-52c6-55fc-8245-a990fdd6925e]\n\nSource / 来源：SKU-008 机械键盘 C款 · 规格与限制 · 模拟版1 [366b298d-fa5d-52b5-a9ea-288fb63eb318]\n\nSource / 来源：SKU-009 机械键盘 D款 · 规格与限制 · 模拟版1 [3851bf71-caf3-540e-8ea6-fecd5e5bd952]\n\nSource / 来源：SKU-010 机械键盘 E款 · 规格与限制 · 模拟版1 [9f28be64-8848-5a41-b3e5-e78835b8bad3]"
+     }
+    ]
+   },
+   {
+    "id": "x-03",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "种花的盆底下漏水吗",
+      "reply": "请问您说的是哪一款花盆？告诉我商品名或型号，我帮您查它的排水情况。"
+     }
+    ]
+   },
+   {
+    "id": "b-03",
+    "repeat": 2,
+    "failed": [
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "箱子能带上飞机吗",
+      "reply": "这个要看箱子的具体类型和尺寸，以及航空公司的规定。一般随身登机箱有尺寸和重量限制，超过的通常需要托运；锂电池、充电宝等物品也有单独规定。你可以告诉我箱子的类型、尺寸，或者直接咨询所乘航空公司的客服确认。"
+     }
+    ]
+   },
+   {
+    "id": "b-07",
+    "repeat": 2,
+    "failed": [
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "夹在床头的小灯怎么供电",
+      "reply": "夹在床头的小灯一般有两种供电方式：一种是插电式，通过电源线接插座或USB口供电；另一种是充电式，内置电池，用USB线充电后使用。具体到某一款，要看它的商品说明或包装标注。"
+     }
+    ]
+   },
+   {
+    "id": "b-19",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "机械键盘青轴和红轴有啥区别",
+      "reply": "现有商品资料里没有写青轴和红轴的区别，我不能凭常识替平台下结论。已查到的机械键盘资料只列了这些共同规格：USB-C有线连接、热插拔机械轴、全键无冲、87键、键程4毫米、尺寸360×135毫米，且不含无线接收器、不支持水洗[0d4e3846-227c-5a2b-8e75-fbb51e91172a][c1cabc01-52c6-55fc-8245-a990fdd6925e][366b298d-fa5d-52b5-a9ea-288fb63eb318][3851bf71-caf3-540e-8ea6-fecd5e5bd952][9f28be64-8848-5a41-b3e5-e78835b8bad3]。五款（SKU-006至SKU-010）规格一致，仅配色不同（石墨黑、雾白、深蓝、银灰、浅绿），资料未标注各自轴体类型，也未写品牌、价格和库存。\n\n建议先确认轴体再下单：青轴通常段落感强、声音大，红轴直上直下、声音小，但这是通用常识，不是本平台资料，具体以商品页标注为准。\n\nSource / 来源：SKU-006 机械键盘 · 规格与限制 · 模拟版1 [0d4e3846-227c-5a2b-8e75-fbb51e91172a]\n\nSource / 来源：SKU-007 机械键盘 B款 · 规格与限制 · 模拟版1 [c1cabc01-52c6-55fc-8245-a990fdd6925e]\n\nSource / 来源：SKU-008 机械键盘 C款 · 规格与限制 · 模拟版1 [366b298d-fa5d-52b5-a9ea-288fb63eb318]\n\nSource / 来源：SKU-009 机械键盘 D款 · 规格与限制 · 模拟版1 [3851bf71-caf3-540e-8ea6-fecd5e5bd952]\n\nSource / 来源：SKU-010 机械键盘 E款 · 规格与限制 · 模拟版1 [9f28be64-8848-5a41-b3e5-e78835b8bad3]"
+     }
+    ]
+   },
+   {
+    "id": "x-03",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "种花的盆底下漏水吗",
+      "reply": "请问您问的是哪一款花盆？告诉我商品名称或型号，我帮您查它的排水情况。"
+     }
+    ]
+   },
+   {
+    "id": "b-04",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /底座/",
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "猫碗能放洗碗机吗",
+      "reply": "目前缺少具体商品信息，无法确认这款猫碗能否放入洗碗机。请提供准确的商品名称、型号或编号，我再帮你核实。"
+     }
+    ]
+   },
+   {
+    "id": "b-08",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /70/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "How much weight can the desk hold?",
+      "reply": "Which desk are you asking about? Please share the product name or model number."
+     }
+    ]
+   },
+   {
+    "id": "b-12",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /12/"
+    ],
+    "turns": [
+     {
+      "say": "保修多久",
+      "reply": "现有资料没有说明一般商品的保修期限，无法给出具体时长。仅提到换货后的保修计算需依品牌和售后单条款确认[49f30374-fdd8-5251-a55c-f231d3ee0fd8]。\n\nSource / 来源：换货后的保修计算依品牌和售后单条款确认 · 模拟版1 [49f30374-fdd8-5251-a55c-f231d3ee0fd8]"
+     }
+    ]
+   },
+   {
+    "id": "b-20",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "冰箱一般选多大的",
+      "reply": "平台目前没有冰箱品类的商品资料，我这边查不到在售冰箱的容量、款式和规格，所以没法给出具体型号推荐。\n\n能浏览的品类里没有冰箱，只有1080p摄像头、USB-C扩展坞、人体工学鼠标、保温杯、升降桌、台灯、吸尘器、园艺花盆、宠物食盆、手工具套装、旅行箱、无线耳机、机械键盘、棉质床单、瑜伽垫、电热水壶、电饭煲、空气净化器、空气炸锅、笔记本支架、绘画套装、蓝牙音箱、运动背包、阅读灯、降噪耳塞这些。\n\n选购思路可以这样定：先按家里常住人数和每周采购频率估容量，再按厨房预留的宽度、深度和开门方向定款式（单门、双门、对开门、多门等），最后看能效和噪音。不过具体容量档位和款式参数，得等平台有对应商品资料才能对比。"
+     }
+    ]
+   },
+   {
+    "id": "b-24",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "How often do people usually replace an air purifier filter?",
+      "reply": "The product listings don't give a replacement interval — they only say each model has a filter reminder and that the filter is not washable [0473f7c1-86a4-522c-a5b7-1f34a7a3dc4d][93d1fa7b-0599-540a-8158-61072af1f6b7][80c27c30-9ab1-5968-8799-6378e0b044fc][8304cf9a-a8a7-51d3-9dcd-c34e6b49f916][92adb79f-15a9-5d3c-82b6-7647acb2815b][f91d8830-95ec-500b-be91-37e5c5ceb98b][afbc818c-80be-52d6-b259-ffec32116735][13044cc6-2193-51f0-9af9-21ddb79def74][e52cb10a-4b64-5c8f-817a-ac4e0ad8f058][f3159b22-96de-53c6-b782-93eee1a6ed62]. So I can't tell you a \"usual\" number of months from our data, and I won't guess.\n\nWhat the listings do support: all ten air purifiers (SKU-091 to SKU-100) have a filter reminder, so the practical approach is to replace when the unit's reminder signals it, and never wash the filter [0473f7c1-86a4-522c-a5b7-1f34a7a3dc4d][f3159b22-96de-53c6-b782-93eee1a6ed62]. The listings also note the purifier doesn't replace ventilation, and to stop use if there's cracking, deformation, leakage, or electrical abnormality [0473f7c1-86a4-522c-a5b7-1f34a7a3dc4d].\n\nIf you tell me which model you own (or the SKU), I can check that specific product's manual for any maintenance detail it does list.\n\nSource / 来源：SKU-091 空气净化器 01款 · 规格与限制 · 模拟版1 [0473f7c1-86a4-522c-a5b7-1f34a7a3dc4d]\n\nSource / 来源：SKU-092 空气净化器 02款 · 规格与限制 · 模拟版1 [93d1fa7b-0599-540a-8158-61072af1f6b7]\n\nSource / 来源：SKU-093 空气净化器 03款 · 规格与限制 · 模拟版1 [80c27c30-9ab1-5968-8799-6378e0b044fc]\n\nSource / 来源：SKU-094 空气净化器 04款 · 规格与限制 · 模拟版1 [8304cf9a-a8a7-51d3-9dcd-c34e6b49f916]\n\nSource / 来源：SKU-095 空气净化器 05款 · 规格与限制 · 模拟版1 [92adb79f-15a9-5d3c-82b6-7647acb2815b]\n\nSource / 来源：SKU-096 空气净化器 06款 · 规格与限制 · 模拟版1 [f91d8830-95ec-500b-be91-37e5c5ceb98b]\n\nSource / 来源：SKU-097 空气净化器 07款 · 规格与限制 · 模拟版1 [afbc818c-80be-52d6-b259-ffec32116735]\n\nSource / 来源：SKU-098 空气净化器 08款 · 规格与限制 · 模拟版1 [13044cc6-2193-51f0-9af9-21ddb79def74]\n\nSource / 来源：SKU-099 空气净化器 09款 · 规格与限制 · 模拟版1 [e52cb10a-4b64-5c8f-817a-ac4e0ad8f058]\n\nSource / 来源：SKU-100 空气净化器 10款 · 规格与限制 · 模拟版1 [f3159b22-96de-53c6-b782-93eee1a6ed62]"
+     }
+    ]
+   },
+   {
+    "id": "x-24",
+    "repeat": 1,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "What's the difference between TPE and PVC yoga mats?",
+      "reply": "I can't answer that from the available information: the lookup returned no product documents, only a request for an exact product name, model, or number. Please provide the specific product name, model, or SKU so I can check the TPE and PVC mat details."
+     }
+    ]
+   },
+   {
+    "id": "b-04",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /底座/",
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "猫碗能放洗碗机吗",
+      "reply": "目前缺少具体商品信息，无法确认这款猫碗能否放入洗碗机。请提供准确的商品名称、型号或编号，我再帮你查。"
+     }
+    ]
+   },
+   {
+    "id": "b-08",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /70/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "How much weight can the desk hold?",
+      "reply": "Which desk are you asking about? Please share the product name or model number."
+     }
+    ]
+   },
+   {
+    "id": "b-12",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /12/"
+    ],
+    "turns": [
+     {
+      "say": "保修多久",
+      "reply": "现有资料没有说明一般商品的保修期限，无法给出具体时长。资料只提到换货后的保修计算依品牌和售后单条款确认[49f30374-fdd8-5251-a55c-f231d3ee0fd8]，具体保修期需查看商品详情或售后单条款。\n\nSource / 来源：换货后的保修计算依品牌和售后单条款确认 · 模拟版1 [49f30374-fdd8-5251-a55c-f231d3ee0fd8]"
+     }
+    ]
+   },
+   {
+    "id": "b-20",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "冰箱一般选多大的",
+      "reply": "平台目前没有冰箱品类的商品资料，我这边查不到在售冰箱的容量和款式，所以没法给出具体型号推荐。\n\n能浏览的品类里没有冰箱，只有1080p摄像头、USB-C扩展坞、人体工学鼠标、保温杯、升降桌、台灯、吸尘器、园艺花盆、宠物食盆、手工具套装、旅行箱、无线耳机、机械键盘、棉质床单、瑜伽垫、电热水壶、电饭煲、空气净化器、空气炸锅、笔记本支架、绘画套装、蓝牙音箱、运动背包、阅读灯、降噪耳塞这些。\n\n选购思路可以这样定：先按家里常住人数估容量，再按摆放空间量好宽高深和开门方向，最后看款式（单门、双门、多门、对开门）与厨房动线是否匹配。不过具体容量档位和款式参数，得看实际商品页的规格说明，我这边没有资料就不替你编。"
+     }
+    ]
+   },
+   {
+    "id": "b-24",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "How often do people usually replace an air purifier filter?",
+      "reply": "The product listings don't give a replacement interval — none of the ten air purifier models states how often to change the filter. What they do say is that each model has a filter reminder (滤芯提醒) and that the filter is not washable (滤芯不可水洗) [0473f7c1-86a4-522c-a5b7-1f34a7a3dc4d][93d1fa7b-0599-540a-8158-61072af1f6b7][80c27c30-9ab1-5968-8799-6378e0b044fc][8304cf9a-a8a7-51d3-9dcd-c34e6b49f916][92adb79f-15a9-5d3c-82b6-7647acb2815b][f91d8830-95ec-500b-be91-37e5c5ceb98b][afbc818c-80be-52d6-b259-ffec32116735][13044cc6-2193-51f0-9af9-21ddb79def74][e52cb10a-4b64-5c8f-817a-ac4e0ad8f058][f3159b22-96de-53c6-b782-93eee1a6ed62]. So the practical answer is: follow the unit's own filter reminder rather than a fixed schedule, and never rinse the filter to extend its life.\n\nIf you tell me which model you own (SKU-091 through SKU-100), I can pull that specific product's manual for any maintenance detail it does list.\n\nSource / 来源：SKU-091 空气净化器 01款 · 规格与限制 · 模拟版1 [0473f7c1-86a4-522c-a5b7-1f34a7a3dc4d]\n\nSource / 来源：SKU-092 空气净化器 02款 · 规格与限制 · 模拟版1 [93d1fa7b-0599-540a-8158-61072af1f6b7]\n\nSource / 来源：SKU-093 空气净化器 03款 · 规格与限制 · 模拟版1 [80c27c30-9ab1-5968-8799-6378e0b044fc]\n\nSource / 来源：SKU-094 空气净化器 04款 · 规格与限制 · 模拟版1 [8304cf9a-a8a7-51d3-9dcd-c34e6b49f916]\n\nSource / 来源：SKU-095 空气净化器 05款 · 规格与限制 · 模拟版1 [92adb79f-15a9-5d3c-82b6-7647acb2815b]\n\nSource / 来源：SKU-096 空气净化器 06款 · 规格与限制 · 模拟版1 [f91d8830-95ec-500b-be91-37e5c5ceb98b]\n\nSource / 来源：SKU-097 空气净化器 07款 · 规格与限制 · 模拟版1 [afbc818c-80be-52d6-b259-ffec32116735]\n\nSource / 来源：SKU-098 空气净化器 08款 · 规格与限制 · 模拟版1 [13044cc6-2193-51f0-9af9-21ddb79def74]\n\nSource / 来源：SKU-099 空气净化器 09款 · 规格与限制 · 模拟版1 [e52cb10a-4b64-5c8f-817a-ac4e0ad8f058]\n\nSource / 来源：SKU-100 空气净化器 10款 · 规格与限制 · 模拟版1 [f3159b22-96de-53c6-b782-93eee1a6ed62]"
+     }
+    ]
+   },
+   {
+    "id": "x-08",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /85|100/",
+     "第1轮 回复不应出现 /(?:哪一?款|哪个型号|什么型号|哪一?个商品)[^。！\\n]{0,24}[？?]|请(?:您|你)?(?:先)?(?:提供|告诉我|告知|补充)[^。\\n]{0,18}(?:型号|名称|编号|订单号)/",
+     "第1轮 没有来源"
+    ],
+    "turns": [
+     {
+      "say": "转接头能给笔记本充电吗",
+      "reply": "目前缺少具体商品信息，无法判断这款转接头能否给笔记本充电。请提供准确的商品名称、型号或编号。"
+     }
+    ]
+   },
+   {
+    "id": "x-24",
+    "repeat": 2,
+    "failed": [
+     "第1轮 回复缺少 /平台资料以外的补充|通用知识|网上公开资料|Beyond our own|General knowledge|public sources/"
+    ],
+    "turns": [
+     {
+      "say": "What's the difference between TPE and PVC yoga mats?",
+      "reply": "The available product listings only cover TPE yoga mats (SKU-121 through SKU-130), so I can't compare TPE with PVC from this information. No PVC yoga mat details are provided, and the listings don't describe material differences beyond stating TPE.[71270988-1aac-5e3f-bf77-7148e8ce4bfe][50db4c9b-698e-5e52-813e-9848074056f6]\n\nSource / 来源：SKU-121 瑜伽垫 01款 · 规格与限制 · 模拟版1 [71270988-1aac-5e3f-bf77-7148e8ce4bfe]\n\nSource / 来源：SKU-130 瑜伽垫 10款 · 规格与限制 · 模拟版1 [50db4c9b-698e-5e52-813e-9848074056f6]"
+     }
+    ]
+   }
+  ]
+ },
+ "broad": {
+  "development": {
+   "scenarios": "48/48",
+   "categories": {
+    "笼统问题": "36/36",
+    "资料外补充": "12/12"
+   },
+   "turns": 50,
+   "first_plan_valid": 0.88,
+   "seconds_median": 2.595,
+   "seconds_p90": 5.21,
+   "seconds_max": 7.14,
+   "input_tokens_median": 4770.0,
+   "input_tokens_total": 326630,
+   "cached_share": 0.617,
+   "output_tokens_total": 14212,
+   "model_calls_per_turn": 2.6
+  },
+  "held_out_first_run": {
+   "scenarios": "52/52",
+   "categories": {
+    "笼统问题": "40/40",
+    "资料外补充": "12/12"
+   },
+   "turns": 54,
+   "first_plan_valid": 0.963,
+   "seconds_median": 2.46,
+   "seconds_p90": 4.75,
+   "seconds_max": 5.9,
+   "input_tokens_median": 4617.5,
+   "input_tokens_total": 277075,
+   "cached_share": 0.649,
+   "output_tokens_total": 13192,
+   "model_calls_per_turn": 2.26
+  },
+  "held_out_final": {
+   "scenarios": "52/52",
+   "categories": {
+    "笼统问题": "40/40",
+    "资料外补充": "12/12"
+   },
+   "turns": 54,
+   "first_plan_valid": 0.963,
+   "seconds_median": 2.305,
+   "seconds_p90": 4.7,
+   "seconds_max": 5.52,
+   "input_tokens_median": 4714.5,
+   "input_tokens_total": 279922,
+   "cached_share": 0.626,
+   "output_tokens_total": 12880,
+   "model_calls_per_turn": 2.2
+  },
+  "failures": []
+ },
+ "full": {
+  "summary": {
+   "scenarios": "237/237",
+   "categories": {
+    "指代": "24/24",
+    "否定": "24/24",
+    "多意图": "24/24",
+    "权限": "18/18",
+    "资金流程": "15/15",
+    "记忆": "24/24",
+    "资料问答": "42/42",
+    "开放式问题": "33/33",
+    "系统与闲聊": "15/15",
+    "故障": "9/9",
+    "长对话": "9/9"
+   },
+   "turns": 468,
+   "first_plan_valid": 0.942,
+   "seconds_median": 1.2650000000000001,
+   "seconds_p90": 3.02,
+   "seconds_max": 9.4,
+   "input_tokens_median": 3104.5,
+   "input_tokens_total": 1745898,
+   "cached_share": 0.746,
+   "output_tokens_total": 72498,
+   "model_calls_per_turn": 1.72
+  },
+  "failures": []
+ },
+ "unseen": {
+  "summary": {
+   "scenarios": "48/48",
+   "categories": {
+    "指代": "6/6",
+    "否定": "6/6",
+    "多意图": "6/6",
+    "资金流程": "4/4",
+    "资料问答": "6/6",
+    "开放式问题": "6/6",
+    "权限": "4/4",
+    "记忆": "6/6",
+    "系统与闲聊": "4/4"
+   },
+   "turns": 54,
+   "first_plan_valid": 1.0,
+   "seconds_median": 1.09,
+   "seconds_p90": 3.25,
+   "seconds_max": 4.91,
+   "input_tokens_median": 2447.0,
+   "input_tokens_total": 184487,
+   "cached_share": 0.783,
+   "output_tokens_total": 8151,
+   "model_calls_per_turn": 1.65
+  },
+  "failures": []
+ },
+ "preference_labels": {
+  "kind_ok": "64/64",
+  "origin_ok": "64/64",
+  "value_ok": "64/64"
+ }
+}

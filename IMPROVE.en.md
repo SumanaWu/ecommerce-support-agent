@@ -2,9 +2,21 @@
 
 English · [中文](IMPROVE.md)
 
-Phase 7 is current. Earlier phases are historical records; files and behavior they mention may have been replaced.
+Phase 8 is current. Earlier phases are historical records; files and behavior they mention may have been replaced.
 
-## Phase 7: current changes
+## Phase 8: vague questions and topics outside the documents
+
+Before/after results are in the [verification record](eval/results/README.en.md).
+
+1. **Vague questions are answered directly.** “How much can the desk hold?” no longer triggers a question about the model, and “where are my parcels?” no longer needs an order number. The planner receives the real category list from the library every turn, matches the customer's wording by meaning, and the whole category is searched. The old hard-coded product patterns are gone, so new documents need no code change. A question back to the customer is reviewed once, and offers choices when it is really needed.
+2. **The web fills gaps in the documents.** Search comes first, then the model's general knowledge, in a separate paragraph; products the store does not sell get general knowledge with a note. Code adds the source note from what was actually used, and amounts, periods and dates must appear in the search results. Prices, stock, a specific product's parameters, orders and store rules are never filled in this way. Queries with an order number, email address or phone number are not sent. `SUPPORT_DISABLE=web` turns this off.
+3. **Conclusion first, no repetition.** Results that code picked out of all orders start with one sentence; one question gets one explanation; a shopping question across categories consults the advisor once, after browsing each category involved.
+4. **Example questions.** An empty conversation shows six groups with twelve examples covering orders, documents, the advisor, actions, web additions and memory, built from this customer's orders and the library's categories. They swipe sideways on phones.
+5. **No hot reload.** Editing source while the page runs reloaded only some modules, so one request could see two copies of the customer identity and report the customer's own order as missing. Restart after editing code.
+6. **Shorter README.** From 720 to about 320 lines, with the repeated setup and reset instructions merged.
+7. **Verification.** 318 offline tests pass. On 26 new questions kept out of development, the first run passed 52/52 against 32/52 for the old code. The existing 79 scenarios pass 237/237 (phase 7: 237/237), the 24 with other phrasings 48/48, and the preference labels 64/64.
+
+## Phase 7: agents, interface, preference correction and metrics
 
 Before/after results are in the [verification record](eval/results/README.en.md).
 
@@ -12,8 +24,8 @@ Before/after results are in the [verification record](eval/results/README.en.md)
 2. **Steadier planning.** JSON mode is on, derivable fields are filled by code, and a rejected plan returns with its previous output and the specific error. Payment and refund orders must come from the message or recent orders. Plans that miss a mentioned order or act against “do not” are sent back. One message creates at most one ticket.
 3. **Usable when things fail.** A failed plan no longer locks the conversation. If one source fails, the remaining results are still used and the gap is stated; if all fail, the actual cause is shown. Internal exceptions are never displayed. The global lock became a per-customer lock, and each turn has call and time limits.
 4. **Fact checks.** Code checks amounts, periods, dates and completion claims, asks for one rewrite, and otherwise marks what could not be confirmed. The model cites short IDs that code restores. Receipts and facts are English in English conversations.
-5. **Preference quality and correction (README 12.3).** Synonyms are merged before counting, conflicts follow fixed rules, and manual and automatic settings produce one result. Failed writes are retried in the background, and long-unmentioned observations pause. Preferences can be edited, confirmed, forgotten and undone from the page, chat or API. Code, not the model, states whether something was saved.
-6. **Evaluation and metrics (README 12.5).** Duration, tokens and outcome are recorded for every agent, model call, tool and retry, without conversation content. Input budgets cover the whole prompt. 79 scenarios and 64 labeled preferences replace three separate evaluations.
+5. **Preference quality and correction.** Synonyms are merged before counting, conflicts follow fixed rules, and manual and automatic settings produce one result. Failed writes are retried in the background, and long-unmentioned observations pause. Preferences can be edited, confirmed, forgotten and undone from the page, chat or API. Code, not the model, states whether something was saved.
+6. **Evaluation and metrics.** Duration, tokens and outcome are recorded for every agent, model call, tool and retry, without conversation content. Input budgets cover the whole prompt. 79 scenarios and 64 labeled preferences replace three separate evaluations.
 7. **New interface.** Four pages: chat, library, preferences and guide. The library is one scrollable page with instant search and in-place expansion. Orders appear as slips, payments and refunds as receipts that are stamped after confirmation, and progress follows real events. Recent conversations are in the sidebar.
 8. **Capability registry.** The planner prompt, validation, scheduling and labels are generated from `src/capabilities.py`. A new read capability needs one entry and one function.
 9. **Cleanup.** Removed the old standalone agents, confirmation graph, refund parser, logging config, page modules, three evaluators, about 12 MB of raw reports, outdated images, two payment/refund functions that bypassed confirmation, and 11 unused dependencies.
