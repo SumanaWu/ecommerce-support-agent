@@ -31,7 +31,9 @@ The existing scenarios were run again on the final code to check for regressions
 | Median / p90 turn time | 1.04 s / 2.93 s | 1.27 s / 3.02 s |
 | Median input tokens per turn | 2332 | 3104 |
 
-The final run had no failures.That does not mean it will never fail, since model output varies. **Cost:** the planner now carries the category list and whole categories are searched, so input tokens and turn time are higher than in phase 7 (see the table), though still below phase 6 (4654 and 1.76 s). The share of valid first plans also fell slightly; invalid plans are sent back and rewritten.
+The final run had no failures. An earlier, unfinished run had 4 failures in 231; they were traced and fixed first (`kb-14` was an assertion that conflicted with the new behavior). Model output varies, so a full pass does not mean it will never fail.
+
+**Cost:** the planner now carries the category list and whole categories are searched, so input tokens and turn time are higher than in phase 7 (see the table), though still below phase 6 (4654 and 1.76 s). The share of valid first plans also fell slightly; invalid plans are sent back and rewritten.
 
 Corrected assertion: `kb-14` used to forbid any battery-life figure in the reply. Web additions are now allowed, so it checks only the store's part, before the source note.
 
