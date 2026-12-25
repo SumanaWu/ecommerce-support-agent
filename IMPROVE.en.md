@@ -17,7 +17,7 @@ Before/after results are in the [verification record](eval/results/README.en.md)
 7. **New interface.** Four pages: chat, library, preferences and guide. The library is one scrollable page with instant search and in-place expansion. Orders appear as slips, payments and refunds as receipts that are stamped after confirmation, and progress follows real events. Recent conversations are in the sidebar.
 8. **Capability registry.** The planner prompt, validation, scheduling and labels are generated from `src/capabilities.py`. A new read capability needs one entry and one function.
 9. **Cleanup.** Removed the old standalone agents, confirmation graph, refund parser, logging config, page modules, three evaluators, about 12 MB of raw reports, outdated images, two payment/refund functions that bypassed confirmation, and 11 unused dependencies.
-10. **Verification.** 283 offline tests pass. Real-API scenarios rose from 131/158 to 237/237, with no category below the old code. Median turn time fell from 1.76 s to 1.09 s and median input from 4654 to 2315 tokens. On 24 phrasings the code was not tuned on, the first run passed 45/48 against 36/48 for the old code. Preference labels: 64/64.
+10. **Verification.** 285 offline tests pass. Real-API scenarios rose from 131/158 to 237/237, with no category below the old code. Median turn time fell from 1.76 s to 1.04 s and median input from 4654 to 2332 tokens. On 24 phrasings the code was not tuned on, the first run passed 45/48 against 36/48 for the old code. Preference labels: 64/64.
 
 ## Phase 6: historical changes
 

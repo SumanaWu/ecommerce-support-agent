@@ -24,15 +24,15 @@ The same scenarios ran against the old code (phase 6, `8590e31`, twice each) and
 | Long conversations | 3/6 (50%) | 9/9 (100%) |
 
 - `kb-09` to `kb-14` were added late in development for problems found along the way, which naturally disadvantages the old code. Without them the old code passes 127/146 and the new code 219/219.
-- This run had no failures, but earlier runs of the same size had one or two each, which were traced and fixed first. Model output varies, so 100% does not mean it will never fail.
+- This run had no failures, but most earlier runs of the same size had one or two, which were traced and fixed first. Model output varies, so 100% does not mean it will never fail.
 
 | Efficiency | Old code | New code | Change |
 | --- | --- | --- | --- |
 | First plan valid | 61% | 96% | — |
-| Median turn time | 1.76 s | 1.09 s | -38% |
-| p90 turn time | 4.10 s | 2.99 s | -27% |
-| Median input tokens per turn | 4654 | 2315 | -50% |
-| Model calls per turn | 1.87 | 1.63 | -13% |
+| Median turn time | 1.76 s | 1.04 s | -41% |
+| p90 turn time | 4.10 s | 2.93 s | -29% |
+| Median input tokens per turn | 4654 | 2332 | -50% |
+| Model calls per turn | 1.87 | 1.64 | -12% |
 
 Preference labels, 64 messages: category and operation correct in 55/64 with the old code and 64/64 with the new code. Normalized values are 64/64 with the new code; the old code does not produce them, so that part cannot be compared.
 
@@ -76,6 +76,7 @@ Each step was turned off in turn, three runs per scenario. The advisor, memory a
 - Internal operation names and task IDs appeared in replies.
 - The rewritten planner prompt dropped the rule that a product can be taken from its order, so the first lookup for “can the item from order 1006 get rained on” always missed. The old code did not have this problem. Code now guarantees it.
 - Everyday names and typos for a product only led to a request for the exact model. The matching category is now searched.
+- In “what laptop size fits the stand from 1007”, the customer's own order number was sometimes taken for a model. The assertions missed it; it was seen in a browser walkthrough. Fixed, with a stricter assertion.
 - A question about webcam drivers was answered from general knowledge instead of the library. After that fix, one run still asked which model, although all five share the same specification; this is fixed too.
 
 ## Run it again
