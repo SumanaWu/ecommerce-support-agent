@@ -245,24 +245,38 @@ def run(prompt, request_id=None):
 
 
 def questions():
-    """四个可以直接点的问题，按这位客户的真实订单生成。"""
-    shipped = next((i for i, o in known.items() if o['order_status'] == 'shipped'), None)
-    received = next((i for i, o in known.items() if o['order_status'] == 'delivered' and o['payment_status'] == 'paid'), None)
-    return [tr('{0} 现在到哪了？', shipped) if shipped else tr('列出我的全部订单'),
-        tr('{0} 用着有问题，我该怎么处理？', received) if received else tr('商品有问题该怎么处理？'),
-        tr('退货要在几天内申请？'), tr('有哪些空气炸锅，帮我对比一下')]
+    """按能力分组的示例，用这位客户的真实订单和资料库里的真实品类生成；每句都可以直接点。"""
+    def order(match):
+        return next((i for i, o in known.items() if match(o)), None)
+
+    def product(wanted):
+        """资料库换成别的商品时，改用库里已有的品类提问。"""
+        named = next((text for name, text in wanted if name in catalog), None)
+        return tr(named) if named else tr('{0}有哪些使用限制？', catalog[0]) if catalog else tr('有哪些商品可以看？')
+    catalog = svc.catalog()
+    shipped, unpaid = order(lambda o: o['order_status'] == 'shipped'), order(lambda o: o['payment_status'] == 'pending')
+    received = order(lambda o: o['order_status'] == 'delivered' and o['payment_status'] == 'paid')
+    return [('parcel', '订单与物流', '不写订单号也能查', [tr('我的快递到哪了？'), tr('哪些订单还没付款？')]),
+        ('book', '商品与规则', '查资料库，附上原文出处', [product([('升降桌', '桌子能承多重？'), ('宠物食盆', '猫碗能放洗碗机吗？'), ('电饭煲', '煮饭的锅能干烧吗？')]), tr('几天内能退货？运费谁出？')]),
+        ('advice', '售后与选购', '顾问边查边给建议', [tr('{0} 有问题，怎么处理？', received) if received else tr('商品有问题该怎么处理？'), tr('周末去露营，有什么能带的？')]),
+        ('slip', '付款与退款', '先出单子，你确认了才办', [tr('帮我付 {0} 这笔订单', unpaid) if unpaid else tr('我的订单都付清了吗？'), tr('能退的订单都帮我申请退款')]),
+        ('web', '资料里没有的', '联网补充，并注明来源', [tr('无线耳机一般能用几年？'), tr('冰箱一般选多大的？')]),
+        ('habit', '习惯和多件事', '记住偏好，一句话办几件', [tr('以后回答尽量简短，先说结论'), tr('查 {0} 物流，看 {1} 能退吗', shipped, received) if shipped and received else tr('列出我的订单，再说说怎么退货')])]
 
 
 def welcome():
-    draw(art.counter())
-    draw(tag('div', tag('h1', say('今天想处理哪件事？')), tag('p', say('查订单、问规则、挑商品都可以直接说。付款和退款会先给你一张单子，确认后才办理。')), cls='hello'))
-    items = questions()
-    for start in (0, 2):
-        for column, index in zip(st.columns(2), range(start, start + 2)):
-            with column, st.container(key=f'try_{index}'):
-                if st.button(items[index], key=f'start_{index}_{user_id}', width='stretch'):
-                    st.session_state['pending_prompt'] = items[index]
-                    st.rerun()
+    draw(tag('div', tag('div', tag('h1', say('今天想处理哪件事？')), tag('p', say('用平常说话的方式问就行，说得笼统也没关系。下面每句都可以直接点。'))), art.counter(), cls='hello'))
+    groups = questions()
+    for start in range(0, len(groups), 3):
+        row = st.container(key=f'shelf_{start}')
+        for column, index in zip(row.columns(3), range(start, start + 3)):
+            picture, title, hint, items = groups[index]
+            with column, st.container(key=f'try_{index}', gap=None):
+                draw(tag('div', art.icon(picture, 38), tag('div', tag('b', say(title)), tag('span', say(hint))), cls='shelf'))
+                for number, text in enumerate(items):
+                    if st.button(text, key=f'start_{index}_{number}_{user_id}', width='stretch'):
+                        st.session_state['pending_prompt'] = text
+                        st.rerun()
 
 
 try:

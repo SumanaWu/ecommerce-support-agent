@@ -16,13 +16,38 @@ EN = RECEIPT_EN | ENGLISH | dict(line.split('|', 1) for line in '''电商订单�
 最近的会话|Recent conversations
 {0} 轮对话 · {1}|{0} turns · {1}
 今天想处理哪件事？|What do you need sorted today?
-查订单、问规则、挑商品都可以直接说。付款和退款会先给你一张单子，确认后才办理。|Ask about orders, rules or products in plain words. Payments and refunds are drawn up as a slip first and only go ahead when you confirm.
-{0} 现在到哪了？|Where is order {0} now?
-列出我的全部订单|List all my orders
-{0} 用着有问题，我该怎么处理？|Something is wrong with order {0}. What should I do?
+用平常说话的方式问就行，说得笼统也没关系。下面每句都可以直接点。|Ask in plain words; vague is fine. Every line below can be sent as is.
+订单与物流|Orders and delivery
+不写订单号也能查|No order number needed
+我的快递到哪了？|Where are my parcels?
+哪些订单还没付款？|Which orders are still unpaid?
+商品与规则|Products and rules
+查资料库，附上原文出处|Answers cite the documents
+桌子能承多重？|How much can the desk hold?
+猫碗能放洗碗机吗？|Is the cat bowl dishwasher safe?
+煮饭的锅能干烧吗？|Can the rice cooker be heated empty?
+{0}有哪些使用限制？|What are the limits of the {0}?
+有哪些商品可以看？|What products do you have?
+几天内能退货？运费谁出？|What is the return window?
+售后与选购|Help and shopping
+顾问边查边给建议|Advice backed by lookups
+周末去露营，有什么能带的？|What should I take camping?
+付款与退款|Payments and refunds
+先出单子，你确认了才办|You confirm every slip
+帮我付 {0} 这笔订单|Please pay for order {0}
+我的订单都付清了吗？|Are all my orders paid?
+能退的订单都帮我申请退款|Refund all eligible orders
+资料里没有的|Beyond the library
+联网补充，并注明来源|Web lookups, clearly noted
+无线耳机一般能用几年？|How long do headphones last?
+冰箱一般选多大的？|What size of fridge is typical?
+习惯和多件事|Habits and combos
+记住偏好，一句话办几件|Remembers what you prefer
+以后回答尽量简短，先说结论|Always keep answers short
+查 {0} 物流，看 {1} 能退吗|Track {0}, check {1} refund
+列出我的订单，再说说怎么退货|List my orders, then explain how returns work
+{0} 有问题，怎么处理？|{0} is faulty. What can I do?
 商品有问题该怎么处理？|What should I do if a product is faulty?
-退货要在几天内申请？|How many days do I have to request a return?
-有哪些空气炸锅，帮我对比一下|Which air fryers are there? Compare them for me
 输入问题，例如：1002 的物流到哪了|Ask a question, for example: where is order 1002?
 先完成上面这一步，再继续提问|Finish the step above before asking something else
 显示更早的 {0} 轮|Show {0} earlier turns

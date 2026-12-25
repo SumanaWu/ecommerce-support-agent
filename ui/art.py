@@ -30,6 +30,15 @@ _ICONS = {
     '园艺花盆': '<path d="M10 25h28v5H10zM13 30h22l-3 12H16z"/><path class="k" d="M24 25c0-9 4-15 13-16 0 9-4 15-13 16z"/><path class="k" d="M24 25c0-6-4-11-11-11 0 7 4 11 11 11z"/>',
 }
 _BOX = '<path d="M6 15l18-9 18 9v19l-18 9-18-9zM6 15l18 9 18-9M24 24v19"/><path class="k" d="M15 10.500l18 9v7l-4-2v-3L11 12.500z"/>'
+# 首页六组示例的图标，与商品图标同一画风。
+_TOPICS = {
+    'parcel': '<path d="M4 14h23v20H4zM27 20h9l8 8v6H27z"/><path d="M4 21h8M4 27h5"/><circle class="k" cx="13" cy="36" r="4"/><circle class="k" cx="35" cy="36" r="4"/>',
+    'book': '<path d="M24 12c-5-4-12-5-19-4v29c7-1 14 0 19 4 5-4 12-5 19-4V8c-7-1-14 0-19 4zM24 12v29"/><path class="k" d="M31 8.500v14l3.500-3.500 3.500 3.500V8z"/><path d="M10 16h8M10 22h8"/>',
+    'advice': '<path d="M6 9h26v19H18l-7 7v-7H6z"/><path d="M12 16h14M12 21h8"/><path class="k" d="M37 17h6v18h-4v6l-7-6H20l4-4h13z"/>',
+    'slip': '<path d="M10 6l4 3 4-3 4 3 4-3 4 3 4-3v35H10z"/><path d="M16 17h12M16 23h8"/><circle class="k" cx="33" cy="33" r="8"/><path d="M29.500 33l2.500 2.500 4.500-5"/>',
+    'web': '<circle cx="21" cy="21" r="15"/><path d="M6 21h30M21 6c-9 9-9 21 0 30M21 6c9 9 9 21 0 30"/><path class="k" d="M33 30l11 11-3 3-11-11z"/>',
+    'habit': '<path d="M9 7h24v34H9z"/><path d="M15 17h12M15 24h12M15 31h7"/><path class="k" d="M29 7h9v15l-4.500-4-4.500 4z"/>',
+}
 # 订单里的英文商品名对应到品类图标。
 _ITEMS = [('降噪耳塞', r'earbuds?|耳塞'), ('无线耳机', r'headphones?|headsets?|耳机'), ('机械键盘', r'keyboards?|键盘'), ('人体工学鼠标', r'mouse|鼠标'), ('1080p摄像头', r'webcam|camera|摄像头'),
     ('蓝牙音箱', r'speaker|音箱'), ('USB-C扩展坞', r'\bhub\b|dock|扩展坞'), ('升降桌', r'desk(?!\s*lamp)|升降桌'), ('台灯', r'lamp|台灯'), ('笔记本支架', r'stand|支架')]
@@ -39,7 +48,7 @@ def _clean(markup):
     return re.sub(r'(\.\d)00\b', r'\1', markup)
 
 
-ICONS = {name: _clean(body) for name, body in _ICONS.items()}
+ICONS = {name: _clean(body) for name, body in (_ICONS | _TOPICS).items()}
 
 
 def category_of(item):

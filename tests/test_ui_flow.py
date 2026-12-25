@@ -24,15 +24,20 @@ def test_chat_renders_confirmation_in_turn_and_disables_input(svc, monkeypatch):
 
 
 def test_welcome_questions_use_this_customers_orders_and_can_be_sent(svc, monkeypatch):
+    monkeypatch.setattr(svc, 'catalog', lambda: ['割草机', '宠物食盆'])
     app = open_app(service=svc, monkeypatch=monkeypatch)
     questions = [b.label for b in app.button if (b.key or '').startswith('start_')]
-    assert len(questions) == 4 and questions[0].startswith('1002')
+    assert len(questions) == 12 and '猫碗能放洗碗机吗？' in questions and '帮我付 1003 这笔订单' in questions
     install_plan(monkeypatch, task('order.shipment', [1002]))
-    press(app, questions[0])
+    press(app, next(q for q in questions if '1002' in q))
     assert 'data-order="1002"' in shown(app)
     assert not [b for b in app.button if (b.key or '').startswith('start_')]
     app.sidebar.text_input[0].set_value('customer_b').run()
-    assert any(b.label.startswith('1010') for b in app.button)
+    assert any('1008' in b.label for b in app.button) and not any('1003' in b.label for b in app.button)
+    # 换了商品资料，示例跟着换，不写死品类。
+    monkeypatch.setattr(svc, 'catalog', lambda: ['割草机'])
+    app.run()
+    assert any(b.label == '割草机有哪些使用限制？' for b in app.button)
 
 
 def test_failed_message_can_be_retried_or_abandoned(svc, monkeypatch):
