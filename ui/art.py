@@ -1,5 +1,4 @@
 """界面用图：商品线描图标、条码、标识、人物头像和传送带插图。全部为本项目手写 SVG，颜色由样式变量控制。"""
-import re
 from pathlib import Path
 
 # 线条用 currentColor，点缀色用 class="k"（填充）；画布统一 48×48。
@@ -40,21 +39,12 @@ _TOPICS = {
     'web': '<circle cx="21" cy="21" r="15"/><path d="M6 21h30M21 6c-9 9-9 21 0 30M21 6c9 9 9 21 0 30"/><path class="k" d="M33 30l11 11-3 3-11-11z"/>',
     'habit': '<path d="M9 7h24v34H9z"/><path d="M15 17h12M15 24h12M15 31h7"/><path class="k" d="M29 7h9v15l-4.5-4-4.5 4z"/>',
 }
-# 订单里的英文商品名对应到品类图标。
-_ITEMS = [('降噪耳塞', r'earbuds?|耳塞'), ('无线耳机', r'headphones?|headsets?|耳机'), ('机械键盘', r'keyboards?|键盘'), ('人体工学鼠标', r'mouse|鼠标'), ('1080p摄像头', r'webcam|camera|摄像头'),
-    ('蓝牙音箱', r'speaker|音箱'), ('USB-C扩展坞', r'\bhub\b|dock|扩展坞'), ('升降桌', r'desk(?!\s*lamp)|升降桌'), ('台灯', r'lamp|台灯'), ('笔记本支架', r'stand|支架')]
-
-
 ICONS = _ICONS | _TOPICS
 
 
-def category_of(item):
-    return next((name for name, pattern in _ITEMS if re.search(pattern, item or '', re.I)), item if item in ICONS else '')
-
-
-def icon(item, size=40):
-    """按品类或商品名取图标；没有对应图标时用包裹。"""
-    return f'<svg class="icon" viewBox="0 0 48 48" width="{size}" height="{size}" aria-hidden="true">{ICONS.get(category_of(item), _BOX)}</svg>'
+def icon(name, size=40):
+    """按品类取图标；没有画过的品类用包裹。"""
+    return f'<svg class="icon" viewBox="0 0 48 48" width="{size}" height="{size}" aria-hidden="true">{ICONS.get(name, _BOX)}</svg>'
 
 
 def barcode(number, height=26):
@@ -72,7 +62,7 @@ def barcode(number, height=26):
 
 
 AVATARS = {name: str(Path(__file__).with_name(f'avatar_{name}.svg')) for name in ('user', 'helper')}
-LOGO = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" width="34" height="34"><path d="M3 9.5L17 3l14 6.5v15L17 31 3 24.5z" fill="#fff"/><path d="M3 9.5L17 16l14-6.5M17 16v15" fill="none" stroke="#3F7A63" stroke-width="1.8"/><path d="M10 6.2l14 6.5v6l-3.5-1.7v-2.6L6.5 7.8z" fill="#F8A876"/></svg>'''
+LOGO = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" width="34" height="34"><path d="M3 9.5L17 3l14 6.5v15L17 31 3 24.5z" fill="#fff"/><path d="M3 9.5L17 16l14-6.5M17 16v15" fill="none" stroke="#2C7257" stroke-width="1.8"/><path d="M10 6.2l14 6.5v6l-3.5-1.7v-2.6L6.5 7.8z" fill="#F79F68"/></svg>'''
 
 
 def _parcel(x, y, w, h, tone, picture=''):

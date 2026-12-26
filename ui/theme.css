@@ -1,10 +1,11 @@
-/* 全站颜色与字体的唯一出处。页面和各组件都读取这些变量；.streamlit/config.toml 里的同名颜色由测试保证一致。 */
+/* 全站颜色与字体的唯一出处。页面和各组件都读取这些变量；.streamlit/config.toml 里的同名颜色由测试保证一致。
+   五个色系各有一浅一深：绿＝品牌、已签收、长期记忆；蓝＝运输中、付款、短期记忆；杏橘＝客户、退款；黄＝待处理、工单、上下文；玫瑰＝取消与售后。 */
 :root {
-  --page: #F7F9F4; --paper: #FFFFFF; --mist: #EEF3EB; --line: #D7E1D6;
-  --ink: #26352F; --muted: #5B6B63;
-  --wash: #E4EDE2; --sage: #7FB09A; --leaf: #3F7A63; --leaf-deep: #2C5C49;
-  --apricot: #FFE3CC; --apricot-soft: #FFF2E6; --peach: #F8A876; --peach-deep: #F2935A; --rust: #A8481B;
-  --fog: #E1ECF4; --blue: #3E6C8C; --blue-line: #9DBDD3; --mark: #FFE8A3;
+  --page: #F6F9F3; --paper: #FFFFFF; --mist: #EAF1E8; --line: #C9D8CB;
+  --ink: #21312A; --muted: #51625A;
+  --wash: #CFE2D4; --sage: #62A387; --leaf: #2C7257; --leaf-deep: #1F5743;
+  --apricot: #FFDCBF; --apricot-soft: #FFF0E2; --peach: #F79F68; --peach-deep: #EE8748; --rust: #A2431A;
+  --fog: #D9E8F4; --blue: #2F658B; --butter: #FBE7A9; --honey: #7D5606; --rose: #F8D9D6; --berry: #97394A; --mark: #FFE38F;
   --title: "Yuanti SC", "YouYuan", "Hiragino Maru Gothic ProN", "PingFang SC", "Microsoft YaHei", ui-rounded, sans-serif;
   --label: "DIN Alternate", "Bahnschrift", "Roboto Condensed", "Arial Narrow", ui-monospace, monospace;
   --glide: cubic-bezier(.3, .7, .3, 1);
