@@ -17,7 +17,7 @@ app.py / api.py         Streamlit and FastAPI entry points, both using SupportSe
 ui/
   theme.css             Every color in the app is defined here
   style.css cards.py    Waybills, slips, bubbles: styles and content
-  pages/                Chat, library, preferences, guide
+  pages/                Chat, preferences, library, guide
   components/           HTML/JS components for library, preferences and guide
   i18n.py               Interface text in both languages
 src/
@@ -90,10 +90,17 @@ After editing source code, press `Ctrl+C` and run the second command again. Afte
 
 ### 3.1 Sample orders
 
-| Customer | Orders | Available at the start |
-| --- | --- | --- |
-| `customer_a` | 1001–1007 | Refund 1001 and 1006; pay 1003; 1004 has a refund request, 1005 is refunded |
-| `customer_b` | 1008–1010 | Refund 1009; pay 1008 |
+Five customers and 100 orders (1001–1100), all fictional. Dates are stored as days ago, so unpaid and in-transit orders are always recent.
+
+| Customer | Who they are | Orders | Unpaid | In transit | Can request a refund |
+| --- | --- | --- | --- | --- | --- |
+| `customer_a` (default) | Office worker, lives alone with a cat, often works from home | 30 | 1003 | 1002, 1007, 1092 | 20 |
+| `customer_b` | Student in a dorm with limited power, on a budget | 15 | 1008 | 1010 | 12 |
+| `customer_c` | Mother of two, often buys again | 28 | 1099 | 1093 | 23 |
+| `customer_d` | Renovation worker, always on site | 17 | 1100 | 1091, 1094 | 12 |
+| `customer_e` | Retired teacher, loves plants, buys little | 10 | none | 1095 | 7 |
+
+To change the samples, edit the two CSV files in `src/backend/samples/`, then reset as described next.
 
 ### 3.2 Resetting data
 
@@ -103,11 +110,12 @@ A normal restart needs **nothing deleted**: restarting or opening a new conversa
 
 | File | Contents | After deleting |
 | --- | --- | --- |
-| `business.sqlite` | Orders, payments, refunds, tickets and chats | Back to ten sample orders, chats cleared |
+| `business.sqlite` | Orders, payments, refunds, tickets and chats | Back to the 100 sample orders, chats cleared |
+| `customers.sqlite` | Profiles of the five customers and their changes | Back to the sample profiles |
 | `memory.sqlite` | The three kinds of memory and conversation titles | Preferences and memory cleared |
 | `runs.sqlite` | Progress of unfinished requests | Unfinished requests cannot be resumed |
 
-For a completely fresh start delete all three, with their `-wal`, `-shm` and `-journal` files.
+For a completely fresh start delete all four, with their `-wal`, `-shm` and `-journal` files.
 
 **Do not delete: needs another import or model download**
 
@@ -118,6 +126,8 @@ For a completely fresh start delete all three, with their `-wal`, `-shm` and `-j
 | `models/` | The E5 retrieval model | Import again; the model is downloaded automatically |
 
 `knowledge.lock` is an empty lock file that keeps the page from reading during an import; leave it alone. The source files in `knowledge/` are outside `data/` and are not affected.
+
+**Upgrading from the ten-order version:** orders gained new columns, so the page says the sample data format has changed. Stop the page, run `rm -f data/business.sqlite*` and start again. Chats are cleared; preferences and the library are not affected.
 
 **Left over from older versions:** `checkpoints.sqlite` was replaced by `runs.sqlite`. Delete it once the old page is stopped; new installations do not have it.
 
@@ -130,7 +140,7 @@ An empty conversation shows examples grouped by ability; one click sends them. T
 | How much weight can the desk hold? | Answers directly with a source, without asking for a model |
 | Where are all my parcels? | No order number needed; several orders become one list |
 | My headphones only play on one side, what now? | Self-checks first, then the refund option; no slip without asking |
-| I want to return a few things | A slip with checkboxes; items that cannot be refunded show why |
+| I want to return a few things | A slip with checkboxes, newest first |
 | First, who pays return shipping? | You can keep chatting while the slip waits |
 | Never mind, no refund | The slip is withdrawn and nothing was submitted |
 | Pay for 1003, then check if I can return it | Choose a method and press the button; it then answers the second half |
@@ -236,8 +246,15 @@ python -m scripts.ingest_knowledge --root ./my_knowledge
 | **Short-term** | How the customer explicitly wants to be answered this time, plus habits seen fewer than three times | The former for this conversation; the latter counted within 60 days |
 | **Long-term** | Preferences in effect for every reply | Until changed or forgotten |
 | **Context** | Orders, completed actions and messages in this conversation | This conversation; can be cleared with one click |
+| **Profile** | What kind of person the customer is, used only when recommending products | Kept and updated from the chat; can be edited and undone |
 
 It can remember level of detail, reply language, emoji, layout, tone, favorite categories, usual brands, shopping budget, contact preference and a custom style of up to 150 characters.
+
+**The profile** covers 11 aspects: gender, age, region, occupation, household, home, interests, daily life, spending, what they look for and how they decide.
+
+- **Updated from the chat:** when a customer says “I moved to Shanghai”, the memory agent quotes it and updates that aspect, keeping whatever still holds. The reply shows what changed.
+- **Only what customers say about themselves:** temporary plans, hypotheticals, purchases for others and guesses from past orders are not recorded. Neither are phone numbers, addresses, ID documents, income, health or beliefs.
+- **Stored separately** in `customers.sqlite`; the name is never sent to the model. What they bought recently, how often and how much is computed from orders, not stored again.
 
 **Reply language:** it follows the interface by default, so “Hey” in the Chinese interface gets a Chinese reply. Choosing a language in preferences, or saying “answer in English” in the chat, changes it from then on and moves the switch in preferences too. “Just this once” applies to the current conversation only.
 
@@ -255,6 +272,7 @@ The last 10 rounds go to the model in full; beyond `SUPPORT_HISTORY_TOKENS` the 
 | --- | --- |
 | `business.sqlite` | Orders, payments, refunds, tickets, conversations, slips and metrics |
 | `memory.sqlite` | Long-term settings, short-term memory, changes, learning queue, titles |
+| `customers.sqlite` | Profiles and the quote behind each change |
 | `runs.sqlite` | Progress of requests being handled, deleted when done |
 | `knowledge.sqlite` | Full text, product aliases and index state; vectors are in `qdrant/` |
 
