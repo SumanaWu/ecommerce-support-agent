@@ -92,6 +92,7 @@ Pick a scene to watch it play, then send its first line yourself.
 ### Preferences
 
 - The top box holds settings: length, language, tone, layout, budget, and a custom style of up to 150 characters.
+- Replies use the interface language by default. Choose one here, or say “answer in English” in the chat, and it stays that way.
 - Below is memory: a habit seen three times becomes long-term, or press “Remember now”.
 - Every entry can be edited or forgotten, and recent changes can be undone.
 

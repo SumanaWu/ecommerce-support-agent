@@ -215,6 +215,8 @@ python -m scripts.ingest_knowledge --root ./my_knowledge
 
 It can remember level of detail, reply language, emoji, layout, tone, favorite categories, usual brands, shopping budget, contact preference and a custom style of up to 150 characters.
 
+**Reply language:** it follows the interface by default, so “Hey” in the Chinese interface gets a Chinese reply. Choosing a language in preferences, or saying “answer in English” in the chat, changes it from then on and moves the switch in preferences too. “Just this once” applies to the current conversation only.
+
 - **Becoming long-term:** “remember this” or “always do this” takes effect at once. A habit mentioned in passing takes three separate messages with the same meaning, or one click on “Remember now”.
 - **The model reads meaning, code applies the rules.** The memory agent decides which item and what it means, and must quote the customer. Counting, dates and conflicts are handled by code.
 - **Conflicts:** what is said this time wins over long-term settings. A setting the customer stated is never silently replaced by a habit; the page only points it out.

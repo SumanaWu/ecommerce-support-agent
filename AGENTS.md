@@ -4,7 +4,7 @@
 
 ## 项目
 
-本地运行的电商客服多 Agent 应用：Python 3.11、LangGraph、Streamlit、FastAPI、SQLite、Qdrant，模型用 DeepSeek（默认 `deepseek-flash`）。订单、客户和资金都是样例数据。客户只用中文或英文提问，也可能混着说；资料同样只有中英文。
+本地运行的电商客服多 Agent 应用：Python 3.11、LangGraph、Streamlit、FastAPI、SQLite、Qdrant，模型用 DeepSeek（默认 `deepseek-flash`）。订单、客户和资金都是样例数据。客户只用中文或英文提问，也可能混着说；资料同样只有中英文。回答语言默认跟界面一致，客户明确指定过就用他指定的，不根据他说话的语言猜。
 
 ## 命令
 
