@@ -63,6 +63,8 @@ Orders, conversations and preferences are kept apart per customer, but the custo
 
 You need Python 3.11, Docker and a DeepSeek API key, on macOS or Linux. On Windows use WSL2 (not fully verified).
 
+**First-time setup:**
+
 ```bash
 cp .env.example .env          # add DEEPSEEK_API_KEY; edit an existing .env instead of overwriting it
 python3.11 -m venv .venv
@@ -75,7 +77,16 @@ python -m streamlit run app.py
 
 The import downloads the E5 model, creates vectors and fills the library. **Start the page only after it prints** `{"documents": 400, "products": 200, "status": "ready"}`. Then open `http://localhost:8501`; the default customer is `customer_a`.
 
-Later starts only need `docker compose up -d qdrant` and the last command. Restart the page after editing source code. With uv, use `uv venv --python 3.11` and `uv pip install --python .venv/bin/python -r requirements.txt` for the environment and install steps.
+With uv, use `uv venv --python 3.11` and `uv pip install --python .venv/bin/python -r requirements.txt` for the environment and install steps.
+
+**Every start after that** takes two commands in the project folder:
+
+```bash
+docker compose up -d qdrant                     # does nothing if it is already running
+.venv/bin/python -m streamlit run app.py        # no need to activate the environment
+```
+
+After editing source code, press `Ctrl+C` and run the second command again. After updating the code, reinstall dependencies if `requirements.txt` changed, and import again if `knowledge/` changed.
 
 ### 3.1 Sample orders
 

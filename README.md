@@ -63,6 +63,8 @@ knowledge/              清单、200 条政策与 200 件商品
 
 需要 Python 3.11、Docker 和 DeepSeek API Key，支持 macOS 与 Linux。Windows 请在 WSL2 中运行（未完整实测）。
 
+**第一次安装：**
+
 ```bash
 cp .env.example .env          # 填入 DEEPSEEK_API_KEY；已有 .env 时直接编辑
 python3.11 -m venv .venv
@@ -75,7 +77,16 @@ python -m streamlit run app.py
 
 导入命令会下载 E5 模型、生成向量并写入知识库，成功时输出 `{"documents": 400, "products": 200, "status": "ready"}`，**看到它再启动页面**。之后访问 `http://localhost:8501`，默认客户是 `customer_a`。
 
-以后启动只需要 `docker compose up -d qdrant` 和最后一条命令。修改源码后需要重启页面。使用 uv 时，用 `uv venv --python 3.11` 和 `uv pip install --python .venv/bin/python -r requirements.txt` 代替创建环境与安装依赖两步。
+使用 uv 时，用 `uv venv --python 3.11` 和 `uv pip install --python .venv/bin/python -r requirements.txt` 代替创建环境与安装依赖两步。
+
+**以后启动**，在项目目录里运行两条：
+
+```bash
+docker compose up -d qdrant                     # 已经在运行就不会重复启动
+.venv/bin/python -m streamlit run app.py        # 不用先激活虚拟环境
+```
+
+改了源码，按 `Ctrl+C` 停止后重新运行第二条。更新代码后如果 `requirements.txt` 变了，先重装依赖；`knowledge/` 变了，先重新导入资料。
 
 ### 3.1 样例订单
 
