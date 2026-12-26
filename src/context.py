@@ -50,7 +50,7 @@ def history_messages(turns):
 
     出过或撤过单子的那一轮还原成“调用工具、得到结果”。只留一句“单子备好了”，模型会照着学成光说不做。
     """
-    budget, messages, kept = limit('SUPPORT_HISTORY_TOKENS', 2500), [], 0
+    budget, messages, kept = limit('SUPPORT_HISTORY_TOKENS', 10000), [], 0
     for turn in reversed(turns[-RECENT:]):
         reply = turn['reply']
         reply = reply if len(reply) <= REPLY_CHARS else reply[:REPLY_CHARS] + '……'

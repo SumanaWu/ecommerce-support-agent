@@ -120,7 +120,7 @@ A normal restart needs nothing deleted. To return to the initial state, stop the
 | `SUPPORT_DATA_DIR` | `data/`; business data, memory, progress, library index and model cache |
 | `SUPPORT_AGENT_DB_URL` | Empty; replaces only the business database |
 | `SUPPORT_QDRANT_URL` | `http://127.0.0.1:6333` |
-| `SUPPORT_HISTORY_TOKENS` | `2500`; limit on conversation text sent to the model |
+| `SUPPORT_HISTORY_TOKENS` | `10000`; limit on conversation text sent to the model |
 | `SUPPORT_HABIT_DAYS` | `60`; days within which a habit is counted |
 | `SUPPORT_DISABLE` | Empty; any of `experts`, `memory`, `web`, `profile`, comma-separated, for comparison or emergencies |
 

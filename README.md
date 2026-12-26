@@ -124,7 +124,7 @@ docker compose up -d qdrant                     # 已经在运行就不会重复
 | `SUPPORT_DATA_DIR`                    | `data/`；业务、记忆、进度、资料目录与模型缓存                                 |
 | `SUPPORT_AGENT_DB_URL`                | 空；非空时只替换业务库                                                        |
 | `SUPPORT_QDRANT_URL`                  | `http://127.0.0.1:6333`                                                       |
-| `SUPPORT_HISTORY_TOKENS`              | `2500`；带给模型的对话原文上限                                                |
+| `SUPPORT_HISTORY_TOKENS`              | `10000`；带给模型的对话原文上限                                                |
 | `SUPPORT_HABIT_DAYS`                  | `60`；习惯在多少天内累计才算数                                                |
 | `SUPPORT_DISABLE`                     | 空；可填`experts`、`memory`、`web`、`profile`，用逗号分隔，用于对比或应急关闭 |
 
