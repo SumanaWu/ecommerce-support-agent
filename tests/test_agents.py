@@ -89,6 +89,21 @@ def test_a_slip_written_with_its_message_needs_no_second_thought(svc, team):
     assert [(s['kind'], s['order_id'], s['status']) for s in turn['slips']] == [('refund', 1001, 'open')] and order(1001)['refundable']
 
 
+def test_past_slips_are_remembered_as_tool_calls_not_as_talk(svc, team):
+    team.says('lead', slip('refund', 1001, message='退款单备好了，点一下按钮。'))
+    ask(svc, '退掉 1001')
+    ask(svc, '好的', request_id='next')
+    past = next(m for m in team.seen['lead'][1] if m.type == 'ai')
+    result = next(m for m in team.seen['lead'][1] if m.type == 'tool')
+    assert past.tool_calls[0]['name'] == 'draft_slip' and '备好了' in past.tool_calls[0]['args']['message'] and not past.content
+    assert result.tool_call_id == past.tool_calls[0]['id'] and '客户还没点按钮' in result.content
+
+
+def test_what_he_bought_is_explained_without_searching(shelved, team):
+    team.says('lead', '承重10千克[SKU-001]。')
+    assert [s['id'] for s in ask(shelved, '1004 能放多重')['sources']] == ['SKU-001']
+
+
 def test_a_refused_slip_goes_back_to_the_lead_with_the_reason(svc, team):
     team.says('lead', ('单子备好了。', slip('refund', 1002)), '键盘还在路上，现在不能退。')
     turn = ask(svc, '键盘我要退')

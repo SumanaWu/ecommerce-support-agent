@@ -18,6 +18,7 @@ from sqlalchemy import func, select
 
 from src import slips, telemetry, tools
 from src.agents import lead, title
+from src.agents.desk import TOOLS
 from src.agents.team import enabled
 from src.backend.db import Turn
 from src.context import history_messages, plain
@@ -153,9 +154,10 @@ class SupportService:
         turns, since = self.snapshot(user_id, session_id)['turns'], self.store.cleared_at(user_id, session_id)
         done = [t for t in turns if t['status'] == 'completed' and (not since or moment(t['created_at']) > since)]
         plainly = [{'user': t['user'] or '（系统通知：客户点了按钮）', 'reply': plain(t['reply'], [s['id'] for s in t.get('sources') or []]),
-            'after': '；'.join('当时出的' + outcome(s) for s in t['slips'])} for t in done]
+            'after': '；'.join('现在：' + outcome(s) for s in t['slips']),
+            'acts': [{'name': s['tool'], 'args': s['input'], 'result': s['output']} for s in t.get('steps') or [] if s['ok'] and s['tool'] in TOOLS and TOOLS[s['tool']].settles]} for t in done]
         history, earlier = history_messages(plainly)
-        return {'history': history, 'earlier': earlier, 'turns': len(done), 'recent': len(history) // 2,
+        return {'history': history, 'earlier': earlier, 'turns': len(done), 'recent': sum(m.type == 'human' for m in history),
             'orders': list(dict.fromkeys(i for t in reversed(done) for i in [*(s['order_id'] for s in t['slips'] if s['order_id']), *(c['order_id'] for c in t.get('order_cards') or [])])),
             'slips': [s for t in done for s in t['slips'] if s['kind'] != 'choose']}
 

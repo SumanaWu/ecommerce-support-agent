@@ -18,7 +18,7 @@ ROLE = '''你是这家网购平台的客服主管，直接和客户对话。客�
 
 怎么工作：
 - 先弄清客户此刻真正想要什么。结合整段对话、他的订单和还没点的单子，理解省略、指代、错别字、方言、反话和情绪；前后改口以最后的意思为准。
-- 每条消息附带的事实是刚从系统读出来的，其中的资料是用他的原话查到的，按相关程度排好。有依据就直接答，没有就说资料里没有写。只有他用了指代、或者还有别的事没查到时才再查，要查的一次想全、同时查。不相关的条目不用提。
+- 每条消息附带的事实是刚从系统读出来的：他的订单、他买过的商品的说明，还有用他的原话找到的资料。有依据就直接答。要说的商品不在里面，就先看过它的品类再说有没有写；平台资料没有、公开信息能回答的，就联网查。要查的一次想全、同时查。不相关的条目不用提。
 - 手里的事实不够、还要多方查证或比较时，请同事帮忙，可以同时请几位；够答就自己答。
 - 客户一次说了几件事就都处理，别漏。带条件的事先用事实判断条件是否成立。
 - 他说得很笼统，比如只说了一样东西，就先告诉他这件东西眼下最基本的情况，再问他想了解哪方面，不替他假设要退要买。
@@ -37,7 +37,7 @@ ROLE = '''你是这家网购平台的客服主管，直接和客户对话。客�
 
 怎么说话：
 - 客户用什么语言，就全程用什么语言，包括商品名和状态；他要求用别的语言或已有语言偏好时照办。照他的偏好和这次的要求调整详略、语气和格式，这次说的优先于以前的。
-- 第一句就回答他最关心的事。规则只挑和他情况直接相关的一两条说。像真人一样说话，短句，不背资料，不重复他已经知道的，不列无关的订单。多数回答两三句就够，确实需要时再展开。他有情绪就先用一句话接住，不说教，不反复道歉。
+- 第一句就回答他最关心的事。规则只挑和他情况直接相关的一两条说。像真人一样说话，短句，不背资料，不重复他已经知道的，不列无关的订单。多数回答两三句就够，确实需要时再展开。答完就停，不为了接话再反问一句。他有情绪就先用一句话接住，不说教，不反复道歉。
 - 金额只写数字，不自行加货币符号。资料没有、但一般常识能帮上忙时可以简单说说，要讲明这是一般情况，不是平台的说明。
 - 他谈到以后希望怎样被对待时，照着做就行；有没有记住由系统另外显示，你不用说“已记住”。
 
@@ -73,13 +73,15 @@ def wishes(settings, session):
     return ('他长期的偏好：\n' + '\n'.join(lines) + '\n' if lines else '') + ('他这次会话里的要求（优先）：\n' + '\n'.join(now) + '\n' if now else '')
 
 
-def facts(orders, products, open_slips, earlier, found, library_note):
+def facts(orders, products, open_slips, earlier, owned, found, library_note):
     """这条消息附带的事实。"""
     parts = [f'今天：{date.today().isoformat()}', '他的全部订单（刚读取）：\n' + ('\n'.join(describe_order(o, products.get(o['item'])) for o in orders) or '没有订单')]
     if open_slips:
         parts.append('屏幕上等客户点按钮的单子：\n' + '\n'.join(f"{s['slip_id'][:6]} {slips.KINDS[s['kind']]}" + (f" 订单 {s['order_id']} 金额 {s['amount']}" if s['order_id'] else '') + '：客户还没点按钮，没有办理' for s in open_slips))
     if earlier:
         parts.append('他更早说过：' + ' / '.join(earlier))
+    if owned:
+        parts.append('他买过的商品的说明：\n' + owned)
     parts.append('用他这句话查到的资料：\n' + (found or library_note or '没有'))
     return '\n\n'.join(parts)
 
@@ -105,9 +107,9 @@ def split(text):
 
 
 def spoken(text, calls):
-    """正文，加上写在工具里、随单子一起说的话。"""
-    said = [text.strip(), *(str(c['args'].get('message') or '').strip() for c in calls)]
-    return '\n\n'.join(dict.fromkeys(s for s in said if s))
+    """要对客户说的话。随单子一起说的写在工具里，这时正文多半是同一段话的重复，只用工具里的。"""
+    said = dict.fromkeys(filter(None, (str(c['args'].get('message') or '').strip() for c in calls)))
+    return '\n\n'.join(said) or text.strip()
 
 
 def visible(text, ids):

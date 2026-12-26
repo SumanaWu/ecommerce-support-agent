@@ -169,4 +169,4 @@ def test_customers_do_not_wait_for_each_other(svc, team):
 
 def test_catalog_and_orders_come_from_the_data(stocked):
     assert set(stocked.catalog()) == {'升降桌', '键盘'}
-    assert stocked.orders(ME)[1004]['product'] == {'id': 'P1', 'name': '升降桌', 'category': '升降桌'} and stocked.orders(ME)[1001]['product'] == {}
+    assert stocked.orders(ME)[1004]['product'] == {'id': 'P1', 'name': '升降桌', 'category': '升降桌', 'doc': 'SKU-001'} and stocked.orders(ME)[1001]['product'] == {}

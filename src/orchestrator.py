@@ -62,14 +62,15 @@ def gather(state):
     notify(stage='read')
     desk, note, found = desk_of(state), '', ''
     orders = tools.orders(state['user_id'])
+    products = {o['item']: desk.library.product(o['item']) for o in orders}
+    owned = desk.show(filter(None, (desk.library.sheet(i) for i in dict.fromkeys(p.get('doc') for p in products.values()))))
     try:
         if state['message']:
             found = desk.show(desk.find([state['message']], 'product' if desk.library.rulebook() else 'all', rules=20, shelves=3))
-        products = {o['item']: desk.library.product(o['item']) for o in orders}
     except (ValueError, ServiceError) as exc:
-        note, products = str(exc), {}
+        note = str(exc)
     waiting = [s for s in slips.listed(state['user_id'], state['session_id']) if s['status'] == 'open']
-    briefing = lead.facts(orders, products, waiting, state.get('earlier') or [], found, note)
+    briefing = lead.facts(orders, products, waiting, state.get('earlier') or [], owned, found, note)
     messages = [lead.system(desk.library), *(state.get('history') or []), lead.ask(state['message'], briefing, state.get('preferences', ''), state.get('event', ''))]
     return {'briefing': briefing, 'messages': messages, 'sources': desk.sources, 'steps': [], 'rounds': 0}
 

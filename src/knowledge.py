@@ -109,10 +109,10 @@ class KnowledgeStore:
         return self.common() + self.rulebook()
 
     def product(self, name):
-        """按名称、别名、型号或编号对到商品，返回 {id, name, category}；对不上返回空。"""
+        """按名称、别名、型号或编号对到商品，返回 {id, name, category, doc}；对不上返回空。"""
         with self.connect() as db:
-            row = db.execute("SELECT a.payload, json_extract(d.payload,'$.category') FROM aliases a LEFT JOIN documents d ON json_extract(d.payload,'$.product_id')=a.product_id WHERE alias=?", (normalized(name),)).fetchone()
-        return {**{k: json.loads(row[0])[k] for k in ('id', 'name')}, 'category': row[1]} if row else {}
+            row = db.execute("SELECT a.payload, json_extract(d.payload,'$.category'), d.id FROM aliases a LEFT JOIN documents d ON json_extract(d.payload,'$.product_id')=a.product_id WHERE alias=?", (normalized(name),)).fetchone()
+        return {**{k: json.loads(row[0])[k] for k in ('id', 'name')}, 'category': row[1], 'doc': row[2]} if row else {}
 
     def shelf(self, category, first=()):
         """一个品类合成一份资料：同款共有的规格只写一次，再列各款的不同。first 是最相关的几款，排在前面。"""
@@ -124,6 +124,11 @@ class KnowledgeStore:
         shared = ''.join(groups[at]['shared'])
         text = (f'共有规格：{shared}\n' if shared else '') + '\n'.join(f"{d['id']} {d['name']}：{d['lead']}" for d in docs)
         return {'id': f'CAT-{at + 1:02d}', 'kind': 'product', 'category': category, 'title': f'{category}（{len(docs)} 款）', 'content': text[:SHELF_CHARS], 'files': [d['id'] for d in docs]}
+
+    def sheet(self, doc_id):
+        """一件商品自己的说明：同款共有的规格，加上它独有的部分。"""
+        return next(({'id': d['id'], 'kind': 'product', 'category': g['category'], 'title': d['name'], 'content': ''.join(g['shared']) + d['lead'], 'files': [d['id']]}
+            for g in self.groups('product') for d in g['docs'] if d['id'] == doc_id), None)
 
     def rule(self, doc_id):
         for group in self.groups('policy'):

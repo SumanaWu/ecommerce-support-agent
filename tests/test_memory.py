@@ -116,15 +116,17 @@ def test_extraction_keeps_only_valid_items_with_a_real_quote(team):
 
 
 def test_preferences_reach_the_next_reply_and_this_time_wins(svc, team):
-    team.notes(note('always', 'detail', 'brief', '以后简短')).notes(note('once', 'detail', 'full', '这次详细'))
+    team.notes(note('always', 'detail', 'brief', '以后简短'))
     first = svc.chat(ME, HERE, '以后简短')
     assert first['memory'] == [{'key': 'detail', 'state': 'kept', 'value': 'brief'}]
+    svc.chat(ME, HERE, '你好')
+    team.notes(note('once', 'detail', 'full', '这次详细'))
     svc.chat(ME, HERE, '这次详细')
     svc.chat(ME, HERE, '你好')
     svc.chat(ME, 'new', '你好')
     assert '回答详略：简洁' in team.prompts('lead')[1]
-    assert '回答详略：详细' in team.prompts('lead')[2] and '回答详略：简洁' not in team.prompts('lead')[2]
-    assert '回答详略：简洁' in team.prompts('lead')[3]
+    assert '回答详略：详细' in team.prompts('lead')[3] and '回答详略：简洁' not in team.prompts('lead')[3]
+    assert '回答详略：简洁' in team.prompts('lead')[4]
 
 
 def test_contact_details_are_not_sent_to_the_model(svc, team):

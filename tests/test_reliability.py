@@ -60,11 +60,12 @@ def test_one_turn_cannot_call_models_forever(team):
 def test_metrics_cover_every_agent_and_tool_without_content(svc, team):
     team.says('lead', TimeoutError(), call('app_help'), '点按钮。')
     svc.chat(ME, HERE, '怎么用呀', 'r')
+    svc.learners.shutdown(wait=True)
     metrics = svc.request_metrics(ME, HERE, 'r')
     totals = metrics['totals']
-    assert (totals['model_calls'], totals['tool_calls'], totals['retries'], totals['outcome']) == (3, 1, 1, 'completed')
-    assert (totals['input_tokens'], totals['cached_tokens'], totals['output_tokens']) == (300, 180, 30)
-    assert {s['agent'] for s in metrics['spans'] if s['operation'] == 'chat'} == {'lead', 'memory'}
+    assert (totals['model_calls'], totals['tool_calls'], totals['retries'], totals['outcome']) == (4, 1, 1, 'completed')
+    assert (totals['input_tokens'], totals['cached_tokens'], totals['output_tokens']) == (400, 240, 40)
+    assert {s['agent'] for s in metrics['spans'] if s['operation'] == 'chat'} == {'lead', 'memory', 'title'}
     assert '怎么用呀' not in json.dumps(metrics, ensure_ascii=False)
     with pytest.raises(ValueError):
         svc.request_metrics('customer_b', HERE, 'r')
@@ -121,9 +122,9 @@ def test_amounts_periods_and_dates_must_come_from_the_facts():
 
 
 def test_citation_numbers_are_tidied_and_unknown_ones_removed():
-    text, used = context.references('可以[POL-001, CAT-01]，也行【POL-001】。假的[POL-999]。[注意]', {'POL-001', 'CAT-01'})
-    assert text == '可以[POL-001][CAT-01]，也行[POL-001]。假的。[注意]' and used == ['POL-001', 'CAT-01']
-    assert context.plain(text, {'POL-001', 'CAT-01'}) == '可以，也行。假的。[注意]'
+    text, used = context.references('可以[POL-001, CAT-01]，也行【POL-001】。假的[POL-999]。编的[POL-001 类：随便写]。[注意]', {'POL-001', 'CAT-01'})
+    assert text == '可以[POL-001][CAT-01]，也行[POL-001]。假的。编的。[注意]' and used == ['POL-001', 'CAT-01']
+    assert context.plain(text, {'POL-001', 'CAT-01'}) == '可以，也行。假的。编的。[注意]'
 
 
 def test_history_keeps_the_newest_turn_even_over_budget(monkeypatch):

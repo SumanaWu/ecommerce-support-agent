@@ -2,10 +2,10 @@
 import os
 import re
 
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 RECENT, OLD_CHARS, REPLY_CHARS = 8, 60, 700
-UNKNOWN = re.compile(r'\s*[\[【][A-Z]{2,}-[\w-]+[\]】]')
+UNKNOWN = re.compile(r'\s*[\[【][A-Z]{2,}-[^\]】\n]*[\]】]')
 
 
 def limit(name, default):
@@ -46,13 +46,22 @@ def plain(text, ids):
 
 
 def history_messages(turns):
-    """turns 是 [{user, reply, after}]，reply 已去掉引用编号；after 写明当时出的单子后来怎样了。返回模型历史和更早的诉求。"""
+    """turns 是 [{user, reply, after, acts}]，reply 已去掉引用编号；after 写明当时出的单子后来怎样了。返回模型历史和更早的诉求。
+
+    出过或撤过单子的那一轮还原成“调用工具、得到结果”。只留一句“单子备好了”，模型会照着学成光说不做。
+    """
     budget, messages, kept = limit('SUPPORT_HISTORY_TOKENS', 2500), [], 0
     for turn in reversed(turns[-RECENT:]):
         reply = turn['reply']
-        reply = (reply if len(reply) <= REPLY_CHARS else reply[:REPLY_CHARS] + '……') + (f"\n（{turn['after']}）" if turn.get('after') else '')
-        pair = [HumanMessage(content=turn['user']), AIMessage(content=reply or '（没有说话）')]
-        budget -= estimate_messages(pair)
+        reply = reply if len(reply) <= REPLY_CHARS else reply[:REPLY_CHARS] + '……'
+        after, acts = turn.get('after'), turn.get('acts')
+        if acts:
+            calls = [{'name': a['name'], 'args': {**a['args'], 'message': '' if i else reply}, 'id': f'past_{len(turns)}_{kept}_{i}', 'type': 'tool_call'} for i, a in enumerate(acts)]
+            pair = [HumanMessage(content=turn['user']), AIMessage(content='', tool_calls=calls),
+                *(ToolMessage(content=a['result'] + (f'\n{after}' if after and not i else ''), tool_call_id=c['id'], name=a['name']) for i, (a, c) in enumerate(zip(acts, calls)))]
+        else:
+            pair = [HumanMessage(content=turn['user']), AIMessage(content=(reply + (f'\n（{after}）' if after else '')) or '（没有说话）')]
+        budget -= estimate_messages(pair) + (estimate(reply) if acts else 0)
         if budget < 0 and kept:
             break
         messages, kept = pair + messages, kept + 1
