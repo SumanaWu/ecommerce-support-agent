@@ -1,27 +1,23 @@
-"""对话页：回复、运单、小票确认、引用来源和处理过程。"""
+"""对话页：回复、运单、单子、引用来源和处理过程。"""
 from uuid import uuid4
 
 import streamlit as st
 
+from src.agents.desk import TOOLS
+from src.agents.team import EXPERTS
 from src.errors import classify
 from src.payment_methods import PAYMENT_METHODS
-from src.planning import Task
-from src.service import WAITING
+from src.preferences import NAMES
 from ui import art, cards, progress
 from ui.citations import cited, references
 from ui.context import current, draw, esc, say, tag
-from ui.i18n import tr
+from ui.i18n import phrase, tr
 
 PAGE_SIZE = 10
-DEFAULT_REASON = Task.model_fields['reason'].default
-PREPARE = {'payment.prepare': 'payment', 'refund.prepare': 'refund'}
-STATES = {'pending': '还没轮到', 'selected': '已选单', 'succeeded': '完成', 'failed': '没查到', 'rejected': '没有办理', 'skipped': '跳过', 'cancelled': '你取消了',
-    'awaiting_input': '等你选择', 'awaiting_confirmation': '等你确认'}
-ROLES = {'planner': '理解需求', 'memory': '识别长期偏好', 'advisor': '顾问分析', 'assistant': '撰写说明'}
-TOOLS = {'get_order_details': '读取订单', 'get_order_status': '读取订单状态', 'track_shipment': '读取物流', 'get_payment_status': '读取付款', 'check_refund_eligibility': '核对退款资格',
-    'knowledge_search': '检索资料', 'browse_products': '浏览同类商品', 'search_web': '联网搜索', 'prepare': '准备办理', 'apply_input': '执行你的确认', 'get_policies': '读取系统帮助'}
-PICTURES = {'planner': 'advice', 'memory': 'habit', 'advisor': 'advice', 'assistant': 'slip', 'knowledge_search': 'book', 'browse_products': 'book', 'search_web': 'web', 'get_policies': 'book',
-    'prepare': 'slip', 'apply_input': 'slip', 'get_payment_status': 'slip', 'check_refund_eligibility': 'slip'}
+PICTURES = {'lead': 'advice', 'memory': 'habit', 'title': 'habit', **{name: 'advice' for name in EXPERTS}, **{name: tool.picture for name, tool in TOOLS.items()}}
+CONFIRM = {'payment': '确认付款', 'refund': '确认退款', 'ticket': '登记工单'}
+OPEN = {'payment': '还没有付款，请核对后确认。', 'refund': '还没有提交申请，请核对后确认。', 'ticket': '点一下才会登记。只记录在本地，没有真人实时接单。'}
+DONE = {'payment': '付款已记录在本地订单。', 'refund': '申请已登记，尚不代表到账。', 'ticket': '已登记在本地，没有真人实时接单。'}
 
 svc, user_id, session_id = current()
 known = svc.orders(user_id)
@@ -43,193 +39,148 @@ def act(work, stamped=None):
     st.rerun()
 
 
-def choose_orders(turn, key):
-    """退款选单：能退的直接勾选，不能退的收起并写明原因。"""
-    selection = turn['selection']
-    key += '_' + selection.get('input_id', 'orders')
-    eligible = [o for o in selection['candidates'] if o.get('eligible')]
-    others = [o for o in selection['candidates'] if not o.get('eligible')]
-    drafts = st.session_state.setdefault('draft_' + key, {})
-    for oid in set(drafts) - {o['order_id'] for o in eligible}:
-        drafts.pop(oid)
+def decide(entry, decision, place, **choice):
+    """点了单子上的按钮。同一个按钮连点几次只算一次；办完还有事要接着做时，就地显示进度。"""
+    operation = st.session_state.setdefault(f"op_{entry['slip_id']}_{decision}_{choice}", uuid4().hex)
+    act(lambda: progress.follow(lambda listener: svc.decide(user_id, session_id, entry['slip_id'], decision, operation, listener=listener, **choice), place), entry['request_id'])
+
+
+def choose_orders(entry, key):
+    """退款选单：只列能退的订单，勾好后一起申请。"""
     with st.container(key='pick_' + key):
-        st.markdown('**' + tr('选择要退款的订单' if eligible else '目前没有可以退款的订单') + '**')
-        for order in eligible:
-            oid = order['order_id']
-            drafts[oid] = st.toggle(f"{oid} · {cards.names(order['item'])[0]} · {cards.money(order['refundable_amount'])}", value=drafts.get(oid, False), key=f'{key}_order_{oid}')
-        if others:
-            with st.expander(tr('另外 {0} 笔现在不能退，查看原因', len(others)), expanded=not eligible):
-                for order in others:
-                    st.markdown(f"**{order['order_id']}** · {cards.names(order['item'])[0]} · {tr(order.get('reason') or order.get('error', ''))}")
-        chosen = [oid for oid, picked in drafts.items() if picked]
+        st.markdown('**' + tr('要退哪几笔？') + '**')
+        chosen = []
+        for item in entry['candidates']:
+            oid = item['order_id']
+            if st.toggle(f"{oid}　{cards.names(known.get(oid, {}))[0]}　{cards.money(item['amount'])}", key=f'{key}_order_{oid}'):
+                chosen.append(item)
+        total = sum(float(i['amount']) for i in chosen)
+        st.caption(tr('已选 {0} 笔，合计 {1}。点按钮后才会提交申请。', len(chosen), cards.money(total)) if chosen else tr('选好后再提交，不选就什么都不会发生。'))
+        place = st.empty()
         with st.container(horizontal=True):
-            for decision, text in [('submit', tr('准备所选订单退款')), ('cancel', tr('取消选单'))]:
-                if st.button(text, key=key + decision, type='primary' if decision == 'submit' else 'tertiary', disabled=decision == 'submit' and not chosen):
-                    operation = st.session_state.setdefault(key + decision + str(chosen), uuid4().hex)
-                    act(lambda: svc.select_orders(user_id, session_id, turn['request_id'], operation, decision, chosen, selection.get('input_id')))
-        st.caption(tr('已选 {0} 笔。这一步只准备申请，下一步逐笔确认。', len(chosen)))
+            if st.button(tr('申请退款'), key=key + '_confirm', type='primary', disabled=not chosen):
+                decide(entry, 'confirm', place, order_ids=[i['order_id'] for i in chosen])
+            if st.button(tr('先不退了'), key=key + '_cancel', type='tertiary'):
+                decide(entry, 'cancel', place)
 
 
-def method_slip(turn, entry, key):
-    """付款方式选择：选中后生成待确认的付款单，不会直接付款。"""
-    order = entry['orders'][0]
-    oid = order['order_id']
-    draw(cards.slip('payment', oid, known.get(oid, {}).get('item', ''), order['amount'], 'choosing'))
-    key += '_' + entry['input_id']
-    method = st.selectbox(tr('付款方式'), list(PAYMENT_METHODS), index=None, format_func=lambda v: tr(PAYMENT_METHODS[v]), placeholder=tr('请选择付款方式'), key=key)
-    if method is not None:
-        operation = st.session_state.setdefault(f'{key}_submit_{method}', uuid4().hex)
-        act(lambda: svc.select_payment_method(user_id, session_id, turn['request_id'], operation, 'submit', method, entry['input_id']))
-    with st.container(horizontal=True):
-        st.button(tr('确认付款'), key=key + '_confirm', type='primary', disabled=True, help=tr('先选择付款方式'))
-        if st.button(tr('取消支付'), key=key + '_cancel', type='tertiary'):
-            operation = st.session_state.setdefault(key + '_cancel_request', uuid4().hex)
-            act(lambda: svc.select_payment_method(user_id, session_id, turn['request_id'], operation, 'cancel', input_id=entry['input_id']))
-
-
-def action_slip(turn, action, stamped):
-    oid, kind, active = action['order_id'], action['type'], turn.get('current_action')
-    mine = bool(active and active['action_id'] == action['action_id'])
-    note = {'completed': tr('付款已记录在本地订单。') if kind == 'payment' else tr('申请已登记，尚不代表到账。'), 'cancelled': tr('没有付款。') if kind == 'payment' else tr('没有提交申请。'),
-        'rejected': tr((action.get('result') or {}).get('reason') or '这笔没有办理。')}.get(action['status'], tr('还没有执行，请核对后确认。') if mine else tr('等前面的操作完成后再确认。'))
-    draw(cards.slip(kind, oid, known.get(oid, {}).get('item', ''), action['amount'], action['status'] if action['status'] != 'pending' or mine else 'waiting',
-        action['parameters'].get('method') if kind == 'payment' else None, note, stamped == action['action_id']))
-    if mine:
+def show_slip(entry, stamped):
+    kind, status, key = entry['kind'], entry['status'], f"{user_id}_{session_id}_{entry['slip_id']}"
+    with st.container(key='slip_' + key):
+        if kind == 'choose':
+            if status == 'open':
+                choose_orders(entry, key)
+            elif status == 'cancelled':
+                st.caption(tr('没有选择要退的订单。'))
+            return
+        note = tr(OPEN[kind] if status == 'open' else DONE[kind] if status == 'done' else (entry['result'] or {}).get('reason') or '没有办理。')
+        draw(cards.slip(entry, known.get(entry['order_id']), note, stamped == entry['request_id']))
+        if status != 'open':
+            return
+        method = st.pills(tr('付款方式'), list(PAYMENT_METHODS), format_func=lambda v: tr(PAYMENT_METHODS[v]), key=key + '_method') if kind == 'payment' else None
+        place = st.empty()
         with st.container(horizontal=True):
-            for decision, text in [('confirm', tr('确认付款' if kind == 'payment' else '确认退款')), ('cancel', tr('取消本项'))]:
-                key = f"{user_id}_{session_id}_{action['action_id']}_{decision}"
-                if st.button(text, key=key, type='primary' if decision == 'confirm' else 'tertiary'):
-                    operation = st.session_state.setdefault('op_' + key, uuid4().hex)
-                    act(lambda: svc.resume(user_id, session_id, turn['request_id'], operation, action['action_id'], decision), action['action_id'])
-
-
-def slips(turn, key, stamped):
-    """按计划顺序逐单展示办理小票；同一笔从等待到完成始终在原位置。"""
-    actions, inputs = turn.get('actions') or [], turn.get('pending_inputs') or []
-    for task in turn.get('tasks') or []:
-        kind, tid = PREPARE.get(task.get('operation')), task['task_id']
-        if not kind:
-            continue
-        dropped = [f['order_id'] for f in task.get('facts', []) if f.get('order_id') and cards.cancelled(f)]
-        waiting = task.get('targets', []) if task.get('status') == 'pending' else []
-        entries = {e['orders'][0]['order_id']: e for e in inputs if e['type'] == 'method' and e['task_id'] == tid}
-        done = {a['order_id']: a for a in actions if a['task_id'] == tid}
-        order = [f['order_id'] for f in task.get('facts', []) if f.get('order_id')]
-        for oid in sorted({*waiting, *entries, *done, *dropped}, key=lambda o: (order.index(o) if o in order else len(order), o)):
-            with st.container(key=f'slip_{key}_{tid}_{oid}'):
-                if oid in entries:
-                    method_slip(turn, entries[oid], key)
-                elif oid in done:
-                    action_slip(turn, done[oid], stamped)
-                elif oid in dropped:
-                    fact = next(f for f in task['facts'] if f.get('order_id') == oid)
-                    draw(cards.slip(kind, oid, known.get(oid, {}).get('item', ''), fact.get('amount'), 'cancelled', note=tr('没有付款。') if kind == 'payment' else tr('没有提交申请。')))
-                else:
-                    draw(cards.slip(kind, oid, known.get(oid, {}).get('item', ''), status='waiting', note=tr('等前面的操作完成后再核对。')))
-        if task.get('status') == 'pending' and not waiting:
-            with st.container(key=f'slip_{key}_{tid}'):
-                draw(cards.slip(kind, status='waiting', note=tr('等前面的步骤确定订单。')))
+            if st.button(tr(CONFIRM[kind]), key=key + '_confirm', type='primary', disabled=kind == 'payment' and not method, help=tr('先选择付款方式') if kind == 'payment' and not method else None):
+                decide(entry, 'confirm', place, **({'method': method} if method else {}))
+            if st.button(tr('不办了'), key=key + '_cancel', type='tertiary'):
+                decide(entry, 'cancel', place)
 
 
 def seconds(ms):
     return f'{ms / 1000:.2f} s' if ms < 10000 else f'{ms / 1000:.1f} s'
 
 
+def brief(step):
+    """一步做了什么，用查询内容或任务说明概括。"""
+    data = step['input']
+    return '；'.join(map(str, data.get('queries') or data.get('categories') or data.get('order_ids') or [])) or data.get('query') or data.get('task') or data.get('reason') or ''
+
+
 def show_process(turn, key):
-    """一条回复是怎么来的：任务结论、真实耗时和用量。原始记录只在开发者视图出现。"""
+    """一条回复是怎么来的：谁做了什么、真实耗时和用量。原始记录只在开发者视图出现。"""
     box = st.expander(tr('处理过程'), key='process_' + key, on_change='rerun')
     if not box.open:
         return
     with box:
-        lines = []
-        for task in turn.get('tasks') or []:
-            targets = ' '.join(map(str, task.get('targets') or task.get('orders') or []))
-            why = task.get('reason') if task['status'] in {'failed', 'skipped', 'rejected'} and task.get('reason') != DEFAULT_REASON else ''
-            lines.append(f"- {progress.label(task['operation'])} {targets} · **{tr(STATES.get(task['status'], task['status']))}**" + (f' · {tr(why)}' if why else ''))
-        st.markdown('\n'.join(lines))
         metrics = svc.request_metrics(user_id, session_id, turn['request_id'])
-        spans, totals, base = [], metrics['totals'], 0
-        for span in metrics['spans']:
-            # 确认后继续执行会产生新的一段，时间线接在上一段后面。
-            if span['operation'] == 'invoke_workflow':
-                base += span['duration_ms']
-            else:
-                spans.append({**span, 'offset_ms': span['offset_ms'] + base})
+        totals, spans = metrics['totals'], [s for s in metrics['spans'] if s['operation'] != 'invoke_workflow']
+        draw(tag('div', *(tag('div', tag('b', esc(value)), tag('span', say(name))) for value, name in [(seconds(totals['duration_ms']), '总耗时'), (totals['model_calls'], '次模型调用'),
+            (f"{totals['input_tokens'] + totals['output_tokens']:,}", 'token')]), cls='stats'))
+        steps = turn.get('steps') or []
+        if steps:
+            draw(tag('ul', *(tag('li', tag('span', art.icon(PICTURES.get(s['tool'], 'parcel'), 22), cls='pic'),
+                tag('div', tag('b', esc(progress.label(s['tool']))), s['agent'] in EXPERTS and tag('i', esc(progress.label(s['agent']))),
+                    tag('span', esc(brief(s))) + ('' if s['ok'] else tag('em', esc(s['output'][:120]))))) for s in steps), cls='did'))
         if spans:
             end = max(s['offset_ms'] + s['duration_ms'] for s in spans) or 1
             rows = ''
             for index, span in enumerate(spans):
                 model = span['operation'] == 'chat'
-                name = say(ROLES.get(span['agent'], span['agent']) if model else TOOLS.get(span['name'], span['name']))
                 extra = tr('模型 · 输入 {0}，输出 {1}', span['input_tokens'], span['output_tokens']) + (tr(' · 重试 {0} 次', span['retries']) if span['retries'] else '') if model else ''
                 place = f"left:{span['offset_ms'] / end * 100:.1f}%;width:{max(.4, span['duration_ms'] / end * 100):.1f}%"
-                rows += tag('li', tag('span', art.icon(PICTURES.get(span['agent'] if model else span['name'], 'parcel'), 22), cls='pic'), tag('span', name, extra and tag('em', esc(extra))), tag('span', tag('i', style=f'{place};--i:{index}'), cls='bar'), tag('span', seconds(span['duration_ms']), cls='ms'), cls='model' if model else 'tool')
-            draw(tag('div', *(tag('div', tag('b', esc(value)), tag('span', say(name))) for value, name in [(seconds(totals['duration_ms']), '总耗时'), (totals['model_calls'], '次模型调用'),
-                (f"{totals['input_tokens'] + totals['output_tokens']:,}", 'token')]), cls='stats') + tag('ol', rows, cls='steps'))
+                name = span['agent'] if model else span['name']
+                rows += tag('li', tag('span', art.icon(PICTURES.get(name, 'parcel'), 22), cls='pic'), tag('span', esc(progress.label(name)), extra and tag('em', esc(extra))), tag('span', tag('i', style=f'{place};--i:{index}'), cls='bar'), tag('span', seconds(span['duration_ms']), cls='ms'), cls='model' if model else 'tool')
+            draw(tag('ol', rows, cls='steps'))
             st.caption(tr('输入 {0} token（其中 {1} 来自缓存），输出 {2} token。', totals['input_tokens'], totals['cached_tokens'], totals['output_tokens']))
         if st.toggle(tr('开发者视图'), key='raw_' + key):
-            st.json(turn.get('trace', []), expanded=1)
+            st.json(steps, expanded=1)
+
+
+def show_memory(notes):
+    """这句话让记忆有了什么变化，由记忆 Agent 的实际结果生成。"""
+    lines = []
+    for note in notes:
+        name, value = tr(NAMES[note['key']]), phrase(note['key'], note['value']) if note.get('value') else ''
+        lines.append({'kept': tr('已记住：{0}，{1}', name, value), 'learned': tr('你说过 {2} 次，已转为长期记忆：{0}，{1}', name, value, note.get('count')), 'forgotten': tr('已忘记：{0}', name),
+            'session': tr('只在这次会话里：{0}，{1}', name, value), 'watching': tr('先记在短期记忆：{0}，{1}（{2}/{3}）', name, value, note.get('count'), note.get('need'))}[note['state']])
+    draw(tag('div', *(tag('span', art.icon('habit', 18), esc(line)) for line in lines), cls='noted'))
 
 
 def speak(key, text):
-    """助手说的话放在气泡里；运单和小票另外排在气泡下面。"""
+    """助手说的话放在气泡里；运单和单子另外排在气泡下面。"""
     with st.container(key='say_' + key):
         st.markdown(text, unsafe_allow_html=True)
 
 
 def show_turn(turn, newest, stamped):
     key = f"{user_id}_{session_id}_{turn['request_id']}"
-    with st.container(key='ask_' + key), st.chat_message('user', avatar=art.AVATARS['user']):
-        st.text(turn['user'])
+    if turn['user']:
+        with st.container(key='ask_' + key), st.chat_message('user', avatar=art.AVATARS['user']):
+            st.text(turn['user'])
     with st.container(key=('newest_' if newest else 'reply_') + key), st.chat_message('assistant', avatar=art.AVATARS['helper']):
-        if turn['status'] == 'processing':
-            speak(key, tr('这条请求还没处理完。'))
-            if st.button(tr('继续处理'), key='retry_' + key, type='primary'):
-                run(turn['user'], turn['request_id'])
-            return
-        if turn['status'] == 'failed' and 'retryable' in turn:
-            speak(key, tr(turn['reply']) + (' ' + tr('已放弃。') if turn.get('abandoned') else ''))
-            if turn['retryable']:
+        if turn['status'] != 'completed':
+            speak(key, tr(turn['reply'] or '这条还没处理完。') + (' ' + tr('已放弃。') if turn.get('abandoned') else ''))
+            if turn.get('order_cards') and not turn.get('abandoned'):
+                st.caption(tr('你的订单目前是这样，重试后会接着处理：'))
+                draw(cards.manifest([known[o['order_id']] for o in turn['order_cards'] if o['order_id'] in known]))
+            if not turn.get('abandoned'):
+                place = st.empty()
                 with st.container(horizontal=True):
                     if st.button(tr('重试'), key='retry_' + key, type='primary'):
-                        run(turn['user'], turn['request_id'])
-                    if st.button(tr('放弃'), key='abandon_' + key, type='tertiary'):
+                        act(lambda: progress.follow(lambda listener: svc.retry(user_id, session_id, turn['request_id'], listener), place))
+                    if turn.get('retryable') and st.button(tr('放弃'), key='abandon_' + key, type='tertiary'):
                         act(lambda: svc.abandon(user_id, session_id, turn['request_id']))
             return
         anchor = 'ref-' + turn['request_id'][:12]
-        # 订单结果由运单呈现，正文里不再重复。
-        text, groups, rest = cited(turn['body'] if turn.get('order_cards') and 'body' in turn else turn['reply'], turn.get('sources') or [], anchor)
-        slipped = {a['order_id'] for a in turn.get('actions') or []} | {o['order_id'] for e in turn.get('pending_inputs') or [] for o in e.get('orders', [])} | {
-            f['order_id'] for t in turn.get('tasks') or [] if t.get('operation') in PREPARE for f in t.get('facts', []) if cards.cancelled(f)}
-        rows = [c for c in turn.get('order_cards') or [] if c.get('queried') or c['order_id'] not in slipped]
+        text, groups = cited(turn['reply'], turn.get('sources') or [], anchor)
         if text:
             speak(key, text)
-        for markup in cards.orders(rows, known, newest):
+        # 已经有单子的订单不再重复出运单。
+        slipped = {s['order_id'] for s in turn['slips']}
+        for markup in cards.orders([{**o, 'product': known.get(o['order_id'], {}).get('product')} for o in turn.get('order_cards') or [] if o['order_id'] not in slipped], newest):
             draw(markup)
-        if turn['status'] == 'awaiting_selection':
-            choose_orders(turn, key)
-        slips(turn, key, stamped)
-        references(groups, rest, key, anchor)
-        if newest and turn['status'] == 'completed' and turn.get('suggestions'):
+        for entry in turn['slips']:
+            show_slip(entry, stamped)
+        references(groups, key, svc.knowledge, anchor)
+        if newest and turn.get('suggestions'):
             with st.container(horizontal=True, key='next_' + key):
                 for index, text in enumerate(turn['suggestions']):
                     if st.button(text, key=f'suggest_{key}_{index}'):
                         st.session_state['pending_prompt'] = text
                         st.rerun()
-        notes = (turn.get('memory') or {}).get('notes')
-        if notes and turn.get('tasks'):
-            st.caption(' '.join(notes))
+        if turn['memory']:
+            show_memory(turn['memory'])
         show_process(turn, key)
-
-
-def run(prompt, request_id=None):
-    """发送一条消息；业务动作仍需在小票上确认。"""
-    try:
-        progress.follow(lambda listener: svc.chat(user_id, session_id, prompt, request_id=request_id or uuid4().hex, listener=listener))
-    except Exception as exc:
-        if isinstance(exc, ValueError):
-            st.session_state['notice'] = explain(exc)
-    st.rerun()
 
 
 def questions():
@@ -244,12 +195,12 @@ def questions():
     catalog = svc.catalog()
     shipped, unpaid = order(lambda o: o['order_status'] == 'shipped'), order(lambda o: o['payment_status'] == 'pending')
     received = order(lambda o: o['order_status'] == 'delivered' and o['payment_status'] == 'paid')
-    return [('parcel', '订单与物流', '不写订单号也能查', [tr('我的快递到哪了？'), tr('哪些订单还没付款？')]),
-        ('book', '商品与规则', '查资料库，附上原文出处', [product([('升降桌', '桌子能承多重？'), ('宠物食盆', '猫碗能放洗碗机吗？'), ('电饭煲', '煮饭的锅能干烧吗？')]), tr('几天内能退货？运费谁出？')]),
-        ('advice', '售后与选购', '顾问边查边给建议', [tr('{0} 有问题，怎么处理？', received) if received else tr('商品有问题该怎么处理？'), tr('周末去露营，有什么能带的？')]),
-        ('slip', '付款与退款', '先出单子，你确认了才办', [tr('帮我付 {0} 这笔订单', unpaid) if unpaid else tr('我的订单都付清了吗？'), tr('能退的订单都帮我申请退款')]),
-        ('web', '资料里没有的', '联网补充，并注明来源', [tr('无线耳机一般能用几年？'), tr('冰箱一般选多大的？')]),
-        ('habit', '习惯和多件事', '记住偏好，一句话办几件', [tr('以后回答尽量简短，先说结论'), tr('查 {0} 物流，看 {1} 能退吗', shipped, received) if shipped and received else tr('列出我的订单，再说说怎么退货')])]
+    return [('parcel', 'green', '订单与物流', '不写订单号也能查', [tr('我的快递到哪了？'), tr('哪些订单还没付款？')]),
+        ('book', 'blue', '商品与规则', '查资料库，附上原文出处', [product([('升降桌', '桌子能承多重？'), ('宠物食盆', '猫碗能放洗碗机吗？'), ('电饭煲', '煮饭的锅能干烧吗？')]), tr('几天内能退货？运费谁出？')]),
+        ('advice', 'rose', '售后与选购', '专家边查边给建议', [tr('{0} 有问题，怎么处理？', received) if received else tr('商品有问题该怎么处理？'), tr('周末去露营，有什么能带的？')]),
+        ('slip', 'orange', '付款与退款', '先出单子，你确认了才办', [tr('帮我付 {0} 这笔订单', unpaid) if unpaid else tr('我的订单都付清了吗？'), tr('能退的订单都帮我申请退款')]),
+        ('web', 'blue', '资料里没有的', '联网补充，并注明来源', [tr('无线耳机一般能用几年？'), tr('冰箱一般选多大的？')]),
+        ('habit', 'yellow', '习惯和多件事', '记住偏好，一句话办几件', [tr('以后回答尽量简短，先说结论'), tr('查 {0} 物流，看 {1} 能退吗', shipped, received) if shipped and received else tr('列出我的订单，再说说怎么退货')])]
 
 
 def welcome():
@@ -259,9 +210,9 @@ def welcome():
     for start in range(0, len(groups), 3):
         row = st.container(key=f'shelf_{start}')
         for column, index in zip(row.columns(3), range(start, start + 3)):
-            picture, title, hint, items = groups[index]
+            picture, tone, title, hint, items = groups[index]
             with column, st.container(key=f'try_{index}', gap=None):
-                draw(tag('div', art.icon(picture, 38), tag('div', tag('b', say(title)), tag('span', say(hint))), cls='shelf'))
+                draw(tag('div', tag('span', art.icon(picture, 32), cls='tile'), tag('div', tag('b', say(title)), tag('span', say(hint))), cls=f'shelf tone-{tone}'))
                 for number, text in enumerate(items):
                     if st.button(text, key=f'start_{index}_{number}_{user_id}', width='stretch'):
                         st.session_state['pending_prompt'] = text
@@ -274,9 +225,7 @@ except (ValueError, RuntimeError) as exc:
     st.error(explain(exc))
     st.stop()
 
-waiting = any(t['status'] in WAITING for t in turns)
-prompt = st.chat_input(tr('先完成上面这一步，再继续提问') if waiting else tr('输入问题，例如：1002 的物流到哪了'), max_chars=2000, disabled=waiting)
-prompt = prompt or (None if waiting else st.session_state.pop('pending_prompt', None))
+prompt = st.chat_input(tr('输入问题，例如：1002 的物流到哪了'), max_chars=2000) or st.session_state.pop('pending_prompt', None)
 hero = st.empty()  # 固定占位：开始处理时立即清掉示例问题，不留旧按钮
 if not turns and not prompt:
     with hero.container():
@@ -295,4 +244,6 @@ if notice:
 if prompt:
     with st.container(key='ask_sending'), st.chat_message('user', avatar=art.AVATARS['user']):
         st.text(prompt)
-    run(prompt)
+    with st.container(key='newest_sending'), st.chat_message('assistant', avatar=art.AVATARS['helper']):
+        place = st.empty()
+    act(lambda: progress.follow(lambda listener: svc.chat(user_id, session_id, prompt, request_id=uuid4().hex, listener=listener), place))

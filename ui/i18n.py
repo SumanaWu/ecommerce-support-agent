@@ -1,17 +1,16 @@
 """界面文案的英文翻译。只翻译界面文字，客户原话、业务数据和资料原文保持不变。"""
 import streamlit as st
 
-from src.preferences import ENGLISH
-from src.receipts import EN as RECEIPT_EN
+from src.preferences import CHOICES, amount
 
-EN = RECEIPT_EN | ENGLISH | dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders & After-sales Assistant
-本地模拟，不会真的扣款或退款|Local simulation. No real money moves.
+EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders & After-sales Assistant
 对话|Chat
 资料库|Library
 我的偏好|My preferences
 使用指南|Guide
 客户编号|Customer ID
-用来切换演示客户，不是登录。每位客户只能看到自己的订单。|Switches between demo customers; it is not a login. Each customer only sees their own orders.
+用来切换演示客户，不是登录。每位客户只能看到自己的订单。这里是本地模拟，不会真的扣款或退款。|Switches between demo customers; it is not a login. Each customer only sees their own orders. This is a local simulation; no real money moves.
+会话标题|Chat title
 新建会话|New conversation
 最近的会话|Recent conversations
 {0} 轮对话 · {1}|{0} turns · {1}
@@ -30,7 +29,6 @@ EN = RECEIPT_EN | ENGLISH | dict(line.split('|', 1) for line in '''电商订单�
 有哪些商品可以看？|What products do you have?
 几天内能退货？运费谁出？|What is the return window?
 售后与选购|Help and shopping
-顾问边查边给建议|Advice backed by lookups
 周末去露营，有什么能带的？|What should I take camping?
 付款与退款|Payments and refunds
 先出单子，你确认了才办|You confirm every slip
@@ -49,19 +47,10 @@ EN = RECEIPT_EN | ENGLISH | dict(line.split('|', 1) for line in '''电商订单�
 {0} 有问题，怎么处理？|{0} is faulty. What can I do?
 商品有问题该怎么处理？|What should I do if a product is faulty?
 输入问题，例如：1002 的物流到哪了|Ask a question, for example: where is order 1002?
-先完成上面这一步，再继续提问|Finish the step above before asking something else
 显示更早的 {0} 轮|Show {0} earlier turns
-这条请求还没处理完。|This request has not finished yet.
-继续处理|Continue
 重试|Try again
 放弃|Dismiss
 已放弃。|Dismissed.
-正在理解你的问题|Reading your question
-正在处理：{0}|Working on: {0}
-正在整理结果|Putting the answer together
-理解需求|Understand
-整理回复|Write reply
-另外 {0} 项|{0} more
 订单|Order
 商品|Item
 状态|Status
@@ -86,53 +75,12 @@ EN = RECEIPT_EN | ENGLISH | dict(line.split('|', 1) for line in '''电商订单�
 未办理|Not done
 确认付款|Confirm payment
 确认退款|Confirm refund
-取消支付|Cancel payment
-取消本项|Cancel this one
-请选择付款方式|Choose a payment method
 先选择付款方式|Choose a payment method first
-还没有执行，请核对后确认。|Nothing has happened yet. Check the details, then confirm.
-等前面的操作完成后再确认。|You can confirm this once the earlier step is done.
-等前面的操作完成后再核对。|This will be checked once the earlier step is done.
-等前面的步骤确定订单。|Waiting for an earlier step to find the order.
 付款已记录在本地订单。|The payment is recorded on the local order.
 申请已登记，尚不代表到账。|The request is recorded. The money has not arrived yet.
-没有付款。|No payment was made.
-没有提交申请。|No request was submitted.
-这笔没有办理。|This was not processed.
-选择要退款的订单|Choose the orders to refund
-目前没有可以退款的订单|None of your orders can be refunded right now
-另外 {0} 笔现在不能退，查看原因|{0} more cannot be refunded now. See why
-准备所选订单退款|Prepare selected refunds
-取消选单|Cancel selection
-已选 {0} 笔。这一步只准备申请，下一步逐笔确认。|{0} selected. This only prepares the requests; you confirm each one next.
 参考资料|References
 网页|Web
-也查过|Also checked
-查阅过|Checked
 处理过程|How this was handled
-还没轮到|not started
-已选单|selected
-完成|done
-没查到|not found
-没有办理|not processed
-跳过|skipped
-你取消了|cancelled by you
-等你选择|waiting for your choice
-等你确认|waiting for your confirmation
-识别长期偏好|Look for lasting preferences
-顾问分析|Advisor
-撰写说明|Write explanation
-读取订单|Read order
-读取订单状态|Read order status
-读取物流|Read shipment
-读取付款|Read payment
-核对退款资格|Check refund eligibility
-检索资料|Search documents
-浏览同类商品|Browse similar products
-联网搜索|Search the web
-准备办理|Prepare action
-执行你的确认|Carry out your confirmation
-读取系统帮助|Read system help
 模型 · 输入 {0}，输出 {1}|Model · {0} in, {1} out
  · 重试 {0} 次| · {0} retries
 总耗时|total time
@@ -156,54 +104,18 @@ token|tokens
 没有完全匹配的内容，下面 {0} 条最接近|No exact match. These {0} are the closest
 没有找到相关资料|Nothing found
 换一个更短的词试试，或者直接去对话里提问。|Try a shorter word, or ask in the chat.
-我记得这些，你可以随时改|What I remember, and you can change
-偏好只影响回答方式和选购建议，不会触发付款或退款。|Preferences only shape answers and shopping advice. They never trigger a payment or refund.
-正在使用|In use
-还在观察|Still watching
-需要你确认|Needs your decision
 最近变更|Recent changes
-还没有生效的偏好。可以在对话里说“请记住，以后先说结论再解释”，也可以在下面自己添加。|Nothing is in use yet. Say “remember to give the conclusion first” in the chat, or add one below.
-类似的说法在一段时间内出现 {0} 次才会生效。你也可以现在就决定。|A habit takes effect after it comes up {0} times within a while. You can also decide now.
-你说过：“{0}”|You said: “{0}”
-从你 {0} 次类似的说法里总结：“{1}”|Learned from {0} similar messages: “{1}”
-来自你手动保存的设置|From a setting you saved
 你在这里设置的|You set this here
-你最近 {0} 次提到的是“{1}”：{2}|You recently mentioned “{1}” {0} times: {2}
-很久没有再提到，已经暂停使用。|You have not mentioned this for a long time, so it is paused.
-换成“{0}”|Switch to “{0}”
-保持不变|Keep as is
-还是这样|Still right
-不需要了|No longer needed
-对，记住|Yes, remember it
 不对|Not right
 修改|Change
 忘记|Forget
 撤销|Undo
 保存|Save
-已保存。|Saved.
 已忘记：{0}|Forgotten: {0}
-自己添加一条|Add one yourself
-类别|Category
 例如：品牌A|For example: Brand A
-例如：机械键盘|For example: mechanical keyboard
-例如：耳机 500 元以内|For example: headphones up to 500 yuan
 记住了|remembered
-开始观察|started watching
 改成了|changed to
 确认了|confirmed
-忘记了|forgot
-撤销了上一次变更|undid the last change
-什么话会被记住|What gets remembered
-明确要求，立刻记住|A clear request is remembered at once
-请记住，以后先说结论再解释。|Remember: always give the conclusion first, then explain.
-只对这一次生效，不会保存|This applies once and is not saved
-这一次请详细解释，不要保存成习惯。|Explain in detail this time. Do not save it as a habit.
-忘记已经保存的|Forget something saved
-忘记我的耳机预算。|Forget my headphone budget.
-没有明说要记住的习惯会先观察；替别人提的要求不会记成你的偏好。|Habits you did not ask to save are watched first. Requests made for someone else are never saved as yours.
-联系偏好|Contact preference
-只保存在本地，系统没有连接短信或邮件，不会真的发通知。|Saved locally only. No SMS or email is connected, so nothing is sent.
-希望怎样联系你|How should we contact you?
 例如：优先站内文字联系|For example: in-app messages first
 目录|Contents
 账户与身份|Account & identity
@@ -250,24 +162,179 @@ USB-C扩展坞|USB-C hubs
 宠物食盆|Pet bowls
 绘画套装|Art sets
 园艺花盆|Planters
+专家边查边给建议|Advice backed by lookups
+这条还没处理完。|This has not finished yet.
+你的订单目前是这样，重试后会接着处理：|Here is where your orders stand. Retrying picks up where it stopped:
+看你的订单|Reading your orders
+判断怎么做|Deciding what to do
+根据结果再想想|Thinking over the results
+客服主管|Lead agent
+记忆|Memory
+人工工单|Support ticket
+登记工单|Record the ticket
+不办了|Never mind
+还没有付款，请核对后确认。|Not paid yet. Check the details, then confirm.
+还没有提交申请，请核对后确认。|Not submitted yet. Check the details, then confirm.
+点一下才会登记。只记录在本地，没有真人实时接单。|Nothing is recorded until you click. It stays local; no one is on call.
+已登记在本地，没有真人实时接单。|Recorded locally; no one is on call.
+没有办理。|This was not processed.
+已换成后面的新单子|Replaced by a newer slip below
+按你的意思撤掉了|Withdrawn as you asked
+订单金额已变化，请重新发起|The order amount changed. Please start again
+要退哪几笔？|Which orders do you want refunded?
+申请退款|Request refund
+先不退了|Not now
+没有选择要退的订单。|No orders were chosen for a refund.
+已选 {0} 笔，合计 {1}。点按钮后才会提交申请。|{0} selected, {1} in total. Nothing is submitted until you click.
+选好后再提交，不选就什么都不会发生。|Pick the orders first. Nothing happens until you submit.
+已记住：{0}，{1}|Remembered: {0}, {1}
+你说过 {2} 次，已转为长期记忆：{0}，{1}|Mentioned {2} times, now a long-term memory: {0}, {1}
+只在这次会话里：{0}，{1}|For this conversation only: {0}, {1}
+先记在短期记忆：{0}，{1}（{2}/{3}）|Noted in short-term memory: {0}, {1} ({2}/{3})
+回答详略|Level of detail
+回复语言|Reply language
+表情符号|Emoji
+内容组织|Structure
+语气|Tone
+关注品类|Categories of interest
+常选品牌|Preferred brands
+购物预算|Budget
+联系方式|Contact
+自定义风格|Custom style
+简洁|Brief
+详细|Detailed
+可以用表情|Emoji welcome
+不用表情|No emoji
+友好|Friendly
+正式|Formal
+自然|Casual
+先说结论|Conclusion first
+分步骤|Step by step
+列要点|Bullet points
+用表格|Tables
+最多 {0}|Up to {0}
+至少 {0}|At least {0}
+订单不存在或无权访问|Order not found or not accessible
+已付款，无需再次支付|Already paid, no further payment needed
+已退款，不能再次支付|Already refunded, cannot be paid again
+已完成退款，无需重复申请|Already refunded, no new request needed
+已有退款申请，正在处理中|A refund request is already in progress
+订单尚未付款|The order has not been paid
+没有可退余额|No refundable balance
+仅已付款的已下单或已签收订单可申请退款|Only paid orders that are placed or delivered can be refunded
+未找到支付记录|No payment record found
+这张单子不存在|This slip no longer exists
+请至少选择一笔列表里的订单|Choose at least one order from the list
+请选择列表中的付款方式|Choose a payment method from the list
+请求编号已用于其他内容|This request number was already used
+这条请求不能放弃|This request cannot be dismissed
+没有这个选项|No such option
+这条记忆已经不在了|This memory is no longer there
+预算的最高金额不能低于最低金额|The maximum cannot be lower than the minimum
+已下单，尚未发货|Placed, not shipped yet
+已发货，运输中|Shipped, in transit
+待付款|Awaiting payment
+已退款|Refunded
+申请已记录|Request recorded
+已批准|Approved
+已完成|Completed
+银行卡 / Card|Card
+Visa卡|Visa
+支付宝|Alipay
+微信支付|WeChat Pay
 编号只允许1至64位字母、数字、下划线、短横线|IDs may only use 1 to 64 letters, digits, underscores and hyphens
-没能准确理解这次请求。请写明订单号和想做的事，例如“查1002的物流”。|I could not work out this request. Include the order number and what you want, for example “track order 1002”.
-偏好内容需为1至100个字符|A preference needs 1 to 100 characters
-请先完成当前操作的确认或取消|Confirm or cancel the current step first
-确认操作已变化|This step has already changed
 模型服务拒绝了当前密钥，请检查 .env 中的 DEEPSEEK_API_KEY。|The model service rejected the API key. Check DEEPSEEK_API_KEY in .env.
 模型服务账户余额不足，请充值后重试。|The model service account is out of credit. Top it up and try again.
 模型服务繁忙，请稍后重试。|The model service is busy. Please try again shortly.
 模型服务不接受本次请求，请换个说法重试。|The model service refused this request. Try wording it differently.
 服务响应超时，请稍后重试。|The service took too long to respond. Please try again.
-本次处理暂未完成，请稍后重试。|This could not be completed. Please try again shortly.'''.splitlines())
+本次处理暂未完成，请稍后重试。|This could not be completed. Please try again shortly.
+{0} 已办理|{0}: done
+{0} 已取消|{0}: cancelled
+{0} 没有办成|{0}: not completed
+{0} 等你确认|{0}: waiting for you
+上下文记忆|Conversation memory
+不再记着“{0}”|no longer remembering “{0}”
+不对，删掉|Not right, delete
+不限|No limit
+习惯转为长期：“{0}”|habit became long-term: “{0}”
+从你的习惯里学到的|Learned from your habits
+以后都这样|Always do this
+你亲口说的|You said so
+例如：先给结论，别说客套话；涉及金额时把算式写出来。|For example: lead with the answer, skip the pleasantries, show the sums.
+例如：品牌A、品牌B|For example: Brand A, Brand B
+再出现 {0} 次就转为长期，第一次记录还有 {1} 天过期|{0} more to become long-term; the first note expires in {1} days
+助手和你说话的口吻|How the assistant should sound
+助手记得什么|What the assistant remembers
+只保存在本地，不会真的发通知|Stored locally; nothing is ever sent
+只在这次会话里有效|Only for this conversation
+可以同时选几种|Pick as many as you like
+和你定下的“{0}”不一样，要不要换由你决定|Differs from “{0}”, which you set. Your call
+回答里要不要出现表情|Whether replies may use emoji
+多个品牌用顿号隔开|Separate brands with commas
+恢复默认|Reset
+拖动滑块，或者直接输入金额|Drag the slider or type the amounts
+换成这个|Switch to this
+推荐时会优先想到这些|Considered first when recommending
+撤销，恢复为“{0}”|undone, back to “{0}”
+撤销，恢复为没有设置|undone, back to not set
+收起|Close
+选择|Choose
+改完立即生效，只影响回答方式和选购建议，不会触发付款或退款。|Changes apply at once. They only affect how you are answered and advised, never payments or refunds.
+改成了“{0}”|changed to “{0}”
+最低金额|Minimum
+最高金额|Maximum
+每次回答都会用到|Used in every reply
+没有设置时，跟着你说的语言走|Follows the language you use unless set
+清空上下文|Clear
+发到对话里|Send to chat
+再看一遍|Play again
+打开这一页|Open this page
+搜索问题，例如：退款|Search, for example: refund
+没有找到。换个词试试，或者直接去对话里问。|Nothing found. Try another word, or just ask in the chat.
+第 {0} 步做完了|Step {0} done
+这个脚本全部走完了。|You have finished this script.
+现在就记住|Remember now
+现在没有。试着在对话里说“这次讲详细一点”。|Nothing yet. Try saying “more detail this time” in the chat.
+用你自己的话告诉助手怎么回答|Tell the assistant in your own words
+短一点，还是讲清来龙去脉|Short, or with the full story
+短期记忆|Short-term memory
+长期记忆|Long-term memory
+英语|English
+订单 {0}|Order {0}
+记住了“{0}”|remembered “{0}”
+记得最近 {0} 轮原话，最多 {1} 轮|Remembers the last {0} turns word for word, up to {1}
+还没有。在上面设置，或者在对话里说“以后都先说结论”。|Nothing yet. Set something above, or say “always lead with the answer” in the chat.
+这次会话里聊过的订单和办过的事，新建会话后重新开始|Orders discussed and things done in this conversation; a new conversation starts fresh
+这次的要求，和还没满三次的习惯|Requests for this time, and habits seen fewer than three times
+针对什么商品，可不填|For which products (optional)
+无效决定|Invalid decision
+无申请|None
+没有可以撤销的变更|There is no change to undo
+没有这一项偏好|No such preference
+没有这种单子|No such slip type
+消息需为1至2000个字符|Messages need 1 to 2000 characters
+目前没有可以申请退款的订单|No orders can be refunded right now
+请求不存在|Request not found
+退款选单|Refund picker
+预算需要写成最低和最高|A budget needs a minimum and a maximum'''.splitlines())
 
 
 def english():
-    return st.session_state.get('ui_language') == 'English'
+    return st.session_state.get('language') == 'English'
 
 
 def tr(text, *values):
     """按当前语言返回文案；{0}、{1} 由 values 填入。未收录的内容原样返回。"""
     template = EN.get(text, text) if english() else text
     return template.format(*values) if values else template
+
+
+def phrase(key, value):
+    """偏好的值写成当前界面语言的短语。"""
+    if key == 'shopping_budget':
+        low, high, unit = value.get('min'), value.get('max'), value.get('currency', '')
+        text = f'{amount(low)}–{amount(high)}{unit}' if low and high else tr('最多 {0}', amount(high) + unit) if high is not None else tr('至少 {0}', amount(low) + unit)
+        return ' '.join(p for p in (tr(value.get('for', '')), text) if p)
+    names = CHOICES.get(key, {})
+    return '、'.join(tr(names.get(v, v)) for v in value) if isinstance(value, list) else tr(names.get(value, value))
