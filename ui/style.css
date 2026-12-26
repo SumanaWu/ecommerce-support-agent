@@ -30,7 +30,8 @@ button:active:not(:disabled) { transform: scale(.98); }
 .brand::before { content: ""; position: absolute; z-index: -1; inset: -2rem -3rem 0; background: linear-gradient(160deg, var(--paper), var(--page));
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom/12px 51% repeat-x, linear-gradient(#000 0 0) top/100% 60% no-repeat; }
 @media (min-width: 701px) { [data-testid="stSidebarHeader"] { position: absolute; top: 0; right: 1rem; z-index: 2; margin: 0; } }
-[data-testid="stSidebarContent"] { overflow-x: hidden; }
+/* 常驻滚动条会在两边各占一条，白纸就铺不到边；隐藏它，滚轮和键盘照样能滚。 */
+[data-testid="stSidebarContent"] { overflow-x: hidden; scrollbar-gutter: auto; scrollbar-width: none; }
 .brand svg { flex: none; animation: float 4.8s ease-in-out infinite; }
 @keyframes float { 50% { transform: translateY(-4px) rotate(-3deg); } }
 .brand b { font: 600 1.12rem/1.35 var(--title); color: var(--leaf-deep); }
