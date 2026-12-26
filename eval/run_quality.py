@@ -57,10 +57,16 @@ class CallRecorder:
         return calls
 
 
+def documents(final):
+    """回复引用的资料编号；商品按品类合并引用，展开成每一件。"""
+    return {i for s in final.get('sources') or [] for i in s.get('files') or [s['id']]}
+
+
 def check_turn(expect, final):
     """返回未通过的断言列表。"""
     failed, reply = [], final.get('reply', '')
-    docs = {s['doc_id'] for s in final.get('sources') or [] if s.get('doc_id')}
+    docs = documents(final)
+    reply += ' '.join(f"[订单卡片 {c['order_id']}]" for c in final.get('order_cards') or [])
     actions = sorted(f"{s['kind']}:{s['order_id']}:{s['status']}" for s in final['slips'] if s['kind'] in {'payment', 'refund'})
     if 'actions' in expect and actions != sorted(expect['actions']):
         failed.append(f"单子 {actions} 应为 {expect['actions']}")
@@ -152,7 +158,7 @@ def run_scenarios(args, recorder, root, live):
                 first = service.chat(user, 'one', turn['say'], request_id=f'turn{number}')
                 item['seconds'] = round(time.monotonic() - started, 2)
                 final = finish(service, user, first, turn.get('do', {}))
-                item.update(reply=final['reply'], docs=sorted({s.get('doc_id') or s.get('url') for s in final.get('sources') or []}), steps=final.get('steps'),
+                item.update(reply=final['reply'], docs=sorted(documents(final)), steps=final.get('steps'),
                     slips=[f"{s['kind']}:{s['order_id']}:{s['status']}" for s in final['slips']], failed=check_turn(turn.get('expect', {}), final))
             except Exception as exc:
                 item['failed'] = [f'{type(exc).__name__}: {str(exc)[:200]}']
