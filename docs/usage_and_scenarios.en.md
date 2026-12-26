@@ -162,7 +162,7 @@ Use customer_a in a new chat.
 2. `just the keyboard one` One waybill for 1002, in transit.
 3. `how much was it, and did I pay?` It understands “it”: 129.00, paid.
 4. `what about 1008` Not your order, so nothing is found and nothing is revealed.
-5. `1007 到哪了` The answer is in Chinese: in transit.
+5. `1007 到哪了` Chinese is understood, and the English interface still answers in English: in transit.
 
 ### Paying
 
