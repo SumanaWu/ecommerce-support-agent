@@ -18,7 +18,7 @@ def test_styles_only_use_known_variables():
     for path in (ROOT / 'ui').rglob('*.css'):
         text = path.read_text()
         used, own = set(re.findall(r'var\(--([\w-]+)', text)), set(re.findall(r'--([\w-]+):', text))
-        known = own | set(re.findall(r'--([\w-]+):', (ROOT / 'ui/theme.css').read_text())) | {'i', 'run', 'a', 'b', 'at', 'n', 'done'}  # 由程序写在元素上
+        known = own | set(re.findall(r'--([\w-]+):', (ROOT / 'ui/theme.css').read_text())) | {'i', 'run', 'a', 'b', 'at', 'n', 'w', 'done'}  # 由程序写在元素上
         assert used <= known, (path.name, used - known)
 
 

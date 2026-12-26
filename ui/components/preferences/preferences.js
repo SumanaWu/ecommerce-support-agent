@@ -63,9 +63,12 @@ const controls = {
     // 选项很多时先只露出选中的，点开再挑。
     if (item.options.length <= 8) return el('div', 'chips', chips);
     const box = el('div', 'chips', chips);
+    // 展开后排成等宽的格子，格宽按最长的名字算，换了品类或语言也放得下。
+    box.style.setProperty('--w', Math.max(...item.options.map(([, text]) => [...text].reduce((n, c) => n + (c > '\u2e7f' ? 1 : .47), 0))));
     const more = button('chip more', '', () => { item.unfolded = !item.unfolded; fold(); }, {});
     const fold = () => {
       chips.forEach((c, i) => { c.hidden = !item.unfolded && !chosen.has(item.options[i][0]); });
+      box.classList.toggle('grid', !!item.unfolded);
       more.textContent = item.unfolded ? L.close : L.choose;
       more.setAttribute('aria-expanded', !!item.unfolded);
     };

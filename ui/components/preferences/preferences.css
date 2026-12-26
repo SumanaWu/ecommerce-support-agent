@@ -37,6 +37,9 @@ p, ul, ol { margin: 0; padding: 0; } li { list-style: none; } small, .about, .em
 .segments.none .spot { opacity: 0; }
 
 .chips { display: flex; flex-wrap: wrap; gap: .45rem; justify-content: flex-end; }
+.chips.grid { display: grid; flex: 1; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--w) * 1em + 1.9rem), 1fr)); }
+/* 展开时占满一整行，格子才排得成紧凑的矩形 */
+.row:has(.chips.grid) .control { grid-column: 2 / -1; grid-row: 2; }
 .chip { padding: .3rem .85rem; border-radius: 10px; background: var(--mist); color: var(--muted); border: 1px solid transparent; transition: background-color .2s, color .2s, transform .12s; }
 .chip.more { background: none; border: 1px dashed var(--sage); color: var(--leaf); } .chip[hidden] { display: none; }
 .chip:active { transform: scale(.95); }
@@ -88,7 +91,7 @@ input:focus, textarea:focus { outline: 0; background: var(--paper); border-color
 .rail input::-webkit-slider-thumb { box-shadow: var(--rest); }
 
 @media (max-width: 860px) {
-  .settings { padding: .2rem 1.1rem; } .row { grid-template-columns: 40px 1fr auto; gap: .5rem .8rem; } .control { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; } .chips { justify-content: flex-start; }
+  .settings { padding: .2rem 1.1rem; } .row { grid-template-columns: 40px 1fr auto; gap: .5rem .8rem; } .control, .row:has(.chips.grid) .control { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; } .chips { justify-content: flex-start; }
   .flow { grid-template-columns: 1fr; } .belt { width: 5rem; justify-self: center; margin: .3rem 0; } .budget { width: 100%; } .numbers { flex-wrap: wrap; } .numbers input[type=text] { flex-basis: 100%; }
   .context .reset { position: static; margin-top: .8rem; }
 }
