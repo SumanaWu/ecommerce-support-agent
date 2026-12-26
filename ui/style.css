@@ -26,7 +26,7 @@ button:active:not(:disabled) { transform: scale(.98); }
 /* 侧栏 */
 [data-testid="stSidebar"] { border-right: 0; }
 /* 品牌区是一张白纸，底边撕开，和对话里的气泡、小票同一种纸，与下面的操作分开。收起按钮在它的上半截，两块接成一张。 */
-.brand { display: flex; gap: .7rem; align-items: center; margin: 0 0 1.1rem; padding: 3.3rem 0 1.5rem; position: relative; isolation: isolate; }
+.brand { display: flex; gap: .7rem; align-items: center; margin: 0 0 1.1rem; padding: 2.1rem 0 2.7rem; position: relative; isolation: isolate; }
 .brand::before { content: ""; position: absolute; z-index: -1; inset: -2rem -3rem 0; background: linear-gradient(160deg, var(--paper), var(--page));
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom/12px 51% repeat-x, linear-gradient(#000 0 0) top/100% 60% no-repeat; }
 @media (min-width: 701px) { [data-testid="stSidebarHeader"] { position: absolute; top: 0; right: 1rem; z-index: 2; margin: 0; } }
