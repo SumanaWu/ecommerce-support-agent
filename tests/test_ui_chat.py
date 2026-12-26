@@ -101,6 +101,14 @@ def test_process_shows_who_did_what_and_hides_raw_data(app, team, svc):
     assert app.json
 
 
+def test_thinking_chain_stays_above_the_reply(app, team):
+    team.says('lead', [call('search_library', queries=['退货期限']), call('search_library', queries=['运费'])], '七天内。')
+    text = shown(say(app, '几天能退，运费谁出'))
+    chain = text[text.index('class="route"'):text.index('七天内。')]
+    assert [chain.index(s) for s in ('看你的订单', '判断怎么做', '×2', '根据结果再想想')] == sorted(chain.index(s) for s in ('看你的订单', '判断怎么做', '×2', '根据结果再想想'))
+    assert 'run' not in chain and 'route live' not in text
+
+
 def test_memory_result_is_shown_with_the_reply(app, team):
     team.notes({'scope': 'always', 'key': 'detail', 'value': 'brief', 'quote': '以后简短'})
     say(app, '以后简短')

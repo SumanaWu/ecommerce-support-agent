@@ -114,7 +114,7 @@ def think_step(state):
 
 def after_thinking(state):
     if state['calls']:
-        shared = {k: state[k] for k in ('user_id', 'session_id', 'request_id', 'root', 'briefing', 'said')} | {'wants': state.get('wants', True)}
+        shared = {k: state[k] for k in ('user_id', 'session_id', 'request_id', 'root', 'briefing', 'said', 'rounds')} | {'wants': state.get('wants', True)}
         return [Send('act', {**shared, 'call': call}) for call in state['calls']]
     return 'check'
 
@@ -137,7 +137,7 @@ def act(state):
         notify(stage='act', id=call['id'], tool=name, status='running')
         result = use(desk, call, lead.own_tools(desk.library), lead.NAME)
     notify(stage='act', id=call['id'], tool=name, status='done' if result['ok'] else 'failed')
-    step = {'agent': lead.NAME, 'tool': name, 'input': call['args'], 'ok': result['ok'], 'output': result['text']}
+    step = {'agent': lead.NAME, 'round': state['rounds'], 'tool': name, 'input': call['args'], 'ok': result['ok'], 'output': result['text']}
     return {'messages': [ToolMessage(content=result['text'], tool_call_id=call['id'], name=call['name'])], 'sources': desk.sources, 'steps': [step, *result.get('steps', [])]}
 
 
@@ -169,7 +169,7 @@ def finish(state):
     # 联网查过、回答里却一处没标的，单独列出来，让客户知道查过什么。
     looked = [s for i, s in state['sources'].items() if s['kind'] == 'web'] if not any(sources[i]['kind'] == 'web' for i in used) else []
     return {'response': {'status': 'completed', 'reply': text, 'order_cards': [rows[i] for i in wanted if i in rows], 'looked': looked[:5], 'suggestions': suggestions,
-        'sources': [sources[i] for i in used], 'steps': state['steps']}}
+        'sources': [sources[i] for i in used], 'steps': state['steps'], 'rounds': state['rounds']}}
 
 
 def build_workflow(checkpointer):

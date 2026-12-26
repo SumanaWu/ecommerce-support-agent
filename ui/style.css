@@ -151,22 +151,18 @@ button:active:not(:disabled) { transform: scale(.98); }
 /* 选单 */
 [class*="st-key-pick_"] { gap: .55rem; }
 
-/* 处理进度：包裹沿真实步骤前进 */
-.route { background: var(--paper); border-radius: 6px 18px 18px 18px; padding: 1.1rem 1.3rem 1rem; }
-.route p { margin: 0 0 .9rem; font-weight: 600; }
-.stMarkdown .route ol { list-style: none; margin: 0; padding: 0; display: flex; position: relative; }
-.stMarkdown .route li { flex: 1; margin: 0; padding: 1.35rem .4rem 0 0; position: relative; font-size: .88rem; color: var(--muted); line-height: 1.45; }
-.route li::before { content: ""; position: absolute; top: .3rem; left: 0; width: 100%; height: 3px; background: var(--line); }
-.stMarkdown .route li:last-child { flex: none; }
-.route li:last-child::before { width: 0; }
-.route li::after { content: ""; position: absolute; top: 0; left: 0; width: 13px; height: 13px; border-radius: 50%; box-sizing: border-box; background: var(--paper); border: 2px solid var(--line); }
-.route li.done::before { background: var(--sage); }
-.route li.done::after { background: var(--sage); border-color: var(--sage); }
-.route li.run { color: var(--ink); font-weight: 600; }
-.route li.run::before { background: repeating-linear-gradient(90deg, var(--peach) 0 8px, transparent 8px 15px); animation: road .7s linear infinite reverse; }
-.route li.run::after { background: var(--peach); border-color: var(--peach); border-radius: 3px; width: 17px; height: 15px; top: -1px; animation: hop .7s ease-in-out infinite; }
-.route li.fail { color: var(--rust); }
-.route li.fail::after { border-color: var(--rust); }
+/* 思考链：一条浅槽，每一步是一个小包裹。处理时一站站长出来，答完原样留在回复上方 */
+.stMarkdown .route { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 0; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 0 0 .65rem; padding: .4rem .95rem .4rem .45rem; border-radius: 16px; background: var(--mist); box-shadow: var(--sunk); }
+.stMarkdown .route li { display: flex; align-items: center; gap: .5rem; margin: 0; padding: 0; font-size: .88rem; line-height: 1.3; color: var(--muted); }
+.route li:not(:last-child)::after { content: ""; width: 1.5rem; height: 2px; margin: 0 .7rem 0 .2rem; border-radius: 1px; background: var(--sage); }
+.route .tile { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 9px; background: var(--soft); color: var(--deep); box-shadow: var(--rest); }
+.route b { margin-left: .3rem; font-family: var(--label); color: var(--deep); }
+.stMarkdown .route li.run { color: var(--ink); font-weight: 600; animation: step-in .35s var(--glide) both; }
+.route li:has(+ .run)::after { background: repeating-linear-gradient(90deg, var(--peach) 0 6px, transparent 6px 10px) !important; background-size: 10px 2px !important; animation: link .5s linear infinite; }
+.route li.run .tile { animation: hop .7s ease-in-out infinite; }
+.route li.fail .tile { background: transparent; box-shadow: none; border: 1.5px dashed var(--line); box-sizing: border-box; color: var(--muted); }
+@keyframes step-in { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes link { to { background-position: 10px 0; } }
 @keyframes hop { 50% { transform: translateY(-3px) rotate(-6deg); } }
 
 /* 处理过程 */
@@ -248,7 +244,7 @@ button:active:not(:disabled) { transform: scale(.98); }
 
 /* 质感：同一套纸纹和厚度，变量见 theme.css */
 .stApp, [data-testid="stSidebar"], .wb-stub, .slip-head { background-image: var(--grain); }
-[class*="st-key-say_"], [class*="st-key-ask_"] [data-testid="stChatMessageContent"], .manifest, .route, [class*="st-key-process_"] [data-testid="stExpanderDetails"] { box-shadow: var(--rest); }
+[class*="st-key-say_"], [class*="st-key-ask_"] [data-testid="stChatMessageContent"], .manifest, [class*="st-key-process_"] [data-testid="stExpanderDetails"] { box-shadow: var(--rest); }
 [class*="st-key-try_"] { box-shadow: var(--rest); transition: transform .25s var(--glide), box-shadow .25s; } [class*="st-key-try_"]:hover { box-shadow: var(--lift); }
 /* 撕边靠遮罩剪出来，自己的阴影会被一起剪掉，所以由外层投影 */
 .brand, :has(> .waybill), :has(> [class*="st-key-slip_"]) { filter: var(--cast); }
@@ -281,7 +277,7 @@ button:active:not(:disabled) { transform: scale(.98); }
   [class*="st-key-shelf_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x mandatory; gap: .7rem; scrollbar-width: none; }
   [class*="st-key-shelf_"] [data-testid="stColumn"] { flex: 0 0 82%; min-width: 82%; scroll-snap-align: start; }
   [class*="st-key-ask_"] [data-testid="stChatMessageContent"] { max-width: 84%; }
-  .route ol { display: block !important; } .stMarkdown .route li { padding: 0 0 .7rem 1.7rem; } .route li::before { width: 2px; height: 100%; left: 5px; top: 6px; } .route li:last-child::before { height: 0; } .route li::after { top: 5px; }
+  .stMarkdown .route li { font-size: .84rem; gap: .4rem; } .route li:not(:last-child)::after { width: .8rem; margin: 0 .5rem 0 .1rem; } .route .tile { width: 26px; height: 26px; }
   .stMarkdown .steps li { grid-template-columns: 26px 1fr 4rem; } .steps .bar { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } .belt .moving, .track .van { animation: none !important; } }

@@ -280,6 +280,8 @@ USB-C扩展坞|USB-C hubs
 看你的订单|Reading your orders
 判断怎么做|Deciding what to do
 根据结果再想想|Thinking over the results
+思考过程|How it was worked out
+这一步没有成功|This step did not succeed
 客服主管|Lead agent
 记忆|Memory
 人工工单|Support ticket

@@ -3,7 +3,6 @@ from uuid import uuid4
 
 import streamlit as st
 
-from src.agents.desk import TOOLS
 from src.agents.team import EXPERTS
 from src.customers import TRAITS
 from src.errors import classify
@@ -15,7 +14,6 @@ from ui.context import current, draw, esc, say, tag
 from ui.i18n import phrase, speaking, tr
 
 PAGE_SIZE, CHOICES_SHOWN = 10, 6
-PICTURES = {'lead': 'advice', 'clerk': 'slip', 'memory': 'habit', 'title': 'habit', **{name: 'advice' for name in EXPERTS}, **{name: tool.picture for name, tool in TOOLS.items()}}
 CONFIRM = {'payment': '确认付款', 'refund': '确认退款', 'ticket': '登记工单'}
 OPEN = {'payment': '还没有付款，请核对后确认。', 'refund': '还没有提交申请，请核对后确认。', 'ticket': '点一下才会登记。只记录在本地，没有真人实时接单。'}
 DONE = {'payment': '付款已记录在本地订单。', 'refund': '申请已登记，尚不代表到账。', 'ticket': '已登记在本地，没有真人实时接单。'}
@@ -115,7 +113,7 @@ def show_process(turn, key):
             (f"{totals['input_tokens'] + totals['output_tokens']:,}", 'token')]), cls='stats'))
         steps = turn.get('steps') or []
         if steps:
-            draw(tag('ul', *(tag('li', tag('span', art.icon(PICTURES.get(s['tool'], 'parcel'), 22), cls='pic'),
+            draw(tag('ul', *(tag('li', tag('span', art.icon(progress.PICTURES.get(s['tool'], 'parcel'), 22), cls='pic'),
                 tag('div', tag('b', esc(progress.label(s['tool']))), s['agent'] in EXPERTS and tag('i', esc(progress.label(s['agent']))),
                     tag('span', esc(brief(s))) + ('' if s['ok'] else tag('em', esc(s['output'][:120]))))) for s in steps), cls='did'))
         if spans:
@@ -126,7 +124,7 @@ def show_process(turn, key):
                 extra = tr('模型 · 输入 {0}，输出 {1}', span['input_tokens'], span['output_tokens']) + (tr(' · 重试 {0} 次', span['retries']) if span['retries'] else '') if model else ''
                 place = f"left:{span['offset_ms'] / end * 100:.1f}%;width:{max(.4, span['duration_ms'] / end * 100):.1f}%"
                 name = span['agent'] if model else span['name']
-                rows += tag('li', tag('span', art.icon(PICTURES.get(name, 'parcel'), 22), cls='pic'), tag('span', esc(progress.label(name)), extra and tag('em', esc(extra))), tag('span', tag('i', style=f'{place};--i:{index}'), cls='bar'), tag('span', seconds(span['duration_ms']), cls='ms'), cls='model' if model else 'tool')
+                rows += tag('li', tag('span', art.icon(progress.PICTURES.get(name, 'parcel'), 22), cls='pic'), tag('span', esc(progress.label(name)), extra and tag('em', esc(extra))), tag('span', tag('i', style=f'{place};--i:{index}'), cls='bar'), tag('span', seconds(span['duration_ms']), cls='ms'), cls='model' if model else 'tool')
             draw(tag('ol', rows, cls='steps'))
             st.caption(tr('条形的左端是开始的时刻，重叠的部分在同时进行；会话标题在回复之后才做，不算在总耗时里。') + '\n\n' + tr('输入 {0} token（其中 {1} 来自缓存），输出 {2} token。', totals['input_tokens'], totals['cached_tokens'], totals['output_tokens']))
         if st.toggle(tr('开发者视图'), key='raw_' + key):
@@ -170,6 +168,8 @@ def show_turn(turn, newest, stamped):
             return
         anchor = 'ref-' + turn['request_id'][:12]
         text, groups = cited(turn['reply'], turn.get('sources') or [], anchor)
+        if turn.get('rounds'):
+            draw(progress.Route.of(turn).markup())
         if text:
             speak(key, text)
         # 已经有单子的订单不再重复出运单。
