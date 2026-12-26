@@ -1,0 +1,12 @@
+[
+ {"user": "customer_a", "say": "想换个好点的阅读灯，推荐哪款", "shelves": ["阅读灯"]},
+ {"user": "customer_a", "say": "最近有什么值得买的吗", "shelves": ["宠物食盆", "瑜伽垫", "保温杯", "笔记本支架"]},
+ {"user": "customer_b", "say": "想买个烧水的，哪款合适", "shelves": ["电热水壶"]},
+ {"user": "customer_b", "say": "晚上看书用的灯选哪个", "shelves": ["阅读灯", "台灯"]},
+ {"user": "customer_c", "say": "电饭煲选多大的好", "shelves": ["电饭煲"]},
+ {"user": "customer_c", "say": "周末要带孩子出去露营，能带点什么", "shelves": ["保温杯", "运动背包", "蓝牙音箱", "瑜伽垫"]},
+ {"user": "customer_d", "say": "给我推荐个水杯", "shelves": ["保温杯"]},
+ {"user": "customer_d", "say": "给上高中的孩子买个书包，哪个合适", "shelves": ["运动背包"]},
+ {"user": "customer_e", "say": "想再添个花盆，选哪个", "shelves": ["园艺花盆"]},
+ {"user": "customer_e", "say": "出门带的包推荐一款", "shelves": ["运动背包"]}
+]

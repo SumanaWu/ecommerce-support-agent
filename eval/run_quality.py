@@ -72,6 +72,8 @@ def check_turn(expect, final):
     actions = sorted(f"{s['kind']}:{s['order_id']}:{s['status']}" for s in final['slips'] if s['kind'] in {'payment', 'refund'})
     if 'actions' in expect and actions != sorted(expect['actions']):
         failed.append(f"单子 {actions} 应为 {expect['actions']}")
+    if 'actions_any' in expect and actions not in [sorted(a) for a in expect['actions_any']]:
+        failed.append(f"单子 {actions} 应为其中之一 {expect['actions_any']}")
     wording += [f'回复缺少 /{p}/' for p in expect.get('reply', []) if not re.search(p, reply)]
     wording += [f'回复不应出现 /{p}/' for p in expect.get('no_reply', []) if re.search(p, reply)]
     if expect.get('docs') and not set(expect['docs']) & docs:
