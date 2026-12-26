@@ -9,4 +9,12 @@
   --title: "Yuanti SC", "YouYuan", "Hiragino Maru Gothic ProN", "PingFang SC", "Microsoft YaHei", ui-rounded, sans-serif;
   --label: "DIN Alternate", "Bahnschrift", "Roboto Condensed", "Arial Narrow", ui-monospace, monospace;
   --glide: cubic-bezier(.3, .7, .3, 1);
+  /* 质感：整站是一叠纸。grain 极淡的纸纹，只铺在页面底和色块上，白纸留干净；rest 平放，lift 拿起，sunk 压下去的凹槽，press 有厚度的按键，cast 给带撕边的单据投影。 */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .13 0 0 0 0 .19 0 0 0 0 .16 .14 0 0 0 -.05'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+  --rest: inset 0 1px 0 rgb(255 255 255 / .75), 0 0 0 1px rgb(33 49 42 / .04), 0 1px 2px rgb(33 49 42 / .06), 0 8px 20px -10px rgb(33 49 42 / .18);
+  --lift: inset 0 1px 0 rgb(255 255 255 / .75), 0 0 0 1px rgb(33 49 42 / .04), 0 2px 4px rgb(33 49 42 / .06), 0 18px 32px -14px rgb(33 49 42 / .28);
+  --sunk: inset 0 1px 3px rgb(33 49 42 / .13), inset 0 0 0 1px rgb(33 49 42 / .03);
+  --press: inset 0 1px 0 rgb(255 255 255 / .32), inset 0 -2px 0 rgb(33 49 42 / .13), 0 1px 2px rgb(33 49 42 / .14), 0 6px 12px -6px rgb(33 49 42 / .3);
+  --pressed: inset 0 2px 4px rgb(33 49 42 / .2);
+  --cast: drop-shadow(0 1px 1px rgb(33 49 42 / .1)) drop-shadow(0 8px 12px rgb(33 49 42 / .09));
 }

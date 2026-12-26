@@ -11,9 +11,9 @@ code { font: .9em ui-monospace, monospace; background: var(--mist); border-radiu
 
 /* 五个模块：选中的那张抬起来，露出颜色 */
 .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: .7rem; margin: 1.1rem 0 1.5rem; }
-.tab { display: grid; justify-items: start; gap: .9rem; padding: 1rem 1.1rem .9rem; border-radius: 16px; background: var(--paper); color: var(--deep); text-align: left; font: 600 1.02rem/1.4 var(--title); transition: background-color .25s, transform .3s var(--glide); }
+.tab { display: grid; box-shadow: var(--rest); justify-items: start; gap: .9rem; padding: 1rem 1.1rem .9rem; border-radius: 16px; background: var(--paper); color: var(--deep); text-align: left; font: 600 1.02rem/1.4 var(--title); transition: background-color .25s, transform .3s var(--glide), box-shadow .3s; }
 .tab .icon { transition: transform .35s var(--glide); } .tab:hover .icon { transform: rotate(-8deg) scale(1.1); }
-.tab[aria-selected=true] { background: var(--soft); transform: translateY(-4px); }
+.tab[aria-selected=true] { background: var(--soft); transform: translateY(-4px); box-shadow: var(--lift); }
 
 /* 旅程：包裹沿传送带走过六站 */
 .track { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); padding-top: 2.4rem; }
@@ -60,6 +60,11 @@ details[open] summary { color: var(--leaf-deep); font-weight: 600; } details p {
 .steps input { appearance: none; width: 22px; height: 22px; margin: 3px 0 0; border: 2px solid var(--sage); border-radius: 7px; cursor: pointer; display: grid; place-items: center; transition: background-color .2s; } .steps input:checked { background: var(--leaf); border-color: var(--leaf); }
 .steps input:checked::after { content: ""; width: 5px; height: 10px; margin-top: -3px; border-right: 2.5px solid var(--paper); border-bottom: 2.5px solid var(--paper); transform: rotate(45deg); animation: stamp .25s var(--glide); } @keyframes stamp { from { scale: 2; opacity: 0; } }
 .steps .open { background: var(--mist); font-size: .88rem; padding: .3rem .8rem; } .finished { margin-top: .8rem; padding: .6rem 1rem; border-radius: 12px; background: var(--wash); color: var(--leaf-deep); font-weight: 600; animation: rise .35s var(--glide) both; }
+
+/* 质感：变量见 ui/theme.css */
+.detail, .pages section { background-image: var(--grain); }
+.dot, .detail, .phone, .pages section, .faq, .steps, .bubble p, .open { box-shadow: var(--rest); }
+.main { box-shadow: var(--press); } .main:active { box-shadow: var(--pressed); } input[type=search], .meter { box-shadow: var(--sunk); }
 
 @media (max-width: 760px) {
   .tabs { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -1rem; padding: 6px 1rem 0; } .tab { flex: 0 0 8.4rem; }

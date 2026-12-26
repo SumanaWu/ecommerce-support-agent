@@ -235,6 +235,22 @@ button:active:not(:disabled) { transform: scale(.98); }
 .doc .web { padding: .05rem .45rem; border-radius: 6px; background: var(--fog); color: var(--blue); font-size: .76rem; }
 [data-testid="stPopoverBody"] { background: var(--paper); }
 
+/* 质感：同一套纸纹和厚度，变量见 theme.css */
+.stApp, [data-testid="stSidebar"], .wb-stub, .slip-head { background-image: var(--grain); }
+[class*="st-key-say_"], [class*="st-key-ask_"] [data-testid="stChatMessageContent"], .manifest, .route, [class*="st-key-process_"] [data-testid="stExpanderDetails"] { box-shadow: var(--rest); }
+[class*="st-key-try_"] { box-shadow: var(--rest); transition: transform .25s var(--glide), box-shadow .25s; } [class*="st-key-try_"]:hover { box-shadow: var(--lift); }
+/* 撕边靠遮罩剪出来，自己的阴影会被一起剪掉，所以由外层投影 */
+.brand, :has(> .waybill), :has(> [class*="st-key-slip_"]) { filter: var(--cast); }
+[data-testid="stSidebar"] { box-shadow: inset -10px 0 16px -14px rgb(33 49 42 / .28); }
+[data-testid="stBaseButton-primary"]:not(:disabled), [data-testid="stSidebar"] [class*="st-key-new_"] button { box-shadow: var(--press); }
+[data-testid="stBaseButton-primary"]:active:not(:disabled), [data-testid="stSidebar"] [class*="st-key-new_"] button:active { box-shadow: var(--pressed); }
+[data-testid="stSidebar"] [class*="st-key-open_current"] button { box-shadow: var(--rest); }
+[data-testid="stSidebar"] [data-testid="stTextInputRootElement"], .steps .bar { box-shadow: var(--sunk); }
+[data-testid="stTopNavLink"][aria-current="page"] { box-shadow: var(--sunk); }
+[data-testid="stChatInput"] > div { box-shadow: var(--lift); } [data-testid="stChatInput"] > div:focus-within { box-shadow: 0 0 0 4px var(--wash), var(--lift); }
+.shelf .tile, [data-testid="stChatMessage"] > img { box-shadow: var(--rest); }
+[data-testid="stTooltipContent"], [data-testid="stPopoverBody"] { box-shadow: var(--lift); }
+
 @media (max-width: 700px) {
   [data-testid="stMainBlockContainer"] { padding-left: 1rem; padding-right: 1rem; }
   [data-testid="stChatMessage"] { gap: .5rem; } [data-testid="stChatMessage"] > img { width: 36px; height: 36px; }

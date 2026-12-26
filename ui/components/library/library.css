@@ -45,6 +45,11 @@ mark { background: linear-gradient(var(--mark), var(--mark)) no-repeat 0 / 100% 
 .found { margin: 1rem 0 0; color: var(--muted); font-size: .95rem; } .none { padding: 3.5rem 0; color: var(--muted); } .none b { display: block; color: var(--ink); font-size: 1.15rem; margin-bottom: .3rem; }
 .settle { animation: settle .2s ease-out both; } @keyframes settle { from { opacity: .25; transform: translateY(6px); } }
 .group header .icon { animation: sway 5s ease-in-out infinite; transform-origin: 50% 90%; } @keyframes sway { 50% { transform: rotate(-5deg); } }
+/* 质感：变量见 ui/theme.css */
+.library { box-shadow: var(--rest); } .top, .nav { background-image: var(--grain); }
+.search input, .common, .full dl { box-shadow: var(--sunk); }
+.top { box-shadow: 0 1px 0 rgb(33 49 42 / .05), 0 6px 12px -10px rgb(33 49 42 / .35); position: relative; z-index: 3; }
+
 @media (max-width: 760px) {
   .library { grid-template: auto auto 1fr / 1fr; height: calc(100dvh - 4.6rem); }
   .top { flex-wrap: wrap; gap: .4rem; padding: .7rem .9rem .3rem; } .search { flex-basis: 100%; } .kinds button { padding: .4rem .8rem; }
