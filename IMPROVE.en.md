@@ -2,7 +2,17 @@
 
 English · [中文](IMPROVE.md)
 
-Phase 10 is current. Earlier phases are historical records; files and behavior they mention may have been replaced.
+Phase 10 and its follow-up are current. Earlier phases are historical records; files and behavior they mention may have been replaced.
+
+## Phase 10 follow-up: the clerk, return periods and the back office
+
+1. **Return periods are decided by code.** Each order says whether it is inside or past the period, and the orders still inside are listed, so the model no longer compares days.
+2. **The clerk.** A small agent that reads only the conversation, alongside the lead, and judges whether the customer wants something done or is asking or describing. If not, no slip is drawn up. Replaying 50 earlier slips, it stopped one unwanted slip and none wrongly. Everyday questions are no slower; after-sales questions average 0.4 s more, because a stopped slip means answering again.
+3. **Every misformatted call is caught.** Besides JSON, the `<parameter>` form is recovered; unreadable ones go back to the model instead of showing code to the customer.
+4. **Back office page.** The profile now lives here. A live flow, updated every second, shows the current step and who is working; limits show how much the latest turn used, and usage is broken down by agent. It holds measurements only, never the conversation.
+5. **Interface.** The home page opens at its title and fits common windows; the sidebar shows gender; the chat title appears after the reply in the timeline; two swapped buttons in the guide are fixed.
+6. **Conversation limit** raised from 2,500 to 10,000 tokens, so 10 rounds almost always fit in full.
+7. **Verification.** 179 offline tests pass; the 24 held-out process scenarios scored 24/24 on their first run. Details and costs are in the [verification record](eval/results/README.en.md).
 
 ## Phase 10: stricter processes, 100 orders and customer profiles
 
