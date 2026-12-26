@@ -62,7 +62,7 @@ def barcode(number, height=26):
 
 
 AVATARS = {name: str(Path(__file__).with_name(f'avatar_{name}.svg')) for name in ('user', 'helper')}
-LOGO = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" width="34" height="34"><path d="M3 9.5L17 3l14 6.5v15L17 31 3 24.5z" fill="#fff"/><path d="M3 9.5L17 16l14-6.5M17 16v15" fill="none" stroke="#2C7257" stroke-width="1.8"/><path d="M10 6.2l14 6.5v6l-3.5-1.7v-2.6L6.5 7.8z" fill="#F79F68"/></svg>'''
+LOGO = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" width="34" height="34"><path d="M3 9.5L17 3l14 6.5v15L17 31 3 24.5z" fill="#CFE2D4"/><path d="M3 9.5L17 16l14-6.5M17 16v15" fill="none" stroke="#2C7257" stroke-width="1.8"/><path d="M10 6.2l14 6.5v6l-3.5-1.7v-2.6L6.5 7.8z" fill="#F79F68"/></svg>'''
 
 
 def _parcel(x, y, w, h, tone, picture=''):
