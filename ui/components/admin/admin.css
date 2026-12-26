@@ -1,11 +1,11 @@
 /* 后台管理：公共部分在 ../sheet.css。 */
 .lead { color: var(--muted); font-size: .95rem; margin: -.5rem 0 .9rem; }
 .link { color: var(--muted); font-size: .9rem; } .what, .quote { color: var(--muted); font-size: .86rem; display: block; }
-.portrait { background-image: var(--grain); box-shadow: var(--rest); background-color: color-mix(in srgb, var(--rose) 60%, var(--paper)); border-radius: 20px; padding: 1.2rem 1.3rem 1.3rem; } .portrait .about { color: var(--berry); margin: .15rem 0 .8rem; }
-.portrait ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .6rem; }
-.portrait li { background: var(--paper); border-radius: 12px; box-shadow: var(--rest); display: grid; min-width: 0; } .portrait input[type=text] { width: auto; margin: .6rem; align-self: center; }
-.trait { text-align: left; align-self: start; padding: .6rem .95rem .7rem; min-width: 0; border-radius: 12px; } .trait b { display: block; font-weight: 600; font-size: .98rem; overflow-wrap: anywhere; } .trait b.none { color: var(--muted); font-weight: 400; } .trait .quote { display: block; }
-.trait:hover b { color: var(--leaf); }
+/* 画像：和流程里的节点同一种小块 */
+.traits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .6rem; } .traits li { display: grid; min-width: 0; border-radius: 14px; background: var(--page); }
+.traits input[type=text] { width: auto; margin: .6rem; align-self: center; }
+.trait { text-align: left; padding: .6rem .95rem .7rem; min-width: 0; border-radius: 14px; display: grid; align-content: start; transition: background-color .3s, box-shadow .2s, transform .2s var(--glide); } .trait:hover { transform: translateY(-2px); background: var(--mist); box-shadow: var(--rest); }
+.trait b { font-weight: 600; font-size: .98rem; overflow-wrap: anywhere; } .trait b.none { color: var(--muted); font-weight: 400; }
 .tile .icon { stroke-width: 3; } .icon .k { fill: var(--peach); stroke: var(--peach); }
 .board { background: var(--paper); border-radius: 20px; padding: 1.2rem 1.6rem 1.4rem; box-shadow: var(--rest); }
 

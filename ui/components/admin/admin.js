@@ -39,7 +39,7 @@ const parts = {
       setTimeout(() => snack.remove(), 6000);
     }
     state.event = latest?.id;
-    root.replaceChildren(...[el('section', 'portrait', el('h3', '', L.portrait), el('p', 'about', L.portraitAbout), el('ul', '', data.traits.map(trait)), history), snack].filter(Boolean));
+    root.replaceChildren(...[el('h2', '', L.portrait), el('p', 'lead', L.portraitAbout), el('section', 'board', el('ul', 'traits', data.traits.map(trait)), history), snack].filter(Boolean));
   },
 
   // 骨架只建一次，之后每秒只改状态和数字，动画不会被打断。

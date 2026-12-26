@@ -199,7 +199,7 @@ token|tokens
 换一个更短的词试试，或者直接去对话里提问。|Try a shorter word, or ask in the chat.
 最近变更|Recent changes
 人物画像|About you
-推荐商品时参考。客户在对话里说到自己的情况变了，会跟着更新；点一下也能改|Used when recommending products. It updates when the customer mentions a change in the chat; click one to edit it
+推荐商品时参考。客户在对话里说到自己的情况变了，会跟着更新；点一下也能改。|Used when recommending products. It updates when the customer mentions a change in the chat; click one to edit it.
 还不知道|Not known yet
 性别|Gender
 年龄|Age

@@ -57,7 +57,7 @@ def portrait():
         spoken[change['trait']] = change['quote']  # 每个方面最近一次改动依据的原话
     return {'part': 'portrait', 'who': user_id, 'traits': [{'key': k, 'name': tr(v), 'value': profile.get(k), 'text': tr(str(profile[k])) if k in profile else '', 'quote': spoken.get(k)} for k, v in TRAITS.items()],
         'events': [{'id': c['id'], 'action': c['action'], 'text': told(c), 'time': moment(c['created_at']).astimezone().strftime('%m-%d %H:%M')} for c in people.changes(user_id, 12)],
-        'labels': {k: tr(v) for k, v in {'portrait': '人物画像', 'portraitAbout': '推荐商品时参考。客户在对话里说到自己的情况变了，会跟着更新；点一下也能改', 'unknown': '还不知道', 'history': '最近变更', 'undo': '撤销'}.items()}}
+        'labels': {k: tr(v) for k, v in {'portrait': '人物画像', 'portraitAbout': '推荐商品时参考。客户在对话里说到自己的情况变了，会跟着更新；点一下也能改。', 'unknown': '还不知道', 'history': '最近变更', 'undo': '撤销'}.items()}}
 
 
 @st.cache_data(ttl=3, show_spinner=False)
