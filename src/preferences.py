@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 OBSERVATIONS = 3  # 同一个习惯出现几次后转为长期
 CUSTOM_CHARS, TEXT_CHARS = 150, 60
-CHOICES = {'detail': {'brief': '简洁', 'full': '详细'}, 'emoji': {'on': '可以用表情', 'off': '不用表情'}, 'tone': {'friendly': '友好', 'formal': '正式', 'casual': '自然'},
+CHOICES = {'detail': {'brief': '简洁', 'full': '详细'}, 'emoji': {'on': '可用', 'off': '不可用'}, 'tone': {'friendly': '友好', 'formal': '正式', 'casual': '自然'},
     'format': {'conclusion': '先说结论', 'steps': '分步骤', 'bullets': '列要点', 'table': '用表格'}}
 MANY = {'format', 'shopping_category', 'shopping_brand'}
 NAMES = {'detail': '回答详略', 'language': '回复语言', 'emoji': '表情符号', 'format': '内容组织', 'tone': '语气', 'shopping_category': '关注品类', 'shopping_brand': '常选品牌',

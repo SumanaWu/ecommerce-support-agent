@@ -20,7 +20,8 @@ p, ul, ol { margin: 0; padding: 0; } li { list-style: none; } small, .about, .em
 .other { font-style: normal; font-size: .88rem; padding: .15rem .7rem; border-radius: 8px; background: var(--fog); color: var(--blue); }
 
 .switch { display: flex; align-items: center; gap: .8rem; }
-.side { color: var(--muted); transition: color .2s; }
+.side { min-width: 4rem; color: var(--muted); transition: color .2s; } /* 等宽，各行的开关才能上下对齐 */
+.side:first-child { text-align: right; } .side:last-child { text-align: left; }
 .switch[data-at=left] .side:first-child, .switch[data-at=right] .side:last-child { color: var(--leaf-deep); font-weight: 600; }
 .track { width: 58px; height: 32px; border-radius: 16px; background: var(--line); position: relative; transition: background-color .25s; flex: none; }
 .track i { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--paper); box-shadow: 0 1px 4px rgb(38 53 47 / .25); transition: transform .28s var(--glide), width .2s; }

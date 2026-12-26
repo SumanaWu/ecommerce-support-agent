@@ -203,8 +203,8 @@ USB-C扩展坞|USB-C hubs
 自定义风格|Custom style
 简洁|Brief
 详细|Detailed
-可以用表情|Emoji welcome
-不用表情|No emoji
+可用|On
+不可用|Off
 友好|Friendly
 正式|Formal
 自然|Casual
