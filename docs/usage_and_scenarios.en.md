@@ -218,4 +218,4 @@ Use customer_b, who owns 1008 to 1010.
 
 ## When something looks wrong
 
-Open “How this was handled” to see what was looked up; “Developer view” shows the raw parameters. The most useful report has the customer ID, your exact words and the actual reply. Scores and known issues are in `eval/results/README.en.md`.
+Open “How this was handled” to see what was looked up; “Developer view” shows the raw parameters. The most useful report has the customer ID, your exact words and the actual reply.

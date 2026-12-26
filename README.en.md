@@ -308,7 +308,7 @@ Commands under `eval/` call the real model and cost money; start Qdrant and impo
 | `broad_scenarios.json`, `unseen_scenarios.json` | 50 vague or off-document questions; 24 rephrased scenarios |
 | `memory_cases.json` | 64 labeled preferences |
 
-Scenarios check only what the customer sees and the database, not which tools were used. [Results and limits](eval/results/README.en.md).
+Scenarios check only what the customer sees and the database, not which tools were used. Scores and known issues are in the [verification record](eval/results/README.en.md).
 
 ## 11 Deployment
 

@@ -308,7 +308,7 @@ python eval/run_quality.py --memory --report /tmp/memory.json
 | `broad_scenarios.json`、`unseen_scenarios.json` | 50 组笼统说法与资料外问题；24 组换了说法的场景 |
 | `memory_cases.json` | 64 条偏好标注 |
 
-题集只检查客户看得到的结果和数据库，不检查中间用了哪些工具。[结果与局限](eval/results/README.md)。
+题集只检查客户看得到的结果和数据库，不检查中间用了哪些工具。评估成绩和已知问题见[验证记录](eval/results/README.md)。
 
 ## 11 部署
 
