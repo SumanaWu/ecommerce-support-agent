@@ -203,9 +203,9 @@ class SupportStore:
             later = (datetime.now(timezone.utc) + timedelta(seconds=30 * 2 ** (attempts - 1) if attempts else 0)).isoformat()
             db.execute('INSERT OR REPLACE INTO learning_jobs VALUES (?,?,?,?,?)', (user_id, request_id, attempts, later, error[:60]))
 
-    def due(self, limit=20):
+    def due(self):
         with self.connect() as db:
-            return [dict(r) for r in db.execute('SELECT * FROM learning_jobs WHERE next_at<=? AND attempts<6 ORDER BY next_at LIMIT ?', (now(), limit))]
+            return [dict(r) for r in db.execute('SELECT * FROM learning_jobs WHERE next_at<=? AND attempts<6 ORDER BY next_at LIMIT 20', (now(),))]
 
     def learned(self, user_id, request_id):
         with self.connect() as db:

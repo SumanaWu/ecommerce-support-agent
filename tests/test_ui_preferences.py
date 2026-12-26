@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.helpers import HERE, ME, day, open_app
+from tests.helpers import ME, day, open_app
 from ui.components import preferences as component
 
 CASE = 'case_1'

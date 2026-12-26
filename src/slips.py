@@ -82,7 +82,7 @@ def _execute(session, row, method):
         session.merge(Ticket(ticket_id=ticket_id, reason=json.loads(row.details)['reason'][:300], context=row.session_id, status='pending'))
         result = {'success': True, 'ticket_id': ticket_id[:8]}
     else:
-        order, payment, _ = _facts(session, row.user_id, row.order_id)
+        _, payment, _ = _facts(session, row.user_id, row.order_id)
         if not payment or tools.money(payment.amount) != tools.money(row.amount):
             result = {'success': False, 'reason': '订单金额已变化，请重新发起'}
         elif row.kind == 'payment':

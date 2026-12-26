@@ -22,7 +22,7 @@ FAILURES = {
     'TIMEOUT': (True, '服务响应超时，请稍后重试。'),
     'UNAVAILABLE': (True, '本次处理暂未完成，请稍后重试。'),
 }
-MESSAGES = [message for _, message in FAILURES.values()]
+ATTEMPTS = 2
 
 
 def classify(exc):
@@ -40,18 +40,18 @@ def classify(exc):
     return (code, *FAILURES[code])
 
 
-def call_with_retry(fn, *, max_attempts=2, deadline=None, on_retry=None):
+def call_with_retry(fn, *, deadline=None, on_retry=None):
     """只重试暂时性故障；deadline 为 time.monotonic() 时刻，到期后不再发起新的尝试。"""
-    for attempt in range(max_attempts):
+    for attempt in range(ATTEMPTS):
         try:
             return fn()
         except Exception as exc:
             code, retryable, message = classify(exc)
-            logger.warning('Attempt %d/%d failed: %s (%s)', attempt + 1, max_attempts, type(exc).__name__, code)
+            logger.warning('Attempt %d/%d failed: %s (%s)', attempt + 1, ATTEMPTS, type(exc).__name__, code)
             expired = deadline is not None and time.monotonic() >= deadline
-            if attempt + 1 == max_attempts or not retryable or expired:
+            if attempt + 1 == ATTEMPTS or not retryable or expired:
                 raise ServiceError(message, code) from exc
             if on_retry:
-                on_retry(code)
+                on_retry()
             if getattr(exc, 'status_code', None):
                 time.sleep(min(4, 0.5 * 2 ** attempt) + random.random() * 0.2)

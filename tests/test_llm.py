@@ -71,7 +71,7 @@ def test_deepseek_tool_protocol(monkeypatch):
         model = llm.get_llm().bind_tools([lookup])
         first = model.invoke([HumanMessage(content='查询订单 1001')])
         assert first.tool_calls[0]['args'] == {'order_id': 1001}
-        assert llm.extract_usage(first)['total_tokens'] == 15
+        assert first.usage_metadata['total_tokens'] == 15
         result = model.invoke([HumanMessage(content='查询订单 1001'), first,
                                ToolMessage(content='delivered', tool_call_id='call_1')])
         assert result.content == '已查询。'

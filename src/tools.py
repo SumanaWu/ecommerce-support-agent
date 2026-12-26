@@ -7,7 +7,6 @@ from sqlalchemy.exc import OperationalError
 
 from src.backend.db import Order, Payment, Refund, get_engine, get_session_factory, init_db
 from src.backend.seed import seed as _seed_data
-from src.payment_methods import PAYMENT_METHODS
 
 logger = logging.getLogger('support_agent.tools')
 ORDER = {'placed': '已下单，尚未发货', 'shipped': '已发货，运输中', 'delivered': '已签收', 'cancelled': '已取消'}

@@ -10,8 +10,6 @@ from src.errors import ServiceError, call_with_retry
 
 load_dotenv()
 
-EMPTY_USAGE = {'input_tokens': 0, 'output_tokens': 0, 'total_tokens': 0}
-
 
 @lru_cache(maxsize=8)
 def _client(factory, model, key, base_url, temperature):
@@ -39,15 +37,6 @@ def as_text(content) -> str:
     return str(content)
 
 
-def extract_usage(ai_message) -> dict:
-    meta = getattr(ai_message, 'usage_metadata', None)
-    return {k: meta.get(k) for k in EMPTY_USAGE} if meta else {}
-
-
-def sum_usage(*usages: dict) -> dict:
-    return {key: sum((u or {}).get(key) or 0 for u in usages) for key in EMPTY_USAGE}
-
-
 def call_model(model, messages, agent, json_mode=False, tools=None, on_text=None):
     """所有 Agent 的唯一模型入口：预算、重试、JSON 模式与度量都在这里处理。on_text 收到边生成边更新的全文。"""
     from src.context import estimate_messages
@@ -60,7 +49,7 @@ def call_model(model, messages, agent, json_mode=False, tools=None, on_text=None
         model = model.bind(response_format={'type': 'json_object'})
     with telemetry.span('chat', os.environ.get('DEEPSEEK_MODEL', 'deepseek-flash'), agent) as record:
         record['estimated_tokens'] = estimate_messages(messages)
-        def retried(code):
+        def retried():
             record['retries'] = record.get('retries', 0) + 1
 
         def request():

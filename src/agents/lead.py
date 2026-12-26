@@ -7,7 +7,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from src import slips, tools
-from src.agents.desk import TOOLS, days_kept, describe_order
+from src.agents.desk import days_kept, describe_order
 from src.agents.team import EXPERTS, FACTS, TAILOR, available, enabled, handbook
 from src.context import plain
 from src.preferences import NAMES, readable

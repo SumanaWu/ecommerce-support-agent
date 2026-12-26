@@ -8,7 +8,7 @@ from src.agents.desk import TOOLS
 from src.agents.team import EXPERTS
 from src.backend.seed import CUSTOMERS
 from src.customers import TRAITS
-from src.errors import MESSAGES
+from src.errors import FAILURES
 from src.payment_methods import PAYMENT_METHODS
 from src.preferences import CHOICES, NAMES
 from ui.i18n import EN
@@ -37,7 +37,7 @@ def test_every_interface_string_is_translated():
 
 def test_backend_text_shown_in_the_interface_is_translated():
     """状态、偏好、错误原因来自后端，界面上同样要有英文。"""
-    shown = {*NAMES.values(), *TRAITS.values(), *MESSAGES, *PAYMENT_METHODS.values(), *slips.KINDS.values(), *(name for options in CHOICES.values() for name in options.values())}
+    shown = {*NAMES.values(), *TRAITS.values(), *(message for _, message in FAILURES.values()), *PAYMENT_METHODS.values(), *slips.KINDS.values(), *(name for options in CHOICES.values() for name in options.values())}
     shown |= {row[k] for row in CUSTOMERS for k in ('identity', 'region')}
     shown |= {name for names in (tools.ORDER, tools.PAYMENT, tools.REFUND) for name in names.values()}
     for module in ('slips', 'tools', 'service', 'storage', 'preferences', 'customers'):

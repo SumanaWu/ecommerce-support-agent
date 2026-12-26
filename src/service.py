@@ -186,7 +186,7 @@ class SupportService:
                     return self.get_request(user_id, session_id, request_id)
             else:
                 self._open(user_id, session_id, request_id, 'chat', message)
-            learning = self._learn_soon(user_id, session_id, request_id, message)
+            learning = self._learn_soon(user_id, session_id, request_id)
             self._answer(user_id, session_id, request_id, language, message=message, listener=listener)
             self.naming.add((user_id, session_id))
             self.learners.submit(self._name_session, user_id, session_id, request_id, language)
@@ -287,7 +287,7 @@ class SupportService:
             return {'status': 'completed', 'reply': '', 'request_id': slip['request_id'], 'session_id': session_id, 'user_id': user_id, 'slips': group}
 
     # 记忆 -----------------------------------------------------------------
-    def _learn_soon(self, user_id, session_id, request_id, message):
+    def _learn_soon(self, user_id, session_id, request_id):
         """与主控同时进行，不占回复时间。"""
         if not enabled('memory'):
             return None

@@ -61,9 +61,9 @@ def icon(name, size=40):
     return f'<svg class="icon" viewBox="0 0 48 48" width="{size}" height="{size}" aria-hidden="true">{ICONS.get(name, _BOX)}</svg>'
 
 
-def barcode(number, height=26):
+def barcode(number):
     """由编号确定的条码纹样，仅作识别用的图案。"""
-    bars, x = [], 0
+    bars, x, height = [], 0, 26
     for index, char in enumerate(f'*{number}*'):
         code = (ord(char) * 37 + index * 11) % 128
         for bit in range(7):
@@ -79,10 +79,10 @@ AVATARS = {name: str(Path(__file__).with_name(f'avatar_{name}.svg')) for name in
 LOGO = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" width="34" height="34"><path d="M3 9.5L17 3l14 6.5v15L17 31 3 24.5z" fill="#CFE2D4"/><path d="M3 9.5L17 16l14-6.5M17 16v15" fill="none" stroke="#2C7257" stroke-width="1.8"/><path d="M10 6.2l14 6.5v6l-3.5-1.7v-2.6L6.5 7.8z" fill="#F79F68"/></svg>'''
 
 
-def _parcel(x, y, w, h, tone, picture=''):
+def _parcel(x, y, w, h, tone, picture):
     """传送带上的一只包裹：封箱带居中，正面印着里面的商品。"""
     size = min(w, h) * .62
-    mark = f'<svg class="icon" x="{x + (w - size) / 2:.1f}" y="{y + h - size - 5:.1f}" width="{size:.1f}" height="{size:.1f}" viewBox="0 0 48 48">{ICONS[picture]}</svg>' if picture else ''
+    mark = f'<svg class="icon" x="{x + (w - size) / 2:.1f}" y="{y + h - size - 5:.1f}" width="{size:.1f}" height="{size:.1f}" viewBox="0 0 48 48">{ICONS[picture]}</svg>'
     return f'<g><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="3" class="{tone}"/><rect x="{x + w / 2 - 6}" y="{y}" width="12" height="{h * .2:.1f}" class="tape"/>{mark}</g>'
 
 
