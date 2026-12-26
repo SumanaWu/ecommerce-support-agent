@@ -77,7 +77,7 @@ class draft_slip(BaseModel):
     order_ids: list[int] = Field(default_factory=list, max_length=20, description='客户点名要办的订单，每笔一张，订单号要和他说的那件商品对得上。他想退款但没点名时留空：屏幕上会出一张列好可退订单的单子由他勾选，这就是在问他要退哪几笔，不用另外再问，也不要替他全选。工单留空')
     reason: str = Field('', max_length=300, description='退款原因或工单要说明的事，用客户的意思概括')
     then: str = Field('', max_length=300, description='只有在这件事办成之后才能接着做的事，没有就留空')
-    message: str = Field('', max_length=1500, description='和单子一起给客户看的话，用他的语言。他看到这句话时还没点按钮，付款、退款或登记都还没有发生，所以只能说单子备好了、点一下按钮才算数。他还问了别的也在这里一并回答。一次出几张时只写在第一张里')
+    message: str = Field('', max_length=1500, description='和单子一起给客户看的话，用他的语言，单子就显示在这段话下面。他看到这句话时还没点按钮，付款、退款或登记都还没有发生，所以只能说单子备好了、点一下按钮才算数。他还问了别的也在这里一并回答。一次出几张时只写在第一张里')
 
 
 class withdraw_slip(BaseModel):
