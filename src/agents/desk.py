@@ -28,6 +28,7 @@ class Desk:
     request_id: str
     root: str
     said: str = ''  # 客户在这次会话里说过的话，核对“他决定要办”时用
+    wants: bool = True  # 旁听的核对员认为客户现在要办事
     sources: dict = field(default_factory=dict)
 
     @property
@@ -51,6 +52,11 @@ class Desk:
         return list({s['id']: s for s in found}.values())
 
 
+def days_kept(row):
+    """签收到今天几天；还没签收返回 None。"""
+    return (date.today() - date.fromisoformat(row['delivered_date'])).days if row['delivered_date'] else None
+
+
 def describe_order(row, product):
     """一笔订单的现状，写成一行。"""
     name = f"{product['name']}（{row['item']}）" if product and product['name'] != row['item'] else row['item']
@@ -59,10 +65,11 @@ def describe_order(row, product):
     if row['refund_status'] != 'none':
         refund += f"，进度：{tools.REFUND.get(row['refund_status'], row['refund_status'])}" + (f"（原因：{row['refund_reason']}）" if row['refund_reason'] else '')
     state = tools.ORDER.get(row['order_status'], row['order_status'])
-    if row['delivered_date']:
-        state += f"（{row['delivered_date']} 签收，到今天 {(date.today() - date.fromisoformat(row['delivered_date'])).days} 天）"
+    days = days_kept(row)
+    if days is not None:
+        state += f"（{row['delivered_date']} 签收，到今天 {days} 天，{'还在' if days <= tools.RETURN_DAYS else '已经超过'}{tools.RETURN_DAYS}日无理由退货期）"
     elif row['shipped_date']:
-        state += f"（{row['shipped_date']} 发货）"
+        state += f"（{row['shipped_date']} 发货，还没签收，{tools.RETURN_DAYS}日无理由退货期要等签收后才开始）"
     return f"{row['order_id']}｜{name}｜{row['order_date']} 下单｜{state}｜金额 {row['amount']}，{paid}｜{refund}"
 
 
@@ -123,6 +130,8 @@ def _draft(desk, args):
     plainly = lambda text: re.sub(r'[\W_]+', '', text).lower()
     if not plainly(args.decision) or plainly(args.decision) not in plainly(desk.said):
         raise ValueError('没有出单子：对话里找不到客户说要办的这句原话。先回答他的问题')
+    if not desk.wants:
+        raise ValueError('没有出单子：客户还没有说要办，只是在问或在说情况。先回应他说的，不要说单子已经备好；可以告诉他想办就说一声')
     if args.kind == 'payment' and not args.order_ids:
         raise ValueError('没有说明付哪一笔')
     lines, failed = [], 0

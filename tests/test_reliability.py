@@ -63,9 +63,9 @@ def test_metrics_cover_every_agent_and_tool_without_content(svc, team):
     svc.learners.shutdown(wait=True)
     metrics = svc.request_metrics(ME, HERE, 'r')
     totals = metrics['totals']
-    assert (totals['model_calls'], totals['tool_calls'], totals['retries'], totals['outcome']) == (4, 1, 1, 'completed')
-    assert (totals['input_tokens'], totals['cached_tokens'], totals['output_tokens']) == (400, 240, 40)
-    assert {s['agent'] for s in metrics['spans'] if s['operation'] == 'chat'} == {'lead', 'memory', 'title'}
+    assert (totals['model_calls'], totals['tool_calls'], totals['retries'], totals['outcome']) == (5, 1, 1, 'completed')
+    assert (totals['input_tokens'], totals['cached_tokens'], totals['output_tokens']) == (500, 300, 50)
+    assert {s['agent'] for s in metrics['spans'] if s['operation'] == 'chat'} == {'lead', 'clerk', 'memory', 'title'}
     assert '怎么用呀' not in json.dumps(metrics, ensure_ascii=False)
     with pytest.raises(ValueError):
         svc.request_metrics('customer_b', HERE, 'r')

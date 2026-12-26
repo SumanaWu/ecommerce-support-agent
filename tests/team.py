@@ -6,7 +6,7 @@ import re
 
 from langchain_core.messages import AIMessage, AIMessageChunk
 
-from src.agents import lead, memory_agent, title
+from src.agents import clerk, lead, memory_agent, title
 from src.agents.team import EXPERTS
 
 NUMBER = count(1)
@@ -27,7 +27,7 @@ class Team:
 
     def __init__(self):
         self.lines, self.seen = defaultdict(deque), defaultdict(list)
-        self.default = {'lead': '好的。', 'memory': '{"items":[]}', 'title': lambda messages: json.loads(messages[-1].content)['conversation'][0]['user']}
+        self.default = {'lead': '好的。', 'memory': '{"items":[]}', 'clerk': '{"wants":true}', 'title': lambda messages: json.loads(messages[-1].content)['conversation'][0]['user']}
 
     def says(self, who, *lines):
         self.lines[who].extend(lines)
@@ -53,7 +53,7 @@ class Model:
 
     def who(self, messages):
         head = str(messages[0].content)
-        roles = {'lead': lead.ROLE, 'memory': memory_agent.PROMPT, 'title': title.PROMPT, **{a.name: a.role for a in EXPERTS.values()}}
+        roles = {'lead': lead.ROLE, 'memory': memory_agent.PROMPT, 'title': title.PROMPT, 'clerk': clerk.PROMPT, **{a.name: a.role for a in EXPERTS.values()}}
         return next(name for name, role in roles.items() if head.startswith(role))
 
     def invoke(self, messages):

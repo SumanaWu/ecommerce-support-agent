@@ -13,6 +13,7 @@ logger = logging.getLogger('support_agent.tools')
 ORDER = {'placed': '已下单，尚未发货', 'shipped': '已发货，运输中', 'delivered': '已签收', 'cancelled': '已取消'}
 PAYMENT = {'pending': '待付款', 'paid': '已付款', 'refunded': '已退款'}
 REFUND = {'none': '无申请', 'requested': '申请已记录', 'approved': '已批准', 'completed': '已完成'}
+RETURN_DAYS = 7  # 无理由退货的期限，和资料库的 POL-101 一致；只用来说明，不是能否提交的条件
 NOT_YOURS = '订单不存在或无权访问'
 
 _engine = get_engine()

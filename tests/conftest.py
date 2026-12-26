@@ -25,7 +25,7 @@ def team(monkeypatch):
     st.cache_resource.clear()
     monkeypatch.delenv('SUPPORT_DISABLE', raising=False)
     team = Team()
-    for module in ('runner', 'memory_agent', 'title'):
+    for module in ('runner', 'memory_agent', 'title', 'clerk'):
         monkeypatch.setattr(f'src.agents.{module}.get_llm', lambda: Model(team))
     return team
 

@@ -11,7 +11,7 @@ from langgraph.types import Send
 from pydantic import ValidationError
 
 from src import slips, telemetry, tools
-from src.agents import lead
+from src.agents import clerk, lead
 from src.agents.desk import TOOLS, Desk, use
 from src.agents.runner import WRAP_UP, consult, notify, specs, think
 from src.agents.team import EXPERTS, enabled
@@ -37,6 +37,8 @@ class State(TypedDict, total=False):
     earlier: list
     talked: list
     said: str
+    talk: list
+    wants: bool
     preferences: str
     language: str
     briefing: str
@@ -53,7 +55,7 @@ class State(TypedDict, total=False):
 
 
 def desk_of(state):
-    return Desk(state['user_id'], state['session_id'], state['request_id'], state['root'], state.get('said', ''))
+    return Desk(state['user_id'], state['session_id'], state['request_id'], state['root'], state.get('said', ''), state.get('wants', True))
 
 
 def known(state):
@@ -77,8 +79,15 @@ def gather(state):
     person = portrait(get_customers(state['root']).profile(state['user_id']), habits(orders, products)) if enabled('profile') else ''
     briefing = lead.facts(orders, products, waiting, state.get('talked') or [], state.get('earlier') or [], owned, found, note, person)
     said = '\n'.join([*(str(m.content) for m in state.get('history') or [] if m.type == 'human'), *(state.get('earlier') or []), state.get('event', ''), state['message']])
+    talk = [{'客户' if m.type == 'human' else '客服': str(m.content) or ' '.join(str(c['args'].get('message', '')) for c in m.tool_calls)} for m in state.get('history') or [] if m.type in ('human', 'ai')]
+    talk.append({'系统通知': state['event']} if state.get('event') else {'客户': state['message']})
     messages = [lead.system(desk.library), *(state.get('history') or []), lead.ask(state['message'], briefing, state.get('preferences', ''), state['language'], state.get('event', ''))]
-    return {'briefing': briefing, 'messages': messages, 'sources': desk.sources, 'steps': [], 'rounds': 0, 'said': said}
+    return {'briefing': briefing, 'messages': messages, 'sources': desk.sources, 'steps': [], 'rounds': 0, 'said': said, 'talk': talk}
+
+
+def listen(state):
+    """和主控的第一次思考同时进行；点按钮之后接着办的事客户早已说定，不用再听。"""
+    return {'wants': bool(state.get('event')) or clerk.wants(state['talk'])}
 
 
 def think_step(state):
@@ -105,7 +114,7 @@ def think_step(state):
 
 def after_thinking(state):
     if state['calls']:
-        shared = {k: state[k] for k in ('user_id', 'session_id', 'request_id', 'root', 'briefing', 'said')}
+        shared = {k: state[k] for k in ('user_id', 'session_id', 'request_id', 'root', 'briefing', 'said')} | {'wants': state.get('wants', True)}
         return [Send('act', {**shared, 'call': call}) for call in state['calls']]
     return 'check'
 
@@ -165,12 +174,15 @@ def finish(state):
 
 def build_workflow(checkpointer):
     graph = StateGraph(State)
-    for name, node in (('gather', gather), ('think', think_step), ('act', act), ('check', check), ('finish', finish)):
+    for name, node in (('gather', gather), ('listen', listen), ('think', think_step), ('act', act), ('check', check), ('finish', finish)):
         graph.add_node(name, node)
+    graph.add_node('meet', lambda state: {})  # 等核对员也听完，出单子时才看得到它的结论
     graph.add_node('settle', lambda state: {})
     graph.add_edge(START, 'gather')
     graph.add_edge('gather', 'think')
-    graph.add_conditional_edges('think', after_thinking, ['act', 'check'])
+    graph.add_edge('gather', 'listen')
+    graph.add_edge('think', 'meet')
+    graph.add_conditional_edges('meet', after_thinking, ['act', 'check'])
     graph.add_edge('act', 'settle')
     graph.add_conditional_edges('settle', after_acting, ['think', 'check'])
     graph.add_conditional_edges('check', lambda state: 'think' if state['suspects'] else 'finish', ['think', 'finish'])

@@ -7,7 +7,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from src import slips, tools
-from src.agents.desk import TOOLS, describe_order
+from src.agents.desk import TOOLS, days_kept, describe_order
 from src.agents.team import EXPERTS, FACTS, TAILOR, available, enabled, handbook
 from src.context import plain
 from src.preferences import NAMES, readable
@@ -80,16 +80,16 @@ def wishes(settings, session):
 
 
 def tally(orders):
-    """各种状态各有几笔。数数由程序来，模型数长清单容易出错。"""
+    """各种状态各有几笔，哪些还在退货期内。数数和筛选由程序来，模型对着长清单容易出错。"""
+    fresh = [str(o['order_id']) for o in orders if (days := days_kept(o)) is not None and days <= tools.RETURN_DAYS]
     count = Counter(tools.ORDER.get(o['order_status'], o['order_status']) + ('、待付款' if o['payment_status'] == 'pending' and o['order_status'] != 'cancelled' else '') for o in orders)
-    return f'共 {len(orders)} 笔：' + '，'.join(f'{name} {n} 笔' for name, n in count.items()) + f"；其中可以申请退款的 {sum(o['refundable'] for o in orders)} 笔"
+    return f'共 {len(orders)} 笔：' + '，'.join(f'{name} {n} 笔' for name, n in count.items()) + f"；其中可以申请退款的 {sum(o['refundable'] for o in orders)} 笔；签收后还在{tools.RETURN_DAYS}日无理由退货期内的只有：{'、'.join(fresh) or '没有'}"
 
 
 def facts(orders, products, open_slips, talked, earlier, owned, found, library_note, person=''):
     """这条消息附带的事实。"""
     parts = [f'今天：{date.today().isoformat()}', (f'他的全部订单（刚读取，最近下单的在前；{tally(orders)}）：\n' if orders else '他的全部订单：') + ('\n'.join(describe_order(o, products.get(o['item'])) for o in orders) or '没有订单')]
-    if open_slips:
-        parts.append('屏幕上等客户点按钮的单子：\n' + '\n'.join(f"{s['slip_id'][:6]} {slips.KINDS[s['kind']]}" + (f" 订单 {s['order_id']} 金额 {s['amount']}" if s['order_id'] else '') + '：客户还没点按钮，没有办理' for s in open_slips))
+    parts.append('屏幕上等客户点按钮的单子：\n' + '\n'.join(f"{s['slip_id'][:6]} {slips.KINDS[s['kind']]}" + (f" 订单 {s['order_id']} 金额 {s['amount']}" if s['order_id'] else '') + '：客户还没点按钮，没有办理' for s in open_slips) if open_slips else '屏幕上没有等客户点按钮的单子')
     if talked:
         parts.append('这次会话里依次谈过的订单（先谈的在前）：' + '、'.join(map(str, talked)))
     if earlier:
@@ -131,5 +131,5 @@ def spoken(text, calls):
 
 def visible(text, ids):
     """边生成边展示时能给客户看的部分：没写完的标签和编号先不露出来。"""
-    text = plain(re.sub(r'<\s*\w+\s*>\s*\{.*', '', TAG.sub('', text), flags=re.S), ids)  # 写进正文的工具参数也不露出来
+    text = plain(re.sub(r'<\s*[a-z]+_[a-z_]+\s*>.*', '', TAG.sub('', text), flags=re.S), ids)  # 写进正文的工具调用也不露出来
     return re.sub(r'(?:\s*[\[【][A-Z0-9, ，-]*|<[^>\n]*)$', '', text).rstrip()

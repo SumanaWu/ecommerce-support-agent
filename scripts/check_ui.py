@@ -10,11 +10,11 @@ os.chdir(root)
 
 
 def main():
-    from src.agents import memory_agent, runner, title
+    from src.agents import clerk, memory_agent, runner, title
     from tests.helpers import button, language, open_app, press, say, shown, slips
     from tests.team import Model, Team, slip
     team = Team()
-    runner.get_llm = memory_agent.get_llm = title.get_llm = lambda: Model(team)
+    runner.get_llm = memory_agent.get_llm = title.get_llm = clerk.get_llm = lambda: Model(team)
     app = open_app()
 
     def check(step, passed):

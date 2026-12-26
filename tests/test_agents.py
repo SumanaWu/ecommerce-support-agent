@@ -195,6 +195,40 @@ def test_a_tool_call_written_as_text_is_still_carried_out(svc, team):
     assert lead.visible(written('把耳机退了')[:60], {}) == '好的，单子在下面。'
 
 
+@pytest.mark.parametrize('body', [
+    '\n<parameter name="decision">把耳机退了</parameter>\n<parameter name="kind">refund</parameter>\n<parameter name="order_ids">[1001]</parameter>\n<parameter name="message">点一下按钮。</parameter>\n</draft_slip>',
+    '{"decision": "把耳机退了", "kind": "refund", "order_ids": [1001], "message": "点一下按钮。"}'])
+def test_other_ways_of_writing_a_call_are_understood_too(svc, team, body):
+    team.says('lead', '好的。\n<draft_slip>' + body)
+    turn = ask(svc, '把耳机退了')
+    assert [s['order_id'] for s in turn['slips']] == [1001] and turn['reply'] == '点一下按钮。'
+
+
+def test_an_unreadable_written_call_goes_back_to_the_lead(svc, team):
+    team.says('lead', '单子备好了。<draft_slip>\n<parameter name="kind">refund', '您是想退耳机吗？')
+    turn = ask(svc, '耳机')
+    assert not turn['slips'] and turn['reply'] == '您是想退耳机吗？' and turn['steps'][0]['ok'] is False
+
+
+def test_a_second_pair_of_eyes_checks_that_he_wants_it_done(svc, team):
+    team.says('lead', slip('refund', 1001, message='单子备好了。'), '现在还能退，要办就说一声。').says('clerk', '{"wants":false}')
+    turn = ask(svc, '耳机还能退吗')
+    assert not turn['slips'] and turn['reply'] == '现在还能退，要办就说一声。'
+    team.says('lead', slip('refund', 1001, message='单子备好了。'))
+    assert [s['order_id'] for s in ask(svc, '那就退吧')['slips']] == [1001]
+    assert '现在还能退' in team.prompts('clerk')[-1], '要看得到上一句客服说了什么，才知道他在答应什么'
+    team.says('lead', slip('refund', 1006, message='单子备好了。')).says('clerk', ServiceError('忙', 'BUSY'))
+    assert ask(svc, '音箱也退')['slips'], '核对不了时不挡住客户，反正还要点按钮'
+
+
+def test_facts_say_who_is_inside_the_return_period(svc, team):
+    ask(svc)
+    lines = {line[:4]: line for line in team.prompts('lead')[0].splitlines() if '｜' in line}
+    assert '还在7日无理由退货期' in lines['1006'] and '已经超过7日' in lines['1001'] and '还没签收' in lines['1002']
+    assert '退货期内的只有：1006）' in team.prompts('lead')[0], '哪些还在期内由程序列好'
+    assert '屏幕上没有等客户点按钮的单子' in team.prompts('lead')[0]
+
+
 def test_facts_carry_counts_the_order_of_topics_and_the_person(svc, team, monkeypatch):
     team.says('lead', '在路上。\n<orders>1002</orders>')
     svc.chat(ME, HERE, '1002 到哪了')

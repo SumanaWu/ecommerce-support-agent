@@ -77,3 +77,9 @@ def test_habits_are_counted_from_orders_with_recent_ones_first():
     assert text.index('碗（2 次，最近 3 天前）') < text.index('灯（2 次，最近 280 天前）') and '锅' not in text, '近的排前面，取消的不算'
     assert '同一款买过不止一次：碗 1（2 次）' in text and '灯 2（太暗）' in text and '近 90 天下单 2 笔' in text
     assert habits([], products) == ''
+
+
+def test_the_return_period_matches_the_rulebook():
+    from pathlib import Path
+    rule = (Path(__file__).parents[1] / 'knowledge/policies/POL-101.md').read_text()
+    assert tools.RETURN_DAYS == 7 and '签收后七日内' in rule
