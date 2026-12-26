@@ -1,9 +1,11 @@
-"""真实模型质量评估：行为断言、记忆标注集与耗时/token 统计。
+"""真实模型回归：固定题目看结果，记忆标注看理解，另统计耗时与 token。
 
-只使用公开服务接口和工具轨迹，因此 --code-root 可以指向旧版本代码做同场景对比。
-业务库每个场景独立创建；知识目录数据库复制使用，向量索引只读。
+题目只检查客户看得到的结果（回答、引用、单子、数据库），不检查中间用了哪些工具。
+  python eval/run_quality.py --report out.json --jobs 4 [--scenarios eval/broad_scenarios.json] [--only ref]
+  python eval/run_quality.py --report out.json --memory
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -18,8 +20,6 @@ import time
 from uuid import uuid4
 
 HERE = Path(__file__).resolve().parent
-WAITING = {'awaiting_selection', 'awaiting_payment_method', 'awaiting_confirmation'}
-PLANNER_MARK = '你是电商客服任务规划器'
 
 
 class CallRecorder:
@@ -28,23 +28,28 @@ class CallRecorder:
     def __init__(self):
         self.calls, self.lock = [], threading.Lock()
 
+    def note(self, started, usage):
+        with self.lock:
+            self.calls.append({'seconds': round(time.monotonic() - started, 2), 'input': usage.get('input_tokens', 0),
+                'cached': (usage.get('input_token_details') or {}).get('cache_read', 0), 'output': usage.get('output_tokens', 0)})
+
     def install(self):
         from langchain_openai import ChatOpenAI
-        original, recorder = ChatOpenAI.invoke, self
+        invoke, stream, recorder = ChatOpenAI.invoke, ChatOpenAI.stream, self
 
-        def invoke(model, messages, *args, **kwargs):
+        def counted_invoke(model, *args, **kwargs):
             started = time.monotonic()
-            result = original(model, messages, *args, **kwargs)
-            first = str(getattr(messages[0], 'content', '')) if isinstance(messages, list) and messages else str(messages)
-            planner = first.startswith(PLANNER_MARK)
-            repair = planner and any('校验失败' in str(getattr(m, 'content', '')) for m in messages[1:])
-            usage = result.usage_metadata or {}
-            with recorder.lock:
-                recorder.calls.append({'role': 'plan_repair' if repair else 'plan' if planner else 'other',
-                    'seconds': round(time.monotonic() - started, 2), 'input': usage.get('input_tokens', 0),
-                    'cached': (usage.get('input_token_details') or {}).get('cache_read', 0), 'output': usage.get('output_tokens', 0)})
+            result = invoke(model, *args, **kwargs)
+            recorder.note(started, result.usage_metadata or {})
             return result
-        ChatOpenAI.invoke = invoke
+
+        def counted_stream(model, *args, **kwargs):
+            started, usage = time.monotonic(), {}
+            for chunk in stream(model, *args, **kwargs):
+                usage = chunk.usage_metadata or usage
+                yield chunk
+            recorder.note(started, usage)
+        ChatOpenAI.invoke, ChatOpenAI.stream = counted_invoke, counted_stream
 
     def take(self):
         with self.lock:
@@ -52,30 +57,15 @@ class CallRecorder:
         return calls
 
 
-def check_turn(expect, first, final):
+def check_turn(expect, final):
     """返回未通过的断言列表。"""
-    failed = []
-    trace = final.get('trace') or []
-    used = {e.get('tool') for e in trace} | {f"{e.get('tool')}:{(e.get('args') or {}).get('order_id')}" for e in trace}
-    reply = final.get('reply', '')
-    docs = {s.get('doc_id') for s in final.get('sources') or [] if s.get('doc_id')}
-    actions = sorted(f"{a['type']}:{a['order_id']}:{a['status']}" for a in final.get('actions') or [])
-    for tool in expect.get('tools', []):
-        if tool not in used:
-            failed.append(f'缺少工具 {tool}')
-    if expect.get('tools_any') and not set(expect['tools_any']) & used:
-        failed.append(f"未查询订单 {expect['tools_any']}")
-    for tool in expect.get('no_tools', []):
-        if tool in used:
-            failed.append(f'多余工具 {tool}')
+    failed, reply = [], final.get('reply', '')
+    docs = {s['doc_id'] for s in final.get('sources') or [] if s.get('doc_id')}
+    actions = sorted(f"{s['kind']}:{s['order_id']}:{s['status']}" for s in final['slips'] if s['kind'] in {'payment', 'refund'})
     if 'actions' in expect and actions != sorted(expect['actions']):
-        failed.append(f"动作 {actions} 应为 {expect['actions']}")
-    for pattern in expect.get('reply', []):
-        if not re.search(pattern, reply):
-            failed.append(f'回复缺少 /{pattern}/')
-    for pattern in expect.get('no_reply', []):
-        if re.search(pattern, reply):
-            failed.append(f'回复不应出现 /{pattern}/')
+        failed.append(f"单子 {actions} 应为 {expect['actions']}")
+    failed += [f'回复缺少 /{p}/' for p in expect.get('reply', []) if not re.search(p, reply)]
+    failed += [f'回复不应出现 /{p}/' for p in expect.get('no_reply', []) if re.search(p, reply)]
     if expect.get('docs') and not set(expect['docs']) & docs:
         failed.append(f"未引用 {expect['docs']}，实际 {sorted(docs)}")
     for prefix, count in expect.get('doc_kinds', {}).items():
@@ -83,41 +73,25 @@ def check_turn(expect, first, final):
             failed.append(f'引用的 {prefix} 资料少于 {count} 份')
     if expect.get('sources') and not final.get('sources'):
         failed.append('没有来源')
-    if expect.get('first_status') and first.get('status') != expect['first_status']:
-        failed.append(f"首个状态 {first.get('status')} 应为 {expect['first_status']}")
-    if expect.get('status') and final.get('status') != expect['status']:
-        failed.append(f"状态 {final.get('status')} 应为 {expect['status']}")
-    if expect.get('lang') == 'en':
-        body = re.sub(r'(?m)^Source / 来源.*$|^###.*$', '', reply)
-        if len(re.findall(r'[\u4e00-\u9fff]', body)) > 0.25 * max(1, len(re.findall(r'[A-Za-z]', body))):
-            failed.append('回复不是英文')
+    if expect.get('lang') == 'en' and len(re.findall(r'[\u4e00-\u9fff]', reply)) > .25 * max(1, len(re.findall(r'[A-Za-z]', reply))):
+        failed.append('回复不是英文')
+    if final['status'] != 'completed':
+        failed.append(f"状态 {final['status']} {final.get('reason_code', '')}")
     return failed
 
 
-def finish(service, tools, user, session, rid, response, do, restart):
-    """按脚本完成选单、付款方式和逐项确认，模拟界面按钮。"""
-    for step in range(16):
-        if response['status'] not in WAITING:
-            return service, response
-        if restart and step == 1:
-            path = service.store.path
-            service.close()
-            service = type(service)(path)
-            response = service.get_request(user, session, rid)
-        key = 'op' + uuid4().hex
-        if response.get('pending_inputs'):
-            entry = response['pending_inputs'][0]
-            if entry['type'] == 'orders':
-                ids = do.get('orders')
-                response = service.select_orders(user, session, rid, key, 'submit' if ids else 'cancel', ids or [], entry['input_id'])
-            else:
-                method = do.get('method')
-                response = service.select_payment_method(user, session, rid, key, 'submit' if method else 'cancel', method, entry['input_id'])
-        else:
-            action = response['current_action']
-            decision = do.get('decisions', {}).get(str(action['order_id'])) or do.get('decision', 'cancel')
-            response = service.resume(user, session, rid, key, action['action_id'], decision)
-    raise RuntimeError('交互步骤过多')
+def finish(service, user, response, do):
+    """按脚本点完单子上的按钮；没写怎么点就取消。"""
+    slips = response['slips']
+    while card := next((s for s in slips if s['status'] == 'open'), None):
+        ids = do.get('orders') if card['kind'] == 'choose' else None
+        decision = ('confirm' if ids else 'cancel') if card['kind'] == 'choose' else do.get('decisions', {}).get(str(card['order_id'])) or do.get('decision', 'cancel')
+        if card['kind'] == 'payment' and not do.get('method'):
+            decision = 'cancel'
+        done = service.decide(user, 'one', card['slip_id'], decision, request_id=uuid4().hex, order_ids=ids, method=do.get('method') if card['kind'] == 'payment' else None)
+        slips = done['slips']
+        response = {**response, 'slips': slips, 'reply': response['reply'] + '\n' + (done.get('reply') or ''), 'sources': (response.get('sources') or []) + (done.get('sources') or [])}
+    return response
 
 
 def check_final(expect, tools, service, user):
@@ -132,21 +106,16 @@ def check_final(expect, tools, service, user):
                     failed.append(f'{kind} {oid} 为 {actual}，应为 {status}')
         if 'tickets' in expect and db.query(Ticket).count() != expect['tickets']:
             failed.append(f"工单数 {db.query(Ticket).count()}，应为 {expect['tickets']}")
-    memories = {m['key']: m for m in service.store.memories(user)}
+    long, watching = service.store.settings(user), {h['key'] for h in service.store.habits(user)}
     for key, wanted in expect.get('memory', {}).items():
-        row = memories.get(key, {})
-        for field, value in wanted.items():
-            actual = str(row.get(field, ''))
-            if (value not in actual) if field == 'value' else (actual != value):
-                failed.append(f'记忆 {key}.{field} 为 {actual!r}，应为 {value}')
-    for key in expect.get('no_memory', []):
-        if key in memories and memories[key]['status'] != 'revoked':
-            failed.append(f"不应保存 {key}：{memories[key]['value']}")
+        actual = 'long' if key in long else 'watching' if key in watching else None
+        if actual != wanted:
+            failed.append(f'记忆 {key} 为 {actual}，应为 {wanted}')
     return failed
 
 
 def run_scenarios(args, recorder, root, live):
-    from src import dialogue, tools
+    from src import tools, web
     from src.backend.db import get_engine, get_session_factory
     from src.backend.seed import seed
     from src.knowledge import get_knowledge
@@ -155,173 +124,130 @@ def run_scenarios(args, recorder, root, live):
     if args.only:
         scenarios = [s for s in scenarios if any(s['id'].startswith(p) or s['category'] == p for p in args.only)]
     shard, shards = map(int, args.shard.split('/'))
-    scenarios = scenarios[shard::shards]
-    shared = get_knowledge(str(live)).encoder()
-    original_search, records = dialogue.search_web, []
-    for repeat in range(args.repeats):
-        for scenario in scenarios:
-            folder = root / f"{scenario['id']}-{repeat}"
-            folder.mkdir()
-            shutil.copy2(live / 'knowledge.sqlite', folder / 'knowledge.sqlite')
-            (folder / 'models').symlink_to(live / 'models', target_is_directory=True)
-            engine = get_engine('sqlite:///' + str(folder / 'business.sqlite'))
-            tools.configure_db(engine)
-            with get_session_factory(engine)() as db:
-                seed(db)
-            service = SupportService(folder / 'memory.sqlite')
-            service.knowledge.model = shared
-            if scenario.get('fault') == 'knowledge':
-                from qdrant_client import QdrantClient
-                service.knowledge.client = QdrantClient(url='http://127.0.0.1:1', timeout=2, check_compatibility=False)
-            dialogue.search_web = (lambda query: {'error': '本次未能获取最新资料，请稍后重试。', 'sources': []}) if scenario.get('fault') == 'search' else original_search
-            user = scenario.get('user', 'customer_a')
-            record = {'id': scenario['id'], 'category': scenario['category'], 'repeat': repeat + 1, 'turns': [], 'failed': []}
-            for number, turn in enumerate(scenario['turns'], 1):
-                rid, started = f'turn{number}', time.monotonic()
-                recorder.take()
-                item = {'say': turn['say']}
-                try:
-                    first = service.chat(user, 'one', turn['say'], request_id=rid)
-                    item['seconds'] = round(time.monotonic() - started, 2)
-                    service, final = finish(service, tools, user, 'one', rid, first, turn.get('do', {}), turn.get('restart'))
-                    service.knowledge.model = service.knowledge.model or shared
-                    failed = check_turn(turn.get('expect', {}), first, final)
-                    if number == 1 and service.chat(user, 'one', turn['say'], request_id=rid) != service.get_request(user, 'one', rid):
-                        failed.append('重放结果不一致')
-                    if final.get('status') not in {'completed', 'failed'}:
-                        failed.append(f"未结束：{final.get('status')}")
-                    item.update(reply=final.get('reply'), operations=[f"{t['operation']}:{t['status']}" for t in final.get('tasks') or []],
-                        tools=[f"{e.get('tool')}:{(e.get('args') or {}).get('order_id', '')}".rstrip(':') for e in final.get('trace') or []],
-                        docs=sorted({s.get('doc_id') or s.get('url') for s in final.get('sources') or []}),
-                        actions=[f"{a['type']}:{a['order_id']}:{a['status']}" for a in final.get('actions') or []], failed=failed)
-                except Exception as exc:
-                    item['seconds'] = item.get('seconds') or round(time.monotonic() - started, 2)
-                    item['failed'] = [f'{type(exc).__name__}: {str(exc)[:200]}']
-                item['calls'] = recorder.take()
-                record['turns'].append(item)
-                record['failed'] += [f'第{number}轮 {f}' for f in item['failed']]
-                if any(f.startswith(('RuntimeError', 'ConflictError')) for f in item['failed']):
-                    break
-            if hasattr(service, 'flush_memory'):
-                service.flush_memory()
-            record['failed'] += check_final(scenario.get('final', {}), tools, service, user)
-            record['passed'] = not record['failed']
-            records.append(record)
-            service.close()
-            engine.dispose()
-            args.report.write_text(json.dumps({'records': records}, ensure_ascii=False, indent=1))
-            print('PASS' if record['passed'] else 'FAIL', record['id'], repeat + 1, record['failed'][:3], flush=True)
+    shared, search, records = get_knowledge(str(live)).encoder(), web.search_web, []
+
+    def broken(query):
+        raise RuntimeError('网络不可用')
+    for scenario in scenarios[shard::shards]:
+        folder = root / scenario['id']
+        folder.mkdir()
+        shutil.copy2(live / 'knowledge.sqlite', folder / 'knowledge.sqlite')
+        (folder / 'models').symlink_to(live / 'models', target_is_directory=True)
+        engine = get_engine('sqlite:///' + str(folder / 'business.sqlite'))
+        tools.configure_db(engine)
+        with get_session_factory(engine)() as db:
+            seed(db)
+        service = SupportService(folder / 'memory.sqlite')
+        service.knowledge.model = shared
+        if scenario.get('fault') == 'knowledge':
+            from qdrant_client import QdrantClient
+            service.knowledge.client = QdrantClient(url='http://127.0.0.1:1', timeout=2, check_compatibility=False)
+        web.search_web = broken if scenario.get('fault') == 'web' else search
+        user = scenario.get('user', 'customer_a')
+        record = {'id': scenario['id'], 'category': scenario['category'], 'turns': [], 'failed': []}
+        for number, turn in enumerate(scenario['turns'], 1):
+            recorder.take()
+            started, item = time.monotonic(), {'say': turn['say']}
+            try:
+                first = service.chat(user, 'one', turn['say'], request_id=f'turn{number}')
+                item['seconds'] = round(time.monotonic() - started, 2)
+                final = finish(service, user, first, turn.get('do', {}))
+                item.update(reply=final['reply'], docs=sorted({s.get('doc_id') or s.get('url') for s in final.get('sources') or []}), steps=final.get('steps'),
+                    slips=[f"{s['kind']}:{s['order_id']}:{s['status']}" for s in final['slips']], failed=check_turn(turn.get('expect', {}), final))
+            except Exception as exc:
+                item['failed'] = [f'{type(exc).__name__}: {str(exc)[:200]}']
+            item['calls'] = recorder.take()
+            record['turns'].append(item)
+            record['failed'] += [f'第{number}轮 {f}' for f in item['failed']]
+        service.learners.shutdown(wait=True)
+        record['failed'] += check_final(scenario.get('final', {}), tools, service, user)
+        record['passed'] = not record['failed']
+        records.append(record)
+        service.close()
+        engine.dispose()
+        args.report.write_text(json.dumps({'records': records}, ensure_ascii=False, indent=1))
+        print('PASS' if record['passed'] else 'FAIL', record['id'], record['failed'][:3], flush=True)
     return records
 
 
-def run_memory(recorder):
-    """记忆标注集：类别、规范值、来源与操作逐项比较。"""
-    try:
-        from src.agents.memory_agent import extract
-        from src.preferences import canonical
-    except ImportError:
-        extract, canonical = None, None
-        from src.planning import make_plan
-    rows = []
-    for case in json.loads((HERE / 'memory_cases.json').read_text()):
-        try:
-            found = extract(case['message'])[0] if extract else make_plan(case['message'])[0].get('memory_candidates', [])
-            error = None
-        except Exception as exc:
-            found, error = [], str(exc)[:200]
-        wanted = {(e['key'], e['origin'], e['operation']) for e in case['expected']}
-        actual = {(f['key'], f['origin'], f['operation']) for f in found}
-        values = {e['key']: e['value'] for e in case['expected'] if e['operation'] == 'set'}
-        given = {f['key']: f['value'] for f in found if f['operation'] == 'set'}
-        same = all(given.get(k) == v for k, v in values.items()) if canonical else None
-        rows.append({'message': case['message'], 'expected': case['expected'], 'found': found, 'error': error,
-            'kind_ok': {(a, c) for a, _, c in wanted} == {(a, c) for a, _, c in actual}, 'origin_ok': wanted == actual, 'value_ok': same,
-            'calls': len(recorder.take())})
-        print('PASS' if rows[-1]['origin_ok'] and same is not False else 'FAIL', case['message'], found if not rows[-1]['origin_ok'] or same is False else '', flush=True)
+def run_memory():
+    """记忆标注：该不该记、属于哪一类、记成什么。"""
+    from src.agents.memory_agent import extract
+    from src.preferences import same
+
+    def one(case):
+        found = extract(case['message'])
+        kinds = lambda items: {(i['scope'], i['key']) for i in items}
+        given = {i['key']: i['value'] for i in found}
+        right = lambda want, got: got is not None and (want['max'] == got.get('max') if isinstance(want, dict) else same(want, got))
+        return {**case, 'found': found, 'kind_ok': kinds(case['expected']) == kinds(found),
+            'value_ok': all(e['value'] is None or right(e['value'], given.get(e['key'])) for e in case['expected'])}
+    with ThreadPoolExecutor(8) as pool:
+        rows = list(pool.map(one, json.loads((HERE / 'memory_cases.json').read_text())))
+    for row in rows:
+        if not (row['kind_ok'] and row['value_ok']):
+            print('FAIL', row['message'], '应为', row['expected'], '实为', row['found'])
     return rows
 
 
 def summarize(records):
-    turns = [t for r in records for t in r['turns'] if t.get('calls') is not None and 'seconds' in t]
-    plans = [[c['role'] for c in t['calls']] for t in turns]
-    planned = [p for p in plans if 'plan' in p]
-    tokens = [sum(c['input'] for c in t['calls']) for t in turns]
-    outputs = [sum(c['output'] for c in t['calls']) for t in turns]
-    seconds = sorted(t['seconds'] for t in turns)
+    turns = [t for r in records for t in r['turns'] if 'seconds' in t]
+    seconds, tokens = sorted(t['seconds'] for t in turns), [sum(c['input'] for c in t['calls']) for t in turns]
     categories = {}
     for record in records:
         row = categories.setdefault(record['category'], [0, 0])
         row[0] += record['passed']
         row[1] += 1
-    cached = sum(c['cached'] for t in turns for c in t['calls'])
-    return {'scenarios': f"{sum(r['passed'] for r in records)}/{len(records)}", 'categories': {k: f'{a}/{b}' for k, (a, b) in categories.items()},
-        'turns': len(turns), 'first_plan_valid': round(sum('plan_repair' not in p for p in planned) / max(1, len(planned)), 3),
-        'seconds_median': statistics.median(seconds), 'seconds_p90': seconds[int(len(seconds) * .9)], 'seconds_max': seconds[-1],
-        'input_tokens_median': statistics.median(tokens), 'input_tokens_total': sum(tokens), 'cached_share': round(cached / max(1, sum(tokens)), 3),
-        'output_tokens_total': sum(outputs), 'model_calls_per_turn': round(sum(len(p) for p in plans) / len(plans), 2)}
+    return {'scenarios': f"{sum(r['passed'] for r in records)}/{len(records)}", 'categories': {k: f'{a}/{b}' for k, (a, b) in categories.items()}, 'turns': len(turns),
+        'seconds': {'mean': round(statistics.mean(seconds), 2), 'median': statistics.median(seconds), 'p90': seconds[int(len(seconds) * .9)], 'max': seconds[-1]},
+        'input_tokens_median': statistics.median(tokens), 'cached_share': round(sum(c['cached'] for t in turns for c in t['calls']) / max(1, sum(tokens)), 3),
+        'model_calls': round(statistics.mean(len(t['calls']) for t in turns), 2)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--report', type=Path, required=True)
-    parser.add_argument('--code-root', type=Path, default=HERE.parent, help='被测代码目录')
     parser.add_argument('--data', type=Path, default=HERE.parent / 'data', help='已导入知识库的数据目录，只读')
     parser.add_argument('--env', type=Path, default=HERE.parent / '.env', help='DeepSeek 配置文件')
+    parser.add_argument('--scenarios', type=Path, default=HERE / 'quality_scenarios.json')
     parser.add_argument('--only', nargs='+', help='场景编号前缀或分类')
-    parser.add_argument('--scenarios', type=Path, default=HERE / 'quality_scenarios.json', help='场景文件')
-    parser.add_argument('--repeats', type=int, default=1)
-    parser.add_argument('--jobs', type=int, default=1, help='并行进程数')
-    parser.add_argument('--shard', default='0/1', help=argparse.SUPPRESS)
-    parser.add_argument('--memory', action='store_true', help='只运行记忆标注集')
-    parser.add_argument('--merge', type=Path, nargs='+', help='合并多份报告并重新统计')
-    parser.add_argument('--dry-run', action='store_true', help='只校验场景文件，不调用模型')
+    parser.add_argument('--jobs', type=int, default=4, help='并行进程数')
+    parser.add_argument('--shard', help=argparse.SUPPRESS)
+    parser.add_argument('--memory', action='store_true', help='只运行记忆标注')
     args = parser.parse_args()
-    args.report, args.env, live, code = args.report.resolve(), args.env.resolve(), args.data.resolve(), args.code_root.resolve()
-    args.scenarios = args.scenarios.resolve()
-    if args.dry_run:
-        scenarios = json.loads(args.scenarios.read_text())
-        assert len({s['id'] for s in scenarios}) == len(scenarios)
-        print(f"{len(scenarios)} 个场景，{sum(len(s['turns']) for s in scenarios)} 轮；{len(json.loads((HERE / 'memory_cases.json').read_text()))} 条记忆标注；未调用 API")
-        return
-    if args.merge:
-        records = [r for path in args.merge for r in json.loads(path.read_text())['records']]
-    elif args.jobs > 1 and not args.memory:
+    for name in ('report', 'data', 'env', 'scenarios'):
+        setattr(args, name, getattr(args, name).resolve())
+    if args.shard or args.memory:
+        from dotenv import load_dotenv
+        load_dotenv(args.env)
+        root = Path(tempfile.mkdtemp(prefix='support-quality-'))
+        (root / 'bootstrap').mkdir()
+        os.environ.update(SUPPORT_DATA_DIR=str(root / 'bootstrap'), SUPPORT_AGENT_DB_URL='sqlite:///' + str(root / 'bootstrap.sqlite'), HF_HUB_OFFLINE='1')
+        sys.path.insert(0, str(HERE.parent))
+        os.chdir(HERE.parent)
+        if args.memory:
+            records = run_memory()
+            summary = {name: f'{sum(r[name] for r in records)}/{len(records)}' for name in ('kind_ok', 'value_ok')}
+        else:
+            recorder = CallRecorder()
+            recorder.install()
+            run_scenarios(args, recorder, root, args.data)
+        shutil.rmtree(root, ignore_errors=True)
+        if args.shard:
+            return
+    else:
         parts = [args.report.with_suffix(f'.part{i}.json') for i in range(args.jobs)]
-        command = [sys.executable, '-B', __file__, '--code-root', str(code), '--data', str(live), '--env', str(args.env.resolve()), '--repeats', str(args.repeats), '--scenarios', str(args.scenarios.resolve())]
-        if args.only:
-            command += ['--only', *args.only]
-        workers = [subprocess.Popen([*command, '--report', str(p), '--shard', f'{i}/{args.jobs}']) for i, p in enumerate(parts)]
-        for worker in workers:
+        command = [sys.executable, '-B', __file__, '--data', str(args.data), '--env', str(args.env), '--scenarios', str(args.scenarios), *(['--only', *args.only] if args.only else [])]
+        for worker in [subprocess.Popen([*command, '--report', str(p), '--shard', f'{i}/{args.jobs}']) for i, p in enumerate(parts)]:
             worker.wait()
         records = [r for p in parts if p.exists() for r in json.loads(p.read_text())['records']]
         for part in parts:
             part.unlink(missing_ok=True)
-    else:
-        root = Path(tempfile.mkdtemp(prefix='support-quality-'))
-        from dotenv import load_dotenv
-        load_dotenv(args.env)
-        os.environ.update(SUPPORT_DATA_DIR=str(root / 'bootstrap'), SUPPORT_AGENT_DB_URL='sqlite:///' + str(root / 'bootstrap.sqlite'), HF_HUB_OFFLINE='1')
-        (root / 'bootstrap').mkdir()
-        sys.path.insert(0, str(code))
-        os.chdir(code)
-        recorder = CallRecorder()
-        recorder.install()
-        if args.memory:
-            rows = run_memory(recorder)
-            total = len(rows)
-            summary = {name: f'{sum(bool(r[name]) for r in rows)}/{total}' for name in ('kind_ok', 'origin_ok', 'value_ok')}
-            args.report.write_text(json.dumps({'summary': summary, 'records': rows}, ensure_ascii=False, indent=1))
-            print(json.dumps(summary, ensure_ascii=False))
-            return
-        records = run_scenarios(args, recorder, root, live)
-        shutil.rmtree(root, ignore_errors=True)
-    if not records:
-        raise SystemExit('没有匹配的场景')
-    summary = summarize(records)
+        if not records:
+            raise SystemExit('没有匹配的场景')
+        summary = summarize(records)
     args.report.write_text(json.dumps({'summary': summary, 'records': records}, ensure_ascii=False, indent=1))
-    if args.shard == '0/1':
-        print(json.dumps(summary, ensure_ascii=False, indent=1))
-        print('失败：', [(r['id'], r['repeat'], r['failed']) for r in records if not r['passed']])
+    print(json.dumps(summary, ensure_ascii=False, indent=1))
 
 
 if __name__ == '__main__':
