@@ -184,6 +184,17 @@ def test_a_slip_needs_the_words_in_which_the_customer_decided(svc, team):
     assert svc.chat(ME, HERE, '那就，退了吧')['slips'][0]['order_id'] == 1001
 
 
+def test_a_tool_call_written_as_text_is_still_carried_out(svc, team):
+    written = lambda said: f'好的，单子在下面。\n\n<draft_slip>\n{{"decision": "{said}", "kind": "refund", "order_ids": [1001], "message": "点一下按钮才算提交。"}}\n</draft_slip>'
+    team.says('lead', written('把耳机退了'))
+    turn = ask(svc, '把耳机退了')
+    assert [s['order_id'] for s in turn['slips']] == [1001] and turn['reply'] == '点一下按钮才算提交。' and len(team.seen['lead']) == 1
+    team.says('lead', written('客户没说过的话'), '先说说情况。')
+    turn = svc.chat(ME, 'another', '耳机能退吗')
+    assert not turn['slips'] and turn['reply'] == '先说说情况。', '还原出来的调用照样要核对原话'
+    assert lead.visible(written('把耳机退了')[:60], {}) == '好的，单子在下面。'
+
+
 def test_facts_carry_counts_the_order_of_topics_and_the_person(svc, team, monkeypatch):
     team.says('lead', '在路上。\n<orders>1002</orders>')
     svc.chat(ME, HERE, '1002 到哪了')

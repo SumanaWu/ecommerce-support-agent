@@ -131,5 +131,5 @@ def spoken(text, calls):
 
 def visible(text, ids):
     """边生成边展示时能给客户看的部分：没写完的标签和编号先不露出来。"""
-    text = plain(TAG.sub('', text), ids)
+    text = plain(re.sub(r'<\s*\w+\s*>\s*\{.*', '', TAG.sub('', text), flags=re.S), ids)  # 写进正文的工具参数也不露出来
     return re.sub(r'(?:\s*[\[【][A-Z0-9, ，-]*|<[^>\n]*)$', '', text).rstrip()
