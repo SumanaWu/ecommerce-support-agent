@@ -3,6 +3,7 @@ import logging
 from decimal import Decimal
 
 from sqlalchemy import select, update
+from sqlalchemy.exc import OperationalError
 
 from src.backend.db import Order, Payment, Refund, get_engine, get_session_factory, init_db
 from src.backend.seed import seed as _seed_data
@@ -22,7 +23,11 @@ _SessionLocal = get_session_factory(_engine)
 def _ensure_seeded():
     """部署环境只运行 app.py，没有单独的初始化步骤，空库时自动写入样例。"""
     with _SessionLocal() as s:
-        if s.query(Order).count() == 0:
+        try:
+            empty = s.query(Order).count() == 0
+        except OperationalError as exc:
+            raise RuntimeError('样例数据的格式更新了。请停止应用，删除数据目录里的 business.sqlite，再重新启动。') from exc
+        if empty:
             _seed_data(s)
             logger.info('Auto-seeded empty database on startup.')
 
@@ -71,23 +76,26 @@ def refund_check(order, payment, refund):
     return False, reason, Decimal(0)
 
 
-def payment_check(payment):
+def payment_check(order, payment):
     if not payment:
         return False, '未找到支付记录'
+    if order.status == 'cancelled' and payment.status == 'pending':
+        return False, '订单已取消，不能付款'
     return payment.status == 'pending', {'pending': '', 'paid': '已付款，无需再次支付'}.get(payment.status, '已退款，不能再次支付')
 
 
 def orders(user_id):
-    """客户本人全部订单的当前状态。"""
+    """客户本人全部订单的当前状态，最近下单的在前。"""
     with _session() as s:
         rows = s.execute(select(Order, Payment, Refund).outerjoin(Payment, Payment.order_id == Order.order_id).outerjoin(Refund, Refund.order_id == Order.order_id)
-            .where(Order.customer_id == user_id).order_by(Order.order_id)).all()
+            .where(Order.customer_id == user_id).order_by(Order.order_date.desc(), Order.order_id.desc())).all()
         result = []
         for order, payment, refund in rows:
             able, reason, amount = refund_check(order, payment, refund)
-            result.append({'order_id': order.order_id, 'item': order.item, 'order_date': order.order_date.isoformat(), 'order_status': order.status, 'amount': format(money(order.amount), '.2f'),
+            result.append({'order_id': order.order_id, 'sku': order.sku, 'item': order.item, 'order_status': order.status, 'amount': format(money(order.amount), '.2f'),
+                **{k: day and day.isoformat() for k, day in (('order_date', order.order_date), ('shipped_date', order.shipped_date), ('delivered_date', order.delivered_date))},
                 'payment_status': payment.status if payment else None, 'method': payment.method if payment and payment.status != 'pending' else None,
-                'refund_status': refund.status if refund else 'none', 'refundable': able, 'refundable_amount': format(amount, '.2f'), 'refund_note': reason})
+                'refund_status': refund.status if refund else 'none', 'refund_reason': refund.reason if refund else None, 'refundable': able, 'refundable_amount': format(amount, '.2f'), 'refund_note': reason})
         return result
 
 
@@ -111,9 +119,13 @@ def request_refund(s, user_id, order_id, reason):
 
 def pay(s, user_id, order_id, method):
     """在调用方的事务里记录付款；只有待付款的订单会变化。"""
-    if not owned_order(s, order_id, user_id):
+    order, payment = owned_order(s, order_id, user_id), s.scalar(select(Payment).where(Payment.order_id == order_id))
+    if not order:
         return {'success': False, 'reason': NOT_YOURS}
+    able, why = payment_check(order, payment)
+    if not able:
+        return {'success': False, 'reason': why}
     changed = s.execute(update(Payment).where(Payment.order_id == order_id, Payment.status == 'pending').values(status='paid', method=method))
     if changed.rowcount != 1:
-        return {'success': False, 'reason': payment_check(s.scalar(select(Payment).where(Payment.order_id == order_id)))[1]}
+        return {'success': False, 'reason': '付款状态已变化，请重新查看'}
     return {'success': True, 'method': method}

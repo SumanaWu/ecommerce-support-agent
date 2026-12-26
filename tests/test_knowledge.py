@@ -71,5 +71,5 @@ def test_shipped_corpus_is_complete_and_covers_the_sample_orders():
     data = json.loads((ROOT / 'knowledge/manifest.json').read_text())
     kinds = [d['kind'] for d in data['documents']]
     assert (len(data['products']), kinds.count('policy'), kinds.count('product'), len({d['id'] for d in data['documents']})) == (200, 200, 200, 400)
-    assert {r[2] for r in ORDERS} <= {alias for r in data['products'] for alias in r['aliases']}
+    assert {r['sku'] for r in ORDERS} <= {r['id'] for r in data['products']}
     assert all(parse_document(ROOT / 'knowledge' / d['file']) for d in data['documents'])

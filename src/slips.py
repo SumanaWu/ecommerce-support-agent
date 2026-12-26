@@ -55,7 +55,7 @@ def draft(user_id, session_id, request_id, kind, order_id=None, reason='', then=
         if kind == 'ticket':
             return view(_add(session, user_id, session_id, request_id, kind, None, None, reason or '客户希望人工处理', then))
         if kind == 'refund' and order_id is None:
-            rows = [o for o in session.scalars(select(Order).where(Order.customer_id == user_id).order_by(Order.order_id))]
+            rows = [o for o in session.scalars(select(Order).where(Order.customer_id == user_id).order_by(Order.order_date.desc(), Order.order_id.desc()))]
             able = [(o.order_id, tools.refund_check(*_facts(session, user_id, o.order_id))) for o in rows]
             able = [(oid, amount) for oid, (ok, _, amount) in able if ok]
             if not able:
@@ -67,7 +67,7 @@ def draft(user_id, session_id, request_id, kind, order_id=None, reason='', then=
         if kind == 'refund':
             able, why, amount = tools.refund_check(order, payment, refund)
         elif kind == 'payment':
-            (able, why), amount = tools.payment_check(payment), payment and payment.amount
+            (able, why), amount = tools.payment_check(order, payment), payment and payment.amount
         else:
             raise ValueError('没有这种单子')
         if not able:

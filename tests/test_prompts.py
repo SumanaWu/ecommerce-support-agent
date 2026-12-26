@@ -20,7 +20,7 @@ def instructions():
 def test_no_sample_orders_or_products():
     text = instructions()
     names = {p['name'] for p in json.loads((ROOT / 'knowledge/manifest.json').read_text())['products']}
-    names |= {re.sub(r'\s*[A-Z]?\d*款$', '', n) for n in names} | {r[2] for r in ORDERS} | {str(r[0]) for r in ORDERS}
+    names |= {re.sub(r'\s*[A-Z]?\d*款$', '', n) for n in names} | {r['item'] for r in ORDERS} | {str(r['order_id']) for r in ORDERS}
     assert not {n for n in names if len(n) > 1 and n in text}
 
 

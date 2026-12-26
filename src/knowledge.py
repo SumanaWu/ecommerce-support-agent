@@ -108,10 +108,10 @@ class KnowledgeStore:
         """每轮都相同、始终在手边的资料：通用说明和整本规则。"""
         return self.common() + self.rulebook()
 
-    def product(self, name):
-        """按名称、别名、型号或编号对到商品，返回 {id, name, category, doc}；对不上返回空。"""
+    def product(self, *names):
+        """按编号、名称、别名或型号依次对到商品，返回 {id, name, category, doc}；都对不上返回空。"""
         with self.connect() as db:
-            row = db.execute("SELECT a.payload, json_extract(d.payload,'$.category'), d.id FROM aliases a LEFT JOIN documents d ON json_extract(d.payload,'$.product_id')=a.product_id WHERE alias=?", (normalized(name),)).fetchone()
+            row = next(filter(None, (db.execute("SELECT a.payload, json_extract(d.payload,'$.category'), d.id FROM aliases a LEFT JOIN documents d ON json_extract(d.payload,'$.product_id')=a.product_id WHERE alias=?", (normalized(n),)).fetchone() for n in names)), None)
         return {**{k: json.loads(row[0])[k] for k in ('id', 'name')}, 'category': row[1], 'doc': row[2]} if row else {}
 
     def shelf(self, category, first=()):

@@ -18,10 +18,12 @@ class Order(Base):
 
     order_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     customer_id: Mapped[str] = mapped_column(String(40), index=True)
-    customer_name: Mapped[str] = mapped_column(String(100))
+    sku: Mapped[str] = mapped_column(String(40), default='')  # 资料库里的商品编号，对得上具体款式
     item: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(20))  # placed/shipped/delivered/cancelled
     order_date: Mapped[date] = mapped_column(Date)
+    shipped_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    delivered_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     amount: Mapped[float] = mapped_column(Float)
 
 

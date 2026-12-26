@@ -63,7 +63,7 @@ def gather(state):
     notify(stage='read')
     desk, note, found = desk_of(state), '', ''
     orders = tools.orders(state['user_id'])
-    products = {o['item']: desk.library.product(o['item']) for o in orders}
+    products = {o['item']: desk.library.product(o['sku'], o['item']) for o in orders}
     owned = desk.show(filter(None, (desk.library.sheet(i) for i in dict.fromkeys(p.get('doc') for p in products.values()))))
     try:
         if state['message']:

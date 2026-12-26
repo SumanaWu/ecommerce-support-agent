@@ -60,7 +60,7 @@ def facts(row):
 def waybill(row, fresh=False):
     """一笔订单的运单。"""
     title, original = names(row)
-    under = ' · '.join(x for x in (esc(original), say('{0} 下单', row['order_date'])) if x)
+    under = ' · '.join(x for x in (esc(original), say('{0} 下单', row['order_date']), row.get('delivered_date') and say('{0} 签收', row['delivered_date'])) if x)
     goods = tag('div', picture(row, 44), tag('div', tag('b', esc(title)), tag('span', under)), cls='wb-goods')
     total = tag('div', tag('small', say('金额')), tag('div', money(row['amount']), cls='wb-money'))
     stub = tag('div', tag('div', tag('small', say('订单')), tag('div', esc(row['order_id']), cls='wb-no')), total, barcode(row['order_id']), cls='wb-stub')

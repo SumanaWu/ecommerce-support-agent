@@ -111,7 +111,7 @@ def test_a_newer_slip_replaces_the_older_one_for_the_same_order():
 
 def test_choosing_orders_refunds_only_the_ticked_ones():
     menu = draft('refund')
-    assert menu['kind'] == 'choose' and [c['order_id'] for c in menu['candidates']] == [1001, 1006]
+    assert menu['kind'] == 'choose' and [c['order_id'] for c in menu['candidates']] == [1006, 1001]
     for bad in ([], None, [1009], [1001, 1002]):
         with pytest.raises(ValueError):
             slips.decide(ME, HERE, menu['slip_id'], 'confirm', order_ids=bad)

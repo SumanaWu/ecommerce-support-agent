@@ -3,6 +3,7 @@
 执行函数收到 (工具台, 参数)，返回写给模型看的文字；查到的资料放进 desk.sources，供引用和展示。
 """
 from dataclasses import dataclass, field
+from datetime import date
 import logging
 from typing import Literal
 
@@ -52,7 +53,14 @@ def describe_order(row, product):
     name = f"{product['name']}（{row['item']}）" if product and product['name'] != row['item'] else row['item']
     paid = tools.PAYMENT.get(row['payment_status'], '没有付款记录') + (f"（{PAYMENT_METHODS.get(row['method'], row['method'])}）" if row['method'] else '')
     refund = f"现在可以申请退款，可退 {row['refundable_amount']}" if row['refundable'] else f"现在不能申请退款：{row['refund_note']}"
-    return f"{row['order_id']}｜{name}｜{row['order_date']} 下单｜{tools.ORDER.get(row['order_status'], row['order_status'])}｜金额 {row['amount']}，{paid}｜{refund}"
+    if row['refund_status'] != 'none':
+        refund += f"，进度：{tools.REFUND.get(row['refund_status'], row['refund_status'])}" + (f"（原因：{row['refund_reason']}）" if row['refund_reason'] else '')
+    state = tools.ORDER.get(row['order_status'], row['order_status'])
+    if row['delivered_date']:
+        state += f"（{row['delivered_date']} 签收，到今天 {(date.today() - date.fromisoformat(row['delivered_date'])).days} 天）"
+    elif row['shipped_date']:
+        state += f"（{row['shipped_date']} 发货）"
+    return f"{row['order_id']}｜{name}｜{row['order_date']} 下单｜{state}｜金额 {row['amount']}，{paid}｜{refund}"
 
 
 class search_library(BaseModel):

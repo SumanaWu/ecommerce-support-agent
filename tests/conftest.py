@@ -1,11 +1,15 @@
 import json
+import os
+import tempfile
 
 import pytest
 from qdrant_client import QdrantClient
 
+os.environ['SUPPORT_DATA_DIR'] = tempfile.mkdtemp()  # 导入时就会建库，先指到临时目录，不碰真实数据
+
 from src import tools
 from src.backend.db import get_engine, get_session_factory
-from src.backend.seed import seed
+from src.backend.seed import ORDERS, seed
 from src.knowledge import KnowledgeStore
 from src.service import SupportService
 from tests.team import Model, Team
@@ -31,7 +35,7 @@ def business(tmp_path):
     engine = get_engine('sqlite:///' + str(tmp_path / 'business.sqlite'))
     tools.configure_db(engine)
     with get_session_factory(engine)() as session:
-        seed(session)
+        seed(session, ORDERS[:10])  # 固定的小样本，改样例数据时测试不受影响
     yield engine
     engine.dispose()
 
