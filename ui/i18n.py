@@ -285,7 +285,7 @@ Visa卡|Visa
 最低金额|Minimum
 最高金额|Maximum
 每次回答都会用到|Used in every reply
-没有设置时，跟着你说的语言走|Follows the language you use unless set
+没有设置时，跟界面语言一致|Follows the interface language unless set
 清空上下文|Clear
 发到对话里|Send to chat
 再看一遍|Play again
@@ -322,6 +322,11 @@ Visa卡|Visa
 
 def english():
     return st.session_state.get('language') == 'English'
+
+
+def speaking():
+    """客户没有指定回复语言时，用界面的语言。"""
+    return '英语' if english() else '中文'
 
 
 def tr(text, *values):

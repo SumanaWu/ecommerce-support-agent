@@ -16,7 +16,7 @@ KEY = 'preferences_' + user_id
 # 每一项的控件、说明和可选项；没有写选项的由下面从资料库或文字输入得到。
 ROWS = {
     'detail': ('switch', '短一点，还是讲清来龙去脉', CHOICES['detail']),
-    'language': ('switch', '没有设置时，跟着你说的语言走', {'中文': '中文', '英语': '英语'}),
+    'language': ('switch', '没有设置时，跟界面语言一致', {'中文': '中文', '英语': '英语'}),
     'emoji': ('switch', '回答里要不要出现表情', dict(reversed(CHOICES['emoji'].items()))),
     'tone': ('one', '助手和你说话的口吻', CHOICES['tone']),
     'format': ('many', '可以同时选几种', CHOICES['format']),

@@ -90,9 +90,10 @@ class SupportStore:
         return [{**dict(r), 'value': json.loads(r['value'])} for r in rows if session_id is None or r['session_id'] == session_id]
 
     def session_wishes(self, user_id, session_id):
-        """客户明确说的“这一次怎么回答我”，同一项以最后说的为准，只在本次会话有效。"""
+        """客户明确说的“这一次怎么回答我”，只在本次会话有效。同一项以最后定下的为准，之后又改了长期设置的就不再算数。"""
+        settings = self.settings(user_id)
         with self.connect() as db:
-            return {n['key']: n for n in self._notes(db, user_id, 'once', session_id)}
+            return {n['key']: n for n in self._notes(db, user_id, 'once', session_id) if n['key'] not in settings or moment(n['created_at']) >= moment(settings[n['key']]['updated_at'])}
 
     def habits(self, user_id):
         """还没转为长期的习惯，按“同一项、同一个意思”合并，count 到 OBSERVATIONS 次就转为长期。"""

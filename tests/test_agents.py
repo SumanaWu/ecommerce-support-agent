@@ -89,6 +89,17 @@ def test_a_slip_written_with_its_message_needs_no_second_thought(svc, team):
     assert [(s['kind'], s['order_id'], s['status']) for s in turn['slips']] == [('refund', 1001, 'open')] and order(1001)['refundable']
 
 
+def test_reply_language_follows_the_interface_until_the_customer_chooses(svc, team):
+    line = lambda: team.prompts('lead')[-1].rsplit('（', 1)[-1]
+    svc.chat(ME, HERE, 'Hey')
+    assert line().startswith('用中文回答')
+    svc.chat(ME, HERE, '你好', language='英语')
+    assert line().startswith('用英语回答')
+    svc.store.set(ME, 'language', '中文')
+    svc.chat(ME, HERE, 'Hey', language='英语')
+    assert line().startswith('用中文回答')
+
+
 def test_past_slips_are_remembered_as_tool_calls_not_as_talk(svc, team):
     team.says('lead', slip('refund', 1001, message='退款单备好了，点一下按钮。'))
     ask(svc, '退掉 1001')

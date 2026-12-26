@@ -11,7 +11,7 @@ from src.preferences import NAMES
 from ui import art, cards, progress
 from ui.citations import cited, references
 from ui.context import current, draw, esc, say, tag
-from ui.i18n import phrase, tr
+from ui.i18n import phrase, speaking, tr
 
 PAGE_SIZE = 10
 PICTURES = {'lead': 'advice', 'memory': 'habit', 'title': 'habit', **{name: 'advice' for name in EXPERTS}, **{name: tool.picture for name, tool in TOOLS.items()}}
@@ -42,7 +42,7 @@ def act(work, stamped=None):
 def decide(entry, decision, place, **choice):
     """点了单子上的按钮。同一个按钮连点几次只算一次；办完还有事要接着做时，就地显示进度。"""
     operation = st.session_state.setdefault(f"op_{entry['slip_id']}_{decision}_{choice}", uuid4().hex)
-    act(lambda: progress.follow(lambda listener: svc.decide(user_id, session_id, entry['slip_id'], decision, operation, listener=listener, **choice), place), entry['request_id'])
+    act(lambda: progress.follow(lambda listener: svc.decide(user_id, session_id, entry['slip_id'], decision, operation, language=speaking(), listener=listener, **choice), place), entry['request_id'])
 
 
 def choose_orders(entry, key):
@@ -157,7 +157,7 @@ def show_turn(turn, newest, stamped):
                 place = st.empty()
                 with st.container(horizontal=True):
                     if st.button(tr('重试'), key='retry_' + key, type='primary'):
-                        act(lambda: progress.follow(lambda listener: svc.retry(user_id, session_id, turn['request_id'], listener), place))
+                        act(lambda: progress.follow(lambda listener: svc.retry(user_id, session_id, turn['request_id'], speaking(), listener), place))
                     if turn.get('retryable') and st.button(tr('放弃'), key='abandon_' + key, type='tertiary'):
                         act(lambda: svc.abandon(user_id, session_id, turn['request_id']))
             return
@@ -246,4 +246,4 @@ if prompt:
         st.text(prompt)
     with st.container(key='newest_sending'), st.chat_message('assistant', avatar=art.AVATARS['helper']):
         place = st.empty()
-    act(lambda: progress.follow(lambda listener: svc.chat(user_id, session_id, prompt, request_id=uuid4().hex, listener=listener), place))
+    act(lambda: progress.follow(lambda listener: svc.chat(user_id, session_id, prompt, request_id=uuid4().hex, language=speaking(), listener=listener), place))

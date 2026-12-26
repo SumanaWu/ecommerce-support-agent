@@ -35,6 +35,7 @@ class State(TypedDict, total=False):
     history: list
     earlier: list
     preferences: str
+    language: str
     briefing: str
     messages: Annotated[list, operator.add]
     sources: Annotated[dict, merge]
@@ -71,7 +72,7 @@ def gather(state):
         note = str(exc)
     waiting = [s for s in slips.listed(state['user_id'], state['session_id']) if s['status'] == 'open']
     briefing = lead.facts(orders, products, waiting, state.get('earlier') or [], owned, found, note)
-    messages = [lead.system(desk.library), *(state.get('history') or []), lead.ask(state['message'], briefing, state.get('preferences', ''), state.get('event', ''))]
+    messages = [lead.system(desk.library), *(state.get('history') or []), lead.ask(state['message'], briefing, state.get('preferences', ''), state['language'], state.get('event', ''))]
     return {'briefing': briefing, 'messages': messages, 'sources': desk.sources, 'steps': [], 'rounds': 0}
 
 

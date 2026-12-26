@@ -162,7 +162,8 @@ class SupportService:
             'slips': [s for t in done for s in t['slips'] if s['kind'] != 'choose']}
 
     # 对话 -----------------------------------------------------------------
-    def chat(self, user_id, session_id, message, request_id=None, listener=None):
+    def chat(self, user_id, session_id, message, request_id=None, language='中文', listener=None):
+        """language 是界面语言，客户自己没有指定时用它回答。"""
         request_id = request_id or uuid4().hex
         session_id = session_id or (self._load(user_id, request_id) or {}).get('session_id') or uuid4().hex
         self.validate(user_id, session_id, request_id)
@@ -178,9 +179,9 @@ class SupportService:
             else:
                 self._open(user_id, session_id, request_id, 'chat', message)
             learning = self._learn_soon(user_id, session_id, request_id, message)
-            self._answer(user_id, session_id, request_id, message=message, listener=listener)
+            self._answer(user_id, session_id, request_id, language, message=message, listener=listener)
             self.naming.add((user_id, session_id))
-            self.learners.submit(self._name_session, user_id, session_id, request_id)
+            self.learners.submit(self._name_session, user_id, session_id, request_id, language)
             if learning:
                 try:
                     learning.result(MEMORY_WAIT)
@@ -188,13 +189,18 @@ class SupportService:
                     pass  # 学完会自己记到这条回复上
             return self.get_request(user_id, session_id, request_id)
 
-    def _name_session(self, user_id, session_id, request_id):
+    def _reply_language(self, user_id, session_id, language):
+        """客户明确指定过的语言优先，否则跟界面一致。"""
+        chosen = self.store.session_wishes(user_id, session_id).get('language') or self.store.settings(user_id).get('language')
+        return chosen['value'] if chosen else language
+
+    def _name_session(self, user_id, session_id, request_id, language):
         """回复之后在后台更新会话标题。没起成就留着原来的，下一轮再试。"""
         run = telemetry.Run(user_id, request_id, title.NAME)
         token = telemetry.active_run.set(run)
         try:
             turns = [t for t in self.snapshot(user_id, session_id, title.TURNS)['turns'] if t['status'] == 'completed' and t['user']]
-            if turns and (name := title.summarize(turns, self.store.titles(user_id).get(session_id, ''))):
+            if turns and (name := title.summarize(turns, self.store.titles(user_id).get(session_id, ''), self._reply_language(user_id, session_id, language))):
                 self.store.set_title(user_id, session_id, name)
         except Exception as exc:
             logger.warning('title skipped: %s', type(exc).__name__)
@@ -207,7 +213,7 @@ class SupportService:
         with tools._session() as db, db.begin():
             db.add(Turn(user_id=user_id, request_id=request_id, session_id=session_id, kind=kind, message=message))
 
-    def _answer(self, user_id, session_id, request_id, message='', event='', listener=None):
+    def _answer(self, user_id, session_id, request_id, language, message='', event='', listener=None):
         """跑一遍流程并保存回复。中途失败时保留进度：重试会从断点继续，也可以直接发新消息。"""
         config = {'configurable': {'thread_id': uuid5(NAMESPACE_URL, json.dumps([user_id, session_id, request_id])).hex}, 'recursion_limit': 60}
         run = telemetry.Run(user_id, request_id, 'chat', listener)
@@ -217,7 +223,7 @@ class SupportService:
             if not self.graph.get_state(config).values:
                 known = self.context(user_id, session_id)
                 value = {'user_id': user_id, 'session_id': session_id, 'request_id': request_id, 'root': self.root, 'message': message, 'event': event,
-                    'history': known['history'], 'earlier': known['earlier'], 'preferences': lead.wishes(self.store.settings(user_id), self.store.session_wishes(user_id, session_id))}
+                    'language': self._reply_language(user_id, session_id, language), 'history': known['history'], 'earlier': known['earlier'], 'preferences': lead.wishes(self.store.settings(user_id), self.store.session_wishes(user_id, session_id))}
             response = self.graph.invoke(value, config, durability='sync')['response']
             outcome = 'completed'
             self._save(user_id, request_id, {**response, 'tokens': run.tokens()})
@@ -231,12 +237,12 @@ class SupportService:
             telemetry.active_run.reset(token)
             telemetry.save(run, outcome, tools._session)
 
-    def retry(self, user_id, session_id, request_id, listener=None):
+    def retry(self, user_id, session_id, request_id, language='中文', listener=None):
         """从断点继续一条没有完成的请求。"""
         with self.lock_for(user_id):
             response = self.get_request(user_id, session_id, request_id)
             if response['status'] == 'processing' or response.get('retryable'):
-                self._answer(user_id, session_id, request_id, self._load(user_id, request_id)['message'], listener=listener)
+                self._answer(user_id, session_id, request_id, language, self._load(user_id, request_id)['message'], listener=listener)
             return self.get_request(user_id, session_id, request_id)
 
     def abandon(self, user_id, session_id, request_id):
@@ -249,7 +255,7 @@ class SupportService:
             self._save(user_id, request_id, {**self._load(user_id, request_id)['response'], 'retryable': False, 'abandoned': True})
             return self.get_request(user_id, session_id, request_id)
 
-    def decide(self, user_id, session_id, slip_id, decision, request_id=None, order_ids=None, method=None, listener=None):
+    def decide(self, user_id, session_id, slip_id, decision, request_id=None, order_ids=None, method=None, language='中文', listener=None):
         """客户点了单子上的按钮。同一个 request_id 重复提交只返回同样的结果。"""
         request_id = request_id or uuid4().hex
         self.validate(user_id, session_id, request_id, slip_id)
@@ -268,7 +274,7 @@ class SupportService:
                 if not self._load(user_id, follow):
                     self._open(user_id, session_id, follow, 'follow', '')
                     done = '；'.join(outcome(s) for s in group if s['kind'] != 'choose')
-                    self._answer(user_id, session_id, follow, event=f"客户刚点了按钮，结果：{done}。他之前交代办成之后要接着做：{slip['then']}。现在接着做，不用重复办理结果。", listener=listener)
+                    self._answer(user_id, session_id, follow, language, event=f"客户刚点了按钮，结果：{done}。他之前交代办成之后要接着做：{slip['then']}。现在接着做，不用重复办理结果。", listener=listener)
                 return self.get_request(user_id, session_id, follow) | {'slips': group}
             return {'status': 'completed', 'reply': '', 'request_id': slip['request_id'], 'session_id': session_id, 'user_id': user_id, 'slips': group}
 

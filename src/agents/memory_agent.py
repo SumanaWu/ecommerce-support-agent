@@ -8,7 +8,7 @@ from src.preferences import CHOICES, CUSTOM_CHARS, NAMES, clean
 
 SCOPES = {'once': '客户明确说这一次、现在、这轮对话想要怎样的回答', 'habit': '客户在说自己平时的喜好、习惯或预算，但没有要求你记住',
     'always': '客户明确要求记住，或要求以后一直这样', 'forget': '客户要求不再记着某一项，或恢复默认'}
-VALUES = {'language': '希望你用哪种语言回答，写中文、英语、日语这样的语言名', 'shopping_category': '品类名数组，尽量用给出的在售品类原名', 'shopping_brand': '品牌名数组',
+VALUES = {'language': '希望你用哪种语言回答，写中文、英语、日语这样的语言名。他直接要求用某种语言回答时算 always，只有说明了只限这一次才算 once', 'shopping_category': '品类名数组，尽量用给出的在售品类原名', 'shopping_brand': '品牌名数组',
     'shopping_budget': '{"min":数字或null,"max":数字或null,"currency":"客户说的币种，没说就空","for":"针对什么商品，没说就空"}', 'contact': '希望怎样联系他',
     'custom': f'其他对回答方式的要求，写成一句给客服看的指示，不超过{CUSTOM_CHARS}字'}
 

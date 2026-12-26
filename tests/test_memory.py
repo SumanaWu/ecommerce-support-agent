@@ -5,7 +5,7 @@ import pytest
 
 from src.agents.memory_agent import extract
 from src.preferences import CUSTOM_CHARS, clean, merge, readable, same
-from src.storage import SupportStore
+from src.storage import SupportStore, now
 from tests.helpers import HERE, ME, day
 
 
@@ -141,6 +141,15 @@ def test_failed_learning_never_breaks_the_reply_and_is_caught_up_once(svc, team)
     team.notes(note('habit', 'detail', 'brief', '简短'))
     assert svc.catch_up() == 1 and svc.catch_up() == 0
     assert svc.store.habits(ME)[0]['count'] == 1 and svc.get_request(ME, HERE, 'r')['memory'][0]['state'] == 'watching'
+
+
+def test_a_newer_setting_overrides_what_was_asked_in_the_chat(store):
+    store.learn(ME, HERE, 'r1', [note('once', 'language', '英语', '只这次用英文')], day(0))
+    assert store.session_wishes(ME, HERE)['language']['value'] == '英语'
+    store.set(ME, 'language', '中文')
+    assert not store.session_wishes(ME, HERE)
+    store.learn(ME, HERE, 'r2', [note('always', 'language', '英语', '用英文回答我')], now())
+    assert values(store) == {'language': '英语'}
 
 
 def test_repeated_failures_wait_longer_and_give_up(store):

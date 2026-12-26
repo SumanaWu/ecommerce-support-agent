@@ -19,12 +19,16 @@ async def lifespan(app):
 app = FastAPI(title='电商订单与售后助手 API', version='2.0.0', lifespan=lifespan)
 service = SupportService()
 
+Language = Literal['中文', '英语']  # 界面语言：客户没有自己指定时用它回答
+
+
 class ChatRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     message: str = Field(min_length=1, max_length=2000)
     session_id: str | None = Field(default=None, pattern=r'^[A-Za-z0-9_-]{1,40}$')
     user_id: str = Field(default='customer_a', pattern=r'^[A-Za-z0-9_-]{1,40}$')
     request_id: str = Field(default_factory=lambda: uuid.uuid4().hex, pattern=r'^[A-Za-z0-9_-]{1,64}$')
+    language: Language = '中文'
 
 @app.get('/health')
 def health():
@@ -45,7 +49,7 @@ def invalid(request, exc):
 @app.post('/chat')
 def chat(req: ChatRequest):
     """模型暂时不可用时仍返回 200，status 为 failed，可用 retry 接口继续。"""
-    return service.chat(req.user_id, req.session_id, req.message, request_id=req.request_id)
+    return service.chat(req.user_id, req.session_id, req.message, request_id=req.request_id, language=req.language)
 
 
 @app.get('/requests/{request_id}')
@@ -54,8 +58,8 @@ def get_request(request_id: str, user_id: str, session_id: str):
 
 
 @app.post('/requests/{request_id}/retry')
-def retry(request_id: str, user_id: str, session_id: str):
-    return service.retry(user_id, session_id, request_id)
+def retry(request_id: str, user_id: str, session_id: str, language: Language = '中文'):
+    return service.retry(user_id, session_id, request_id, language)
 
 
 class DecisionRequest(BaseModel):
@@ -66,12 +70,13 @@ class DecisionRequest(BaseModel):
     request_id: str = Field(default_factory=lambda: uuid.uuid4().hex, pattern=r'^[A-Za-z0-9_-]{1,64}$')
     order_ids: list[StrictInt] | None = None
     method: str | None = None
+    language: Language = '中文'
 
 
 @app.post('/slips/{slip_id}/decide')
 def decide(slip_id: str, req: DecisionRequest):
     """付款、退款和工单唯一的执行入口，等同于页面上的按钮。"""
-    return service.decide(req.user_id, req.session_id, slip_id, req.decision, req.request_id, req.order_ids, req.method)
+    return service.decide(req.user_id, req.session_id, slip_id, req.decision, req.request_id, req.order_ids, req.method, req.language)
 
 
 @app.get('/users/{user_id}/sessions')
