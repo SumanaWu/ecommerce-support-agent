@@ -2,9 +2,11 @@
 
 English · [中文](README.md)
 
-A multi-agent business application that runs locally. A planning agent splits a message into tasks, and a scheduler runs reads in parallel and prepares actions in sequence. Open-ended after-sales and shopping questions go to an advisor agent that looks things up as it answers. A separate memory agent extracts lasting preferences. Payments and refunds change data only after the user confirms each one with a button.
+A multi-agent customer support app that runs locally. A lead agent talks to the customer and decides at every step what to look up, which specialist to ask and whether to draw up a slip; it can change its mind once it sees the results. A memory agent listens alongside for lasting habits. There is no fixed plan, and intent is never guessed from keywords.
 
-The model is DeepSeek (`deepseek-flash` by default). Amounts, eligibility and ownership are decided by code and the database; the model only interprets requests and writes explanations.
+Payments, refunds and support tickets are first drawn up as a slip and **run only after the customer presses its button**. Amounts, eligibility and ownership are decided by code and the database, not by the model.
+
+The model is DeepSeek (`deepseek-flash` by default). Customers write in Chinese or English, and so are the documents.
 
 **All customers, orders, payments and refunds are local samples. No real money or notifications are sent.**
 
@@ -12,84 +14,48 @@ The model is DeepSeek (`deepseek-flash` by default). Amounts, eligibility and ow
 
 ```text
 app.py / api.py         Streamlit and FastAPI entry points, both using SupportService
-ui/                     Four pages, order and payment slips, artwork, library component, both languages
+ui/
+  theme.css             Every color in the app is defined here
+  style.css cards.py    Waybills, slips, bubbles: styles and content
+  pages/                Chat, library, preferences, guide
+  components/           HTML/JS components for library, preferences and guide
+  i18n.py               Interface text in both languages
 src/
-  service.py            Deduplication, per-customer locks, saving and recovery
-  capabilities.py       The single registry of capabilities
-  planning.py           Planner prompt, plan validation and authorization checks
-  orchestrator.py       Main graph: parallel reads, sequential actions, resume
-  experts.py            Executors for every capability
-  agents/               Advisor and memory agent
-  dialogue.py           Answer writer, citations, web and general-knowledge additions
-  verify.py             Fact checks
-  receipts.py           Collects facts into the receipt
-  tools.py actions.py   Business tools; pending actions and transactions
-  preferences.py memory.py storage.py    Merging, candidate checks and storage of preferences
-  knowledge.py          Import and retrieval
-  context.py telemetry.py llm.py errors.py    Budgets, metrics, model calls and error types
+  service.py            Deduplication, per-customer locks, button decisions, learning, titles
+  orchestrator.py       Graph: read facts → think ⇄ act in parallel → check → finish
+  agents/
+    lead.py             Lead agent: its role and the facts sent with each message
+    team.py             The list of specialists; add one here
+    desk.py             The tool registry; add one here
+    runner.py           How every agent runs
+    memory_agent.py     Finds preferences in the customer's own words
+    title.py            Titles conversations
+  slips.py tools.py     Slips and transactions; ownership, amounts, refund eligibility
+  preferences.py storage.py    Preference formats; storage of the three kinds of memory
+  knowledge.py digest.py web.py    Import and retrieval, removing boilerplate, web search
+  verify.py context.py  Checks amounts and periods; history length and citations
+  telemetry.py llm.py errors.py    Metrics, model calls and error types
   backend/              Tables and sample orders
-tests/ eval/ scripts/   Offline tests, evaluation, import and page checks
+tests/ eval/ scripts/   Offline tests, real-model evaluation, import and page walkthrough
 knowledge/              Manifest, 200 policies and 200 products
 ```
 
-The order above is also a good reading order. **To add a capability,** register its name, labels, description and executor in `src/capabilities.py` and implement it in `src/experts.py`; the planner prompt, validation, scheduling and labels follow. Actions that change data also need preparation logic in `orchestrator.prepare()`.
+**To add a specialist,** add one entry to `EXPERTS` in `src/agents/team.py`: role, tools and when to ask. **To add a tool,** write its argument class and function in `src/agents/desk.py` and register one line. The lead agent's instructions, progress and interface names pick it up automatically.
 
-More detail is in the [deep dive](docs/Ecommerce_Agent_Deep_Dive.en.docx), the change history in [improvements](IMPROVE.en.md), and licensing in `LICENSE` and `NOTICE.md`.
+Long-term rules for coding agents are in [AGENTS.md](AGENTS.md). See the [deep dive](docs/Ecommerce_Agent_Deep_Dive.en.docx) for implementation details, [improvements](IMPROVE.en.md) for past changes, and `LICENSE` and `NOTICE.md` for licensing.
 
 ## 2 What it does
 
-<table>
-<thead>
-<tr><th nowrap>Capability</th><th>Current behavior</th><th>Limits</th></tr>
-</thead>
-<tbody>
-<tr>
-<td nowrap>Lookups and actions</td>
-<td>One message can hold several requests: independent reads run in parallel, dependent and conditional ones in order. Payments and refunds are drawn up first, run after confirmation, and resume after a restart</td>
-<td>Typing “confirm” in chat never executes an action</td>
-</tr>
-<tr>
-<td nowrap>Vague questions</td>
-<td>“How much can the desk hold?” or “where are my parcels?” is answered from the documents or the customer's own orders, with no model or order number needed. The category list is read from the library every turn, so new documents need no code change</td>
-<td>A model interprets the wording and can occasionally be wrong; it asks back only when nothing can be looked up, and then offers choices</td>
-</tr>
-<tr>
-<td nowrap>After-sales and shopping advisor</td>
-<td>“My headphones crackle, what now?”, “compare some keyboards”: checks orders, rules and the catalog by itself</td>
-<td>Read-only tools, at most four steps; the documents have no brands or prices, so it cannot filter by budget</td>
-</tr>
-<tr>
-<td nowrap>Library answers</td>
-<td>Local E5 embeddings and Qdrant retrieval, with links to the original text</td>
-<td>Offline updates; no OCR, hybrid search or reranking</td>
-</tr>
-<tr>
-<td nowrap>Beyond the documents</td>
-<td>Searches the web first, then falls back to the model's general knowledge, with a source note added by code</td>
-<td>Never used for prices, stock, orders or store rules; not a promise by the store</td>
-</tr>
-<tr>
-<td nowrap>Lasting preferences</td>
-<td>Four reply habits and three shopping interests; synonyms are merged, and items can be edited, confirmed or undone</td>
-<td>Affect replies and suggestions only</td>
-</tr>
-<tr>
-<td nowrap>Fact checks</td>
-<td>Code checks amounts, periods, dates, “already done” claims and the reply language, and asks for one rewrite</td>
-<td>Does not prove every sentence</td>
-</tr>
-<tr>
-<td nowrap>Support tickets</td>
-<td>A local ticket when the customer asks for a person or files a formal complaint</td>
-<td>No external notification</td>
-</tr>
-<tr>
-<td nowrap>Metrics</td>
-<td>Duration, tokens and outcome for every agent, model call, tool and retry</td>
-<td>No conversation content; no external monitoring</td>
-</tr>
-</tbody>
-</table>
+| Capability | Current behavior | Limits |
+| --- | --- | --- |
+| **Everyday wording** | Vague requests, changes of mind, typos, several requests at once and mixed Chinese and English are read against the whole conversation and the orders | A model judges, and can be wrong; the worst case is a slip that never takes effect |
+| **Lookups and actions** | Every turn starts by reading all of the customer's orders. Payments, refunds and tickets become slips; the chat stays open while one waits, and it can be withdrawn by saying so | Typing “confirm” never executes anything |
+| **Rules and products** | The deduplicated rules are always at hand; products use local E5 embeddings and Qdrant. All sources behind one sentence share one ①, listed on one row below with the original text | No OCR, hybrid search or reranking; the documents have no prices or stock |
+| **Specialists** | Researcher, after-sales advisor and shopping advisor, asked by the lead when needed, several at once if useful | Read-only tools, at most three steps; not asked when the facts at hand are enough |
+| **Beyond the documents** | Web search or general knowledge when needed, described as not coming from the store | Not a promise by the store |
+| **Memory** | Short-term, long-term and context memory, all visible, editable and reversible | Affects wording and suggestions only, never actions |
+| **Checks** | Amounts, periods and dates missing from the evidence are sent back for one rewrite | Does not prove every sentence |
+| **Metrics** | Duration, tokens and outcome for every agent, model call and tool | No conversation content; no external monitoring |
 
 Orders, conversations and preferences are kept apart per customer, but the customer ID can be switched freely: **there is no login**. Do not use this project for real customers' orders.
 
@@ -125,30 +91,29 @@ Restarting or opening a new conversation does not reset orders. To reset, stop t
 | Delete | Effect | Recovery |
 | --- | --- | --- |
 | `business.sqlite` | Clears actions and chats | Recreated with ten sample orders on start |
-| `memory.sqlite` | Clears preferences and session state | Recreated on start |
-| `checkpoints.sqlite` | Clears progress of unfinished tasks | Recreated on start |
+| `memory.sqlite` | Clears memory and conversation titles | Recreated on start |
+| `runs.sqlite` | Clears progress of unfinished requests | Recreated on start |
 | `knowledge.sqlite`, `qdrant/`, `models/` | Clears the index and the E5 model | Stop Qdrant first; then start it and import again |
 
 A routine reset needs only the first three, including their `-wal`, `-shm` and `-journal` files. Keeping the rest avoids another import. The source files in `knowledge/` are not affected.
 
 ## 4 Try it
 
-An empty conversation shows twelve clickable examples grouped by capability. To follow a sequence, use fresh data and `customer_a`:
+An empty conversation shows examples grouped by ability; one click sends them. The Guide page has demonstrations and check-off scripts, and can send any line to the chat. To go in order, use `customer_a` on fresh data:
 
 | Message | What to look for |
 | --- | --- |
-| How much can the desk hold? | Answers for the whole category with sources, without asking for a model |
-| Where are my parcels? | No order number needed; conclusion first, then the orders |
-| How long do headphones last? | What the documents lack is a separate paragraph marked as found on the web |
-| The headphones from order 1001 crackle, what should I do? | The advisor checks the order, rules and manual, then gives steps |
-| Track 1002 and check the payment of 1003, only look | Two parallel reads, no action |
-| I want a refund | Refundable orders to choose from, confirmed one by one; reasons for the others |
-| Prepare a refund for 1002 only if it was delivered, otherwise just track it | Condition not met, so the refund is skipped |
-| Prepare payment for 1003, then check refund eligibility | The check continues after you choose a method and confirm, even after a restart |
-| From now on keep answers short, conclusion first | Two items appear under My preferences and can be edited or undone |
-| Switch to `customer_b` and ask about 1001 | Other customers' orders stay hidden |
+| How much weight can the desk hold? | Answers directly with a source, without asking for a model |
+| Where are all my parcels? | No order number needed; several orders become one list |
+| My headphones only play on one side, what now? | Self-checks first, then the refund option; no slip without asking |
+| I want to return a few things | A slip with checkboxes; items that cannot be refunded show why |
+| First, who pays return shipping? | You can keep chatting while the slip waits |
+| Never mind, no refund | The slip is withdrawn and nothing was submitted |
+| Pay for 1003, then check if I can return it | Choose a method and press the button; it then answers the second half |
+| From now on give the conclusion first, keep it short | Two entries appear in My preferences, editable and reversible |
+| Switch to `customer_b` and ask about 1001 | Other customers' orders are not visible |
 
-“How this was handled” under a reply lists every step. Longer scripts are in the [guide](docs/usage_and_scenarios.en.md).
+Longer scripts are in the [guide](docs/usage_and_scenarios.en.md).
 
 ## 5 Configuration
 
@@ -157,72 +122,64 @@ An empty conversation shows twelve clickable examples grouped by capability. To 
 | Variable | Default and purpose |
 | --- | --- |
 | `DEEPSEEK_BASE_URL`, `DEEPSEEK_MODEL` | `https://api.deepseek.com`, `deepseek-flash` |
-| `SUPPORT_DATA_DIR` | `data/`; business, memory, checkpoints, library and model cache |
+| `SUPPORT_DATA_DIR` | `data/`; business data, memory, progress, library index and model cache |
 | `SUPPORT_AGENT_DB_URL` | Empty; replaces only the business database |
 | `SUPPORT_QDRANT_URL` | `http://127.0.0.1:6333` |
-| `SUPPORT_PLANNER_TOKENS`, `SUPPORT_ANSWER_TOKENS` | `8000`, `16000`; input budgets for the planner, and for answers and the advisor |
-| `SUPPORT_CANDIDATE_DAYS` | `60`; window in which observed preferences accumulate |
-| `SUPPORT_OBSERVED_DAYS` | `180`; an observed preference pauses after this long without a mention |
-| `SUPPORT_DISABLE` | Empty; comma-separated `advisor`, `memory`, `verify`, `web`, for comparison or emergencies |
+| `SUPPORT_HISTORY_TOKENS` | `2500`; limit on conversation text sent to the model |
+| `SUPPORT_HABIT_DAYS` | `60`; days within which a habit is counted |
+| `SUPPORT_DISABLE` | Empty; any of `experts`, `memory`, `web`, comma-separated, for comparison or emergencies |
 
-**Export the first three `SUPPORT_` data settings before Python starts.** Editing only `.env` cannot reliably move all data, and the import and the app must use the same settings. The `./data/qdrant` volume in Compose is configured separately.
+**Export `SUPPORT_DATA_DIR`, `SUPPORT_AGENT_DB_URL` and `SUPPORT_QDRANT_URL` before starting Python.** Editing `.env` alone does not reliably move all data, and import and app must use the same settings. The Compose volume `./data/qdrant` is set separately.
 
-Web search uses the same key, calls `/v1/tools/search` and is billed separately; Chat Completions compatible services may not support it. Queries containing an order number, email address or phone number are not sent.
+Web search uses the same key through `/v1/tools/search` and is billed separately; other Chat Completions services may not support it. Queries containing an order number, email or phone number are not sent.
 
 ## 6 How the agents work together
 
-| Role | Uses a model | Responsibility |
-| --- | --- | --- |
-| Planner | Yes | Splits tasks and matches wording to categories on sale; can also answer or clarify |
-| Advisor | Yes | Open-ended questions: checks facts first, then gives a conclusion, reasons and steps |
-| Answer writer | Yes | Explains this turn's results with sources and adds what the documents lack |
-| Memory agent | Yes | Runs beside the planner and only extracts preference candidates; skipped without a signal |
-| Executors and fact checks | No | Query the database or library, prepare actions, check facts |
-
 ```mermaid
 flowchart TD
-    U[Message] --> P[Planner]
-    U -->|preference signal| M[Memory agent]
-    K[(Library categories)] --> P
-    P --> S[Scheduler]
-    M --> S
-    S -->|reads, in parallel| E[Executors: orders payments refunds library web help]
-    S -->|open-ended question| A[Advisor]
-    S -->|explanation| C[Answer writer]
-    C --> V{Fact checks in code}
-    A --> V
-    V -->|rejected, one rewrite| C
-    E --> S
-    V -->|not in the documents| W2[Web or general knowledge, with a source note]
-    V --> S
-    W2 --> S
-    S -->|payment refund ticket, in sequence| W[Prepare]
-    W --> S
-    S --> R[Receipt]
-    R -->|choice or confirmation| B[Wait for a button]
-    B --> S
-    R --> O[Save reply, preferences and metrics]
+    U[Customer message] --> G[Facts: all orders, waiting slips, all rules, products found with the original words]
+    U -.at the same time.-> M[Memory agent]
+    G --> L[Lead agent]
+    L <-->|in parallel, repeatedly| T[Tools: search, browse, web, draft slip, withdraw slip]
+    L <-->|on demand, several at once| E[Specialists: researcher, after-sales, shopping]
+    E <--> T
+    L --> C{Are amounts, periods and dates in the evidence?}
+    C -->|no, rewrite once| L
+    C -->|yes| O[Reply: text, waybills, slips, sources]
+    O --> B[Customer presses a button]
+    B -->|checked again in the transaction| D[(Business database)]
+    B -->|something left to do| L
+    O -.afterwards.-> N[Conversation title updated in the background]
 ```
 
-- **Plan checks.** Code fills in fields it can derive. A plan goes back with the reason when a payment or refund order comes from neither the message nor recent orders, when a mentioned order is missed, or when it acts against “do not” or “only check”. A question back to the customer is also reviewed once: could this be looked up instead?
-- **Partial failures.** If one source fails, the rest is still used and the gap is stated; if all fail, the actual cause is shown. A failed plan never locks the conversation.
-- **Business rules.** A refund needs the customer's own paid order with a balance, no existing refund, and a placed or delivered state. Payment needs a pending one. Changes and action results commit together, and repeated confirmations replay the result. A recorded refund request does not mean the money has arrived.
-- **Limits and concurrency.** At most 8 model calls per turn, and no new call after 90 seconds. Requests from one customer run in order; different customers do not wait for each other.
-- **Input budget.** Models read the latest 6 turns plus recent orders and finished actions as structured data. Over budget, citations in history go first, then older replies are shortened; the current question, rules and this turn's facts are never trimmed. There is no automatic summary.
+| Role | When it runs | Job |
+| --- | --- | --- |
+| Lead agent | Every turn | Understands the customer, decides what to do, writes every sentence |
+| Researcher, after-sales advisor, shopping advisor | When the lead finds the facts at hand insufficient | Look further on their own and report to the lead |
+| Memory agent | Every turn, alongside the lead | Finds preferences in the message; counts and rules decide what takes effect |
+| Titles | After the reply, in the background | One line from the last 10 rounds; the customer never waits for it |
+| Code | Always | Ownership, amounts, eligibility, deduplication, transactions, number checks |
+
+- **Facts first, usually one call.** The lead has the orders, all rules and the relevant products before it speaks, so most questions need a single model call.
+- **Free to change course.** It thinks at most four times, each time using several tools or specialists at once, and must answer at the last.
+- **Slips are the only way to act.** The model can only draw one up. When the button is pressed, ownership, amount and eligibility are checked again in the same transaction; pressing twice returns the existing result. A refund needs the customer's own paid order with a balance, no existing refund, and a status of placed or delivered.
+- **Partial failure.** If the library or web is down, the answer uses the remaining facts and says what is missing. If the model is unavailable, the customer still sees their orders and can retry from the last step, give up, or just send a new message.
+- **Limits.** At most 16 model calls per turn and none started after 90 seconds. One customer's requests run in order; different customers do not wait for each other.
 
 ## 7 Library
 
 ### 7.1 How answers are found
 
-The project ships 200 fictional policies and 200 products. E5 Small creates vectors locally, Qdrant retrieves passages, and SQLite keeps full texts, the catalog and aliases.
+The project ships with 200 fictional policies and 200 products. E5 Small creates vectors locally, Qdrant finds passages, and SQLite keeps full text, catalog and aliases.
 
-- **Products:** an exact ID, name, model or alias first, then the item in the customer's order, then every product in the category. If all products agree, the answer is direct; if not, the differences are listed. A brand or model outside the library is reported as such, never replaced by a similar product.
-- **Citations:** each search keeps at most 6 passages. The model cites `S1`, `S2`; code verifies and restores them. The page shows ¹ ², which open the original text.
-- **Languages:** Chinese and English questions share one Chinese corpus, so cross-language retrieval can still miss something.
+- **The whole rulebook is always at hand.** Most of the 200 policies is boilerplate. Code removes it by counting repetition, which leaves about 3,100 tokens at the start of the prompt, cached by the model service. One question often involves several rules, so nothing is missed and no repeated searching is needed. Above 6,000 tokens the rules are searched instead.
+- **Products are searched by meaning.** Each message is searched once with the customer's own words, and a match brings the specifications of the whole category, so no model number is needed. The lead looks at other categories only when necessary.
+- **Citations:** the model marks document IDs after a sentence, code checks that they exist and groups them into ① and ②. All documents behind one sentence share a number.
+- **Languages:** both languages use the same documents; cross-language search can still miss things.
 
-### 7.2 What the documents do not cover
+### 7.2 Beyond the documents
 
-When public knowledge helps (buying advice, how things work, regulations), the web is searched first, then the model's general knowledge is used. The addition is a separate paragraph titled “found on the public web” or “general knowledge from the AI, not verified”. Code chooses the title from what was actually used, and amounts, periods and dates taken from the web must appear in the search results. For products the store does not sell, the reply says so and then gives general knowledge with a note, without a web search. Prices, stock, a specific product's parameters, orders and store rules are known only to the store and are never filled in this way.
+If the documents do not say, the assistant says so. When general knowledge helps, it can search the web or explain common practice, and makes clear that this is not the store's own information. Prices, stock, parcel location and delivery dates are not recorded, so it does not guess them.
 
 ### 7.3 Importing your own documents
 
@@ -231,92 +188,101 @@ UTF-8 TXT, Markdown, text PDFs and DOCX are supported. Put the files in one dire
 ```json
 {
   "products": [
-    {"id": "MY-001", "name": "My headphones", "model": "MY-H01", "aliases": ["Wireless Headphones"]}
+    {"id": "MY-001", "name": "My wireless headphones", "model": "MY-H01", "aliases": ["Wireless Headphones"]}
   ],
   "documents": [
-    {"id": "MY-POL-001", "file": "policies/returns.md", "title": "Return window and exceptions", "kind": "policy", "category": "Returns", "version": "1"},
-    {"id": "MY-DOC-001", "file": "products/headphones.md", "title": "My headphones manual", "kind": "product", "category": "Headphones", "version": "1", "product_id": "MY-001"}
+    {"id": "MY-POL-001", "file": "policies/returns.md", "title": "Return periods and exceptions", "kind": "policy", "category": "Returns", "version": "1"},
+    {"id": "MY-DOC-001", "file": "products/headphones.md", "title": "My wireless headphones", "kind": "product", "category": "Headphones", "version": "1", "product_id": "MY-001"}
   ]
 }
 ```
 
-To link a product to an order, register the order's item name as an alias. Stop the page and API, keep Qdrant running, import, then restart:
+To link a product to orders, register the order's item name as an alias. Stop the page and API, keep Qdrant running, then import and restart:
 
 ```bash
 python -m scripts.ingest_knowledge --root ./my_knowledge
 ```
 
-**The manifest describes the whole library, not additions:** documents missing from it are removed from the index, while source files stay. Import again after edits; unchanged files are skipped. A failure while writing the index blocks search until the import succeeds. Retrieved passages are sent to DeepSeek to write the answer.
+**The manifest describes the whole library, not additions:** documents missing from it are removed from the index, while the files stay. Import again after editing; unchanged files are not re-encoded. If writing the index fails, search stops until a later import succeeds. Matching passages are sent to DeepSeek to compose the answer.
 
 ## 8 Preferences and memory
 
-The memory agent only extracts candidates from the customer's words; code decides whether to use them. It covers level of detail, structure, language, tone, brand, category and budget.
+| Memory | What it is | How long it lasts |
+| --- | --- | --- |
+| **Short-term** | How the customer explicitly wants to be answered this time, plus habits seen fewer than three times | The former for this conversation; the latter counted within 60 days |
+| **Long-term** | Preferences in effect for every reply | Until changed or forgotten |
+| **Context** | Orders, completed actions and messages in this conversation | This conversation; can be cleared with one click |
 
-| Step | Rule |
+It can remember level of detail, reply language, emoji, layout, tone, favorite categories, usual brands, shopping budget, contact preference and a custom style of up to 150 characters.
+
+- **Becoming long-term:** “remember this” or “always do this” takes effect at once. A habit mentioned in passing takes three separate messages with the same meaning, or one click on “Remember now”.
+- **The model reads meaning, code applies the rules.** The memory agent decides which item and what it means, and must quote the customer. Counting, dates and conflicts are handled by code.
+- **Conflicts:** what is said this time wins over long-term settings. A setting the customer stated is never silently replaced by a habit; the page only points it out.
+- **Not remembered:** wishes on behalf of others, descriptions of products, passing moods and requests to do something.
+- **Failure never affects the reply.** Missed messages are learned later in the background and counted once.
+
+My preferences shows settings on top (switches, choices, a budget slider, custom style), applied immediately, and the memory panel below with quotes, progress and recent changes, all editable and reversible.
+
+The last 8 rounds go to the model in full; beyond `SUPPORT_HISTORY_TOKENS` the oldest are dropped first, and earlier rounds keep only the start of what the customer said.
+
+| File | Contents |
 | --- | --- |
-| Synonyms | “More detail”, “in depth” and their Chinese equivalents count as one value |
-| Explicit or observed | “Remember” or “from now on” applies immediately; ordinary remarks need three different requests within 60 days; one-off requests and other people's preferences are ignored |
-| Conflicts | Explicit beats observed; between two explicit ones the later wins; contradictory observations are both dropped |
-| Priority | This turn's request, then the newer explicit setting, then observations |
-| Expiry | An observed preference pauses after 180 days without a mention and asks for confirmation; no data is deleted |
-
-My preferences shows the original words behind each item, which can be edited, confirmed, forgotten or undone. A failed write never affects the business reply and is retried in the background.
-
-Order references last only within a conversation, so a new one never acts on an old order by accident.
-
-| File | Content |
-| --- | --- |
-| `business.sqlite` | Orders, payments, refunds, tickets, requests, pending actions and metrics |
-| `memory.sqlite` | Preferences, quoted evidence, change log, retry queue and session state |
-| `checkpoints.sqlite` | Plans, node progress and waiting points |
-| `knowledge.sqlite` | Full documents, product aliases and index state; vectors are in `qdrant/` |
+| `business.sqlite` | Orders, payments, refunds, tickets, conversations, slips and metrics |
+| `memory.sqlite` | Long-term settings, short-term memory, changes, learning queue, titles |
+| `runs.sqlite` | Progress of requests being handled, deleted when done |
+| `knowledge.sqlite` | Full text, product aliases and index state; vectors are in `qdrant/` |
 
 ## 9 API
 
 ```bash
 python -m uvicorn api:app --host 127.0.0.1 --port 8000
 curl -X POST http://127.0.0.1:8000/chat -H 'Content-Type: application/json' \
-  -d '{"user_id":"customer_a","session_id":"case_api","request_id":"query_001","message":"Track order 1002"}'
+  -d '{"user_id":"customer_a","session_id":"case_api","request_id":"query_001","message":"Where is order 1002?"}'
 ```
 
 Request models are at `/docs`.
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /chat`, `GET /requests/{id}` | Start a chat; read a saved request |
-| `POST /requests/{id}/select-orders`, `/select-payment-method` | Submit or cancel an order or payment method choice |
-| `POST /requests/{id}/resume` | Confirm or cancel the current action |
-| `GET /users/{user}/sessions` | Recent conversations |
-| `GET /users/{user}/memories`; `PUT`, `DELETE /…/{key}` | Read, set or forget preferences |
-| `POST /users/{user}/memories/{key}/confirm`, `/restore` | Confirm or undo a preference |
-| `GET /requests/{id}/metrics`, `GET /metrics/summary` | Metrics of one request, or a summary |
-| `GET /knowledge/documents`, `/{document_id}` | Browse documents and full texts |
+| `POST /chat`, `GET /requests/{id}` | Send a message; read a request |
+| `POST /requests/{id}/retry` | Continue a failed request from its last step |
+| `POST /slips/{id}/decide` | Confirm or cancel a slip, same as the button |
+| `GET /users/{user}/sessions` | Recent conversations with titles |
+| `GET /users/{user}/memory`, `PUT` and `DELETE /…/{key}` | Read all memory; set or forget one long-term item |
+| `POST` and `DELETE /users/{user}/notes/{id}…` | Move a short-term item to long-term (`/keep`) or delete it |
+| `POST /users/{user}/events/{id}/undo` | Undo a change |
+| `GET /requests/{id}/metrics`, `GET /metrics/summary` | Metrics for one request or overall |
+| `GET /knowledge/documents`, `/{document_id}` | Browse documents and full text |
 
-- Use a new `request_id` for a new message and the original one for a retry; deduplication is per customer and request ID. Messages allow up to 2000 characters.
-- Choices send `input_id`, confirmations send `current_action.action_id`; the path always keeps the original chat ID. Choosing a payment method is not payment.
-- 202 while processing, 422 for an invalid body, 409 for conflicts, 503 when planning fails (nothing has happened, so retry). A business refusal can still return 200: check tasks and actions.
+- Use a new `request_id` for each message and the same one to retry; deduplication is per customer and request. Messages are limited to 2000 characters.
+- In `decide`, payments need `method` and refund choices need `order_ids`.
+- Invalid bodies return 422, reused IDs 409, invalid content 400. When the model is unavailable the response is still 200 with `status` `failed` and `retryable` true. Business refusals also return 200; check the slip's `status` and `result`.
 
 ## 10 Tests and evaluation
 
 ```bash
-python -m pytest -q                    # offline regression, no key needed
-python -m scripts.check_ui             # offline walk through all pages and actions
-python eval/run_quality.py --jobs 4 --repeats 3 --report /tmp/quality.json
+python -m pytest -q                    # offline, no key needed
+python -m scripts.check_ui             # offline walkthrough of the four pages, payment and refund
+# Simulated customers: a model plays different people, a stronger model judges
+python eval/simulate.py people --count 32 --seed 7 --out /tmp/people.json
+python eval/simulate.py run --people /tmp/people.json --report /tmp/result.json --jobs 6
+# Fixed scenarios, used only as an alarm
+python eval/run_quality.py --jobs 4 --report /tmp/quality.json
 python eval/run_quality.py --jobs 4 --scenarios eval/broad_scenarios.json --report /tmp/broad.json
 python eval/run_quality.py --jobs 4 --scenarios eval/unseen_scenarios.json --report /tmp/unseen.json
 python eval/run_quality.py --memory --report /tmp/memory.json
 ```
 
-The last four call the real model, cost money, and need Qdrant running with the documents imported. Each scenario uses its own temporary business database and leaves `data/` untouched.
+Commands under `eval/` call the real model and cost money; start Qdrant and import the documents first. Every customer and scenario uses its own temporary database and never touches `data/`.
 
-| Set | Content |
+| Evaluation | What it covers |
 | --- | --- |
-| `quality_scenarios.json` | 79 scenarios: references, negation, several requests, permissions, payments and refunds, memory, documents, open-ended questions, failures, long conversations |
-| `broad_scenarios.json` | 50 scenarios: vague wording and topics outside the documents; the 26 starting with `x-` were kept out of development |
-| `unseen_scenarios.json` | 24 scenarios with different phrasings |
+| `simulate.py` | The main evidence. No model answers; `--code-root` lets the same customers talk to two versions of the code |
+| `quality_scenarios.json` | 79 groups: references, negation, multiple requests, permissions, money, memory, documents, faults, long chats |
+| `broad_scenarios.json`, `unseen_scenarios.json` | 50 vague or off-document questions; 24 rephrased scenarios |
 | `memory_cases.json` | 64 labeled preferences |
 
-Code checks operations, orders, actions and database state, including recovery after the process is killed, an unavailable library and model failures. `--only` picks categories, and `--code-root` runs the same scenarios against another checkout. See the [results and limits](eval/results/README.en.md).
+Scenarios check only what the customer sees and the database, not which tools were used. [Results and limits](eval/results/README.en.md).
 
 ## 11 Deployment
 
@@ -339,8 +305,8 @@ Hosted platforms need long-running Python and a persistent volume. The per-custo
 
 - **Identity and money:** add login; real payments need provider idempotency keys, callback verification and reconciliation.
 - **Retrieval:** policies share long repeated passages, so their vectors are very similar. Try embedding only titles and rules before hybrid search or reranking.
-- **Memory:** rare synonyms are not merged, and extraction still depends on the model. Data retention, migration and history isolation need a separate scope.
-- **Evaluation:** the scenarios were written for this project, not taken from real traffic; tone still needs human review.
+- **Memory:** recognizing preferences and matching synonyms depends on the model. Data retention needs a separate scope.
+- **Evaluation:** both the customers and the judge are models, not real traffic; tone still needs human review.
 - **Web content:** only search summaries are used; pages are not read in full, and the authority of a source is not guaranteed.
 - **Deployment:** the full container flow, native Windows and several instances are unverified.
 
@@ -354,10 +320,9 @@ Hosted platforms need long-running Python and a persistent volume. The per-custo
 | Documents changed but answers did not | Import again, and check that both use the same data directory |
 | `.env` changed but data stays in the old directory | Export data settings before Python starts; see section 5 |
 | Model or web search errors | Check the key, balance, model name and network |
-| The input box is disabled | Finish or cancel the current choice or confirmation |
-| A request says it has not finished | Press “Continue”; do not send a payment or refund again |
-| “Try again” and “Dismiss” appear | Nothing has happened yet; retry or simply send a new message |
+| “Try again” and “Dismiss” appear | The message was not finished; retrying continues from the last step, or simply send a new message |
 | A paid order is still `placed` | Order progress and payment are separate; `placed` means not yet shipped |
-| A preference stays under observation | Confirm it on the page, or say “please remember …” |
+| A habit stays in short-term memory | Press “Remember now”, or say “please remember …” |
+| Errors or wrong colors after editing source code | Restart the page; a running process does not load new code |
 | SQLite locked | Run a single instance |
 | Qdrant version warning | Client 1.20.0 and server 1.16.2 differ; local reads and writes work, alignment is pending |
