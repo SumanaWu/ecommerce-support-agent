@@ -20,6 +20,8 @@ STATES = {'pending': '还没轮到', 'selected': '已选单', 'succeeded': '完�
 ROLES = {'planner': '理解需求', 'memory': '识别长期偏好', 'advisor': '顾问分析', 'assistant': '撰写说明'}
 TOOLS = {'get_order_details': '读取订单', 'get_order_status': '读取订单状态', 'track_shipment': '读取物流', 'get_payment_status': '读取付款', 'check_refund_eligibility': '核对退款资格',
     'knowledge_search': '检索资料', 'browse_products': '浏览同类商品', 'search_web': '联网搜索', 'prepare': '准备办理', 'apply_input': '执行你的确认', 'get_policies': '读取系统帮助'}
+PICTURES = {'planner': 'advice', 'memory': 'habit', 'advisor': 'advice', 'assistant': 'slip', 'knowledge_search': 'book', 'browse_products': 'book', 'search_web': 'web', 'get_policies': 'book',
+    'prepare': 'slip', 'apply_input': 'slip', 'get_payment_status': 'slip', 'check_refund_eligibility': 'slip'}
 
 svc, user_id, session_id = current()
 known = svc.orders(user_id)
@@ -179,30 +181,37 @@ def show_process(turn, key):
         if spans:
             end = max(s['offset_ms'] + s['duration_ms'] for s in spans) or 1
             rows = ''
-            for span in spans:
+            for index, span in enumerate(spans):
                 model = span['operation'] == 'chat'
                 name = say(ROLES.get(span['agent'], span['agent']) if model else TOOLS.get(span['name'], span['name']))
                 extra = tr('模型 · 输入 {0}，输出 {1}', span['input_tokens'], span['output_tokens']) + (tr(' · 重试 {0} 次', span['retries']) if span['retries'] else '') if model else ''
                 place = f"left:{span['offset_ms'] / end * 100:.1f}%;width:{max(.4, span['duration_ms'] / end * 100):.1f}%"
-                rows += tag('li', tag('span', name, extra and tag('em', esc(extra))), tag('span', tag('i', style=place), cls='bar'), tag('span', seconds(span['duration_ms']), cls='ms'), cls='model' if model else 'tool')
-            draw(tag('ol', rows, cls='steps'))
-            st.caption(tr('共 {0}，调用模型 {1} 次，输入 {2} token（其中 {3} 来自缓存），输出 {4} token。', seconds(totals['duration_ms']), totals['model_calls'], totals['input_tokens'], totals['cached_tokens'], totals['output_tokens']))
+                rows += tag('li', tag('span', art.icon(PICTURES.get(span['agent'] if model else span['name'], 'parcel'), 22), cls='pic'), tag('span', name, extra and tag('em', esc(extra))), tag('span', tag('i', style=f'{place};--i:{index}'), cls='bar'), tag('span', seconds(span['duration_ms']), cls='ms'), cls='model' if model else 'tool')
+            draw(tag('div', *(tag('div', tag('b', esc(value)), tag('span', say(name))) for value, name in [(seconds(totals['duration_ms']), '总耗时'), (totals['model_calls'], '次模型调用'),
+                (f"{totals['input_tokens'] + totals['output_tokens']:,}", 'token')]), cls='stats') + tag('ol', rows, cls='steps'))
+            st.caption(tr('输入 {0} token（其中 {1} 来自缓存），输出 {2} token。', totals['input_tokens'], totals['cached_tokens'], totals['output_tokens']))
         if st.toggle(tr('开发者视图'), key='raw_' + key):
             st.json(turn.get('trace', []), expanded=1)
 
 
+def speak(key, text):
+    """助手说的话放在气泡里；运单和小票另外排在气泡下面。"""
+    with st.container(key='say_' + key):
+        st.markdown(text)
+
+
 def show_turn(turn, newest, stamped):
     key = f"{user_id}_{session_id}_{turn['request_id']}"
-    with st.container(key='ask_' + key), st.chat_message('user'):
+    with st.container(key='ask_' + key), st.chat_message('user', avatar=art.AVATARS['user']):
         st.text(turn['user'])
-    with st.container(key=('newest_' if newest else 'reply_') + key), st.chat_message('assistant'):
+    with st.container(key=('newest_' if newest else 'reply_') + key), st.chat_message('assistant', avatar=art.AVATARS['helper']):
         if turn['status'] == 'processing':
-            st.markdown(tr('这条请求还没处理完。'))
+            speak(key, tr('这条请求还没处理完。'))
             if st.button(tr('继续处理'), key='retry_' + key, type='primary'):
                 run(turn['user'], turn['request_id'])
             return
         if turn['status'] == 'failed' and 'retryable' in turn:
-            st.markdown(tr(turn['reply']) + (' ' + tr('已放弃。') if turn.get('abandoned') else ''))
+            speak(key, tr(turn['reply']) + (' ' + tr('已放弃。') if turn.get('abandoned') else ''))
             if turn['retryable']:
                 with st.container(horizontal=True):
                     if st.button(tr('重试'), key='retry_' + key, type='primary'):
@@ -215,7 +224,7 @@ def show_turn(turn, newest, stamped):
             f['order_id'] for t in turn.get('tasks') or [] if t.get('operation') in PREPARE for f in t.get('facts', []) if cards.cancelled(f)}
         rows = [c for c in turn.get('order_cards') or [] if c.get('queried') or c['order_id'] not in slipped]
         if text:
-            st.markdown(text)
+            speak(key, text)
         for markup in cards.orders(rows, known, newest):
             draw(markup)
         if turn['status'] == 'awaiting_selection':
@@ -265,7 +274,8 @@ def questions():
 
 
 def welcome():
-    draw(tag('div', tag('div', tag('h1', say('今天想处理哪件事？')), tag('p', say('用平常说话的方式问就行，说得笼统也没关系。下面每句都可以直接点。'))), art.counter(), cls='hello'))
+    with st.container(key='welcome'):
+        draw(tag('div', tag('h1', say('今天想处理哪件事？')), tag('p', say('用平常说话的方式问就行，说得笼统也没关系。下面每句都可以直接点。')), cls='hello') + art.belt(say('传送带上的包裹')))
     groups = questions()
     for start in range(0, len(groups), 3):
         row = st.container(key=f'shelf_{start}')
@@ -304,6 +314,6 @@ notice = st.session_state.pop('notice', None)
 if notice:
     st.warning(notice)
 if prompt:
-    with st.container(key='ask_sending'), st.chat_message('user'):
+    with st.container(key='ask_sending'), st.chat_message('user', avatar=art.AVATARS['user']):
         st.text(prompt)
     run(prompt)

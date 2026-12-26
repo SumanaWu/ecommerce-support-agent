@@ -131,7 +131,11 @@ EN = RECEIPT_EN | ENGLISH | dict(line.split('|', 1) for line in '''电商订单�
 读取系统帮助|Read system help
 模型 · 输入 {0}，输出 {1}|Model · {0} in, {1} out
  · 重试 {0} 次| · {0} retries
-共 {0}，调用模型 {1} 次，输入 {2} token（其中 {3} 来自缓存），输出 {4} token。|{0} in total, {1} model calls, {2} input tokens ({3} from cache), {4} output tokens.
+总耗时|total time
+次模型调用|model calls
+token|tokens
+输入 {0} token（其中 {1} 来自缓存），输出 {2} token。|{0} input tokens ({1} from cache), {2} output tokens.
+传送带上的包裹|Parcels on a conveyor belt
 开发者视图|Developer view
 资料库还是空的|The library is empty
 先停止应用，再运行下面的命令导入资料，完成后重新启动。|Stop the app, run the command below to import documents, then start it again.

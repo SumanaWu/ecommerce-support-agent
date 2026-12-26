@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<style>
+.eye{transform-box:fill-box;transform-origin:center;animation:blink 5.2s infinite 1.1s}
+.head{transform-origin:32px 44px;animation:nod 6.4s ease-in-out infinite}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@keyframes nod{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-4deg)}82%{transform:rotate(3deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<defs><clipPath id="c"><circle cx="32" cy="32" r="32"/></clipPath></defs>
+<g clip-path="url(#c)">
+<rect width="64" height="64" fill="#FFD9BB"/>
+<path d="M8 66c0-13 10-19 24-19s24 6 24 19z" fill="#F2935A"/>
+<path d="M25 48c1 5 13 5 14 0l-1.5-1.5h-11z" fill="#FFF2E6"/>
+<g class="head">
+<path d="M15 34C12 17 21 8 33 8s20 9 17 26c-.8 5-3 9-5 11H20c-3-2-4.3-7-5-11z" fill="#5A4034"/>
+<path d="M27 40h10v8.5c0 3-10 3-10 0z" fill="#EDB898"/>
+<ellipse cx="32" cy="31" rx="12.5" ry="13.5" fill="#F9CDB0"/>
+<path d="M18.5 30c1-10 8-13.5 14-13.5 7 0 12.5 4 13.2 13.5-5-1-9.5-4.5-11.5-8-3 4.5-9 7.5-15.7 8z" fill="#5A4034"/>
+<circle class="eye" cx="27" cy="32.5" r="1.7" fill="#26352F"/><circle class="eye" cx="37.5" cy="32.5" r="1.7" fill="#26352F"/>
+<circle cx="24" cy="37" r="2.2" fill="#F2935A" opacity=".45"/><circle cx="40.5" cy="37" r="2.2" fill="#F2935A" opacity=".45"/>
+<path d="M28.8 38.3c1.8 2 5 2 6.8 0" fill="none" stroke="#A8481B" stroke-width="1.7" stroke-linecap="round"/>
+</g></g></svg>

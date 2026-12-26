@@ -27,7 +27,8 @@ def track(status):
     at = next((i for i, (name, _) in enumerate(STAGES) if name == status), None)
     if at is None:
         return ''
-    return tag('ol', *(tag('li', say(label), cls='now' if i == at else 'done' if i < at else '') for i, (_, label) in enumerate(STAGES)), cls='track')
+    van = icon('parcel', 24).replace('class="icon"', 'class="icon van"') if status == 'shipped' else ''
+    return tag('ol', *(tag('li', say(label), van if i == at else '', cls=('now moving' if van else 'now') if i == at else 'done' if i < at else '') for i, (_, label) in enumerate(STAGES)), cls='track')
 
 
 def facts(row):
