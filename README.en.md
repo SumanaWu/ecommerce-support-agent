@@ -86,16 +86,29 @@ Later starts only need `docker compose up -d qdrant` and the last command. Resta
 
 ### 3.2 Resetting data
 
-Restarting or opening a new conversation does not reset orders. To reset, stop the page and API, then delete from `data/`:
+A normal restart needs **nothing deleted**: restarting or opening a new conversation does not reset orders. Only to return to the initial state, stop the page and API, then delete from `data/` as follows.
 
-| Delete | Effect | Recovery |
+**Safe to delete: recreated on start**
+
+| File | Contents | After deleting |
 | --- | --- | --- |
-| `business.sqlite` | Clears actions and chats | Recreated with ten sample orders on start |
-| `memory.sqlite` | Clears memory and conversation titles | Recreated on start |
-| `runs.sqlite` | Clears progress of unfinished requests | Recreated on start |
-| `knowledge.sqlite`, `qdrant/`, `models/` | Clears the index and the E5 model | Stop Qdrant first; then start it and import again |
+| `business.sqlite` | Orders, payments, refunds, tickets and chats | Back to ten sample orders, chats cleared |
+| `memory.sqlite` | The three kinds of memory and conversation titles | Preferences and memory cleared |
+| `runs.sqlite` | Progress of unfinished requests | Unfinished requests cannot be resumed |
 
-A routine reset needs only the first three, including their `-wal`, `-shm` and `-journal` files. Keeping the rest avoids another import. The source files in `knowledge/` are not affected.
+For a completely fresh start delete all three, with their `-wal`, `-shm` and `-journal` files.
+
+**Do not delete: needs another import or model download**
+
+| Item | Contents | If deleted by mistake |
+| --- | --- | --- |
+| `knowledge.sqlite` | Full text and catalog of the documents | Import the documents again |
+| `qdrant/` | Vector index of the documents | Start Qdrant, then import again |
+| `models/` | The E5 retrieval model | Import again; the model is downloaded automatically |
+
+`knowledge.lock` is an empty lock file that keeps the page from reading during an import; leave it alone. The source files in `knowledge/` are outside `data/` and are not affected.
+
+**Left over from older versions:** `checkpoints.sqlite` was replaced by `runs.sqlite`. Delete it once the old page is stopped; new installations do not have it.
 
 ## 4 Try it
 
