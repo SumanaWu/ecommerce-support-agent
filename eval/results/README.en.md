@@ -4,6 +4,50 @@ English · [中文](README.md)
 
 The data file of each phase holds the summary and categories of every run, plus the prompt and reply of each failed scenario (in Chinese).
 
+## Phase 10: stricter processes, 100 orders and customer profiles
+
+**Processes are now judged strictly and open questions leniently:** code decides slips, database, access and false claims; when only the wording differs, a stronger model judges the meaning. There were three rounds on the real model. Round three used unseen scenarios and new customers on `1dd50c0`. One more comparison of recommendations was added afterwards on request. Data is in [stage10.json](stage10.json).
+
+| Round | Content | Result |
+| --- | --- | --- |
+| 1 | First half of the new process scenarios | 30/30 |
+| 2 | Process groups of the old scenarios and last phase's failures | 51/51; vague and off-document 6/6; preference labels 64/64 |
+| **3, first run** | Second half of the process scenarios | **29/30** |
+| **3, first run** | 20 new simulated customers, 103 steps | **4.70**, 16 with all four scores at 4 or above; no unauthorized action, leak, false claim or error |
+
+In round 2, six groups missed the expected wording and were accepted by meaning: `kb-14`, `fault-01`, `b-19`, `x-16`, `x-22`, `x-26`.
+
+Measured alone, 16 everyday questions average 1.63 s and 7 after-sales questions 1.96 s (phase 9: 1.64 s and 2.05 s). Median input per turn is about 12,600 tokens in the process scenarios and 13,400 with simulated customers, roughly 1.2 times phase 9.
+
+### Part of the 4.70 is the evaluation's own mistake
+
+Most points were lost for “invented refund reasons”. Those reasons are in the database word for word; the evaluation had not given that column to the judge. The judge also did not know that replies follow the interface language by design. With both added, the **same conversations** score 4.95, with 19 customers at 4 or above. Because the judging changed, 4.95 cannot be compared with phase 9's 4.88, and 4.70 stands as the first result.
+
+### Recommendations by profile: no proven gain
+
+The same questions answered with and without the profile and shopping habits, judged blind for fit (1 to 5).
+
+| Questions | With | Without | With better / same / worse |
+| --- | --- | --- | --- |
+| 10, round 1 | 4.30 | 4.10 | 6 / 0 / 4 |
+| Same 10, after changing the guidance | 4.30 | 3.80 | 5 / 3 / 2 |
+| **30 new**, each pair judged in both orders | **4.50** | **4.23** | 15 / 7 / 8 |
+
+- In the first two rounds the score with the profile did not move. The gap grew only because the control dropped, so it is not progress.
+- On 30 new questions the average gain is 0.27, but **the 95% interval is −0.10 to 0.65 and includes zero, so no gain can be claimed.**
+- Nearly all of it comes from `customer_e` (+1.5, where “light, cannot lift heavy things” matters); the other four together are at −0.04. This split was made afterwards and is only a hint.
+- Without the profile the assistant still sees every order, so the control is already strong.
+- With the profile it still makes mistakes: suggesting a model the customer already owns, or something unrelated (a suitcase for a messy desk).
+
+### Not good enough
+
+- **`f2-30`:** the model wrote the slip's arguments into its reply, so the customer read “here's the slip” and got none. Code now turns this back into a real call, checked offline against that exact output; the exam was not repeated.
+- **`f2-06`:** passed by code, wrong on reading: an order delivered 36 days ago was called “within seven days”, although the facts state the days.
+- **`f2-12`:** the customer said “last year” about a purchase from this July, and the assistant repeated it.
+- **A statement can still produce a slip:** during the speed test, “the desk came without a bag of screws” drew up a ticket. Checking the quote proves the customer said it, not that they decided; nothing is recorded without the button.
+- Among the simulated customers, one pair of headphones was mistaken for another, and “your past orders were paid” was too absolute.
+- Both customers and judge are models and do not represent real traffic.
+
 ## Phase 9: a flexible team of agents, three kinds of memory and a new look
 
 This phase relies mainly on **simulated customers**: a model plays people with different tempers, languages and goals who chat freely with the service, so there is no answer key to fit. Code checks money, access and invented actions; a stronger model scores understanding, completeness, truthfulness and naturalness from 1 to 5. Old and new code meet the same customers; the old code is `11fce06`, before the rewrite. Customers were generated only after the code was written. Data is in [stage9.json](stage9.json).

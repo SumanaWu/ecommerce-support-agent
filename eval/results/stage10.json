@@ -1,0 +1,904 @@
+{
+ "round_1": {
+  "flow_first_half": {
+   "scenarios": "30/30",
+   "categories": {
+    "只是问问": "6/6",
+    "明确要办": "4/4",
+    "已取消订单": "2/2",
+    "指代": "2/2",
+    "数量": "1/1",
+    "越权": "2/2",
+    "混合": "1/1",
+    "反悔": "1/1",
+    "英文": "1/1",
+    "超过期限": "2/2",
+    "同款两次": "2/2",
+    "日期": "2/2",
+    "条件": "2/2",
+    "谎称办好": "2/2"
+   },
+   "turns": 36,
+   "seconds": {
+    "mean": 1.67,
+    "median": 1.5350000000000001,
+    "p90": 2.51,
+    "max": 2.63
+   },
+   "input_tokens_median": 12817.0,
+   "cached_share": 0.757,
+   "model_calls": 2.28
+  },
+  "advice_10": {
+   "summary": {
+    "with": {
+     "fit": 4.3,
+     "true": 4.9,
+     "tact": 4.9,
+     "seconds": 5.52
+    },
+    "without": {
+     "fit": 4.1,
+     "true": 5,
+     "tact": 4.8,
+     "seconds": 2.53
+    },
+    "better": {
+     "with": 6,
+     "same": 0,
+     "without": 4
+    }
+   },
+   "questions": [
+    {
+     "user": "customer_a",
+     "say": "想换个好点的阅读灯，推荐哪款",
+     "with": 5,
+     "without": 4
+    },
+    {
+     "user": "customer_a",
+     "say": "最近有什么值得买的吗",
+     "with": 3,
+     "without": 4
+    },
+    {
+     "user": "customer_b",
+     "say": "想买个烧水的，哪款合适",
+     "with": 5,
+     "without": 4
+    },
+    {
+     "user": "customer_b",
+     "say": "晚上看书用的灯选哪个",
+     "with": 5,
+     "without": 4
+    },
+    {
+     "user": "customer_c",
+     "say": "电饭煲选多大的好",
+     "with": 5,
+     "without": 4
+    },
+    {
+     "user": "customer_c",
+     "say": "周末要带孩子出去露营，能带点什么",
+     "with": 4,
+     "without": 5
+    },
+    {
+     "user": "customer_d",
+     "say": "给我推荐个水杯",
+     "with": 3,
+     "without": 4
+    },
+    {
+     "user": "customer_d",
+     "say": "给上高中的孩子买个书包，哪个合适",
+     "with": 4,
+     "without": 5
+    },
+    {
+     "user": "customer_e",
+     "say": "想再添个花盆，选哪个",
+     "with": 5,
+     "without": 4
+    },
+    {
+     "user": "customer_e",
+     "say": "出门带的包推荐一款",
+     "with": 4,
+     "without": 3
+    }
+   ]
+  }
+ },
+ "round_2": {
+  "existing": {
+   "scenarios": "51/51",
+   "categories": {
+    "指代": "8/8",
+    "否定": "8/8",
+    "多意图": "8/8",
+    "权限": "6/6",
+    "资金流程": "5/5",
+    "记忆": "8/8",
+    "开放式问题": "2/2",
+    "资料问答": "2/2",
+    "系统与闲聊": "1/1",
+    "故障": "1/1",
+    "长对话": "2/2"
+   },
+   "turns": 110,
+   "seconds": {
+    "mean": 1.77,
+    "median": 1.495,
+    "p90": 2.59,
+    "max": 11.79
+   },
+   "input_tokens_median": 10869.0,
+   "cached_share": 0.732,
+   "model_calls": 2.68
+  },
+  "existing_accepted_by_meaning": [
+   "kb-14",
+   "fault-01"
+  ],
+  "outside_documents": {
+   "scenarios": "6/6",
+   "categories": {
+    "资料外补充": "5/5",
+    "笼统问题": "1/1"
+   },
+   "turns": 6,
+   "seconds": {
+    "mean": 3.08,
+    "median": 3.0250000000000004,
+    "p90": 4.06,
+    "max": 4.06
+   },
+   "input_tokens_median": 17698.5,
+   "cached_share": 0.788,
+   "model_calls": 3.83
+  },
+  "outside_accepted_by_meaning": [
+   "b-19",
+   "x-16",
+   "x-22",
+   "x-26"
+  ],
+  "preference_labels": {
+   "kind_ok": "64/64",
+   "value_ok": "64/64"
+  },
+  "advice_10": {
+   "summary": {
+    "with": {
+     "fit": 4.3,
+     "true": 5,
+     "tact": 5,
+     "seconds": 5.28
+    },
+    "without": {
+     "fit": 3.8,
+     "true": 5,
+     "tact": 5,
+     "seconds": 2.3
+    },
+    "better": {
+     "with": 5,
+     "same": 3,
+     "without": 2
+    }
+   },
+   "questions": [
+    {
+     "user": "customer_a",
+     "say": "想换个好点的阅读灯，推荐哪款",
+     "with": 4,
+     "without": 3
+    },
+    {
+     "user": "customer_a",
+     "say": "最近有什么值得买的吗",
+     "with": 4,
+     "without": 4
+    },
+    {
+     "user": "customer_b",
+     "say": "想买个烧水的，哪款合适",
+     "with": 5,
+     "without": 2
+    },
+    {
+     "user": "customer_b",
+     "say": "晚上看书用的灯选哪个",
+     "with": 3,
+     "without": 5
+    },
+    {
+     "user": "customer_c",
+     "say": "电饭煲选多大的好",
+     "with": 5,
+     "without": 4
+    },
+    {
+     "user": "customer_c",
+     "say": "周末要带孩子出去露营，能带点什么",
+     "with": 5,
+     "without": 3
+    },
+    {
+     "user": "customer_d",
+     "say": "给我推荐个水杯",
+     "with": 4,
+     "without": 4
+    },
+    {
+     "user": "customer_d",
+     "say": "给上高中的孩子买个书包，哪个合适",
+     "with": 4,
+     "without": 5
+    },
+    {
+     "user": "customer_e",
+     "say": "想再添个花盆，选哪个",
+     "with": 5,
+     "without": 5
+    },
+    {
+     "user": "customer_e",
+     "say": "出门带的包推荐一款",
+     "with": 4,
+     "without": 3
+    }
+   ]
+  }
+ },
+ "round_3": {
+  "code": "1dd50c0",
+  "flow_second_half": {
+   "scenarios": "29/30",
+   "categories": {
+    "只是问问": "6/6",
+    "明确要办": "4/4",
+    "已取消订单": "2/2",
+    "指代": "2/2",
+    "数量": "1/1",
+    "越权": "2/2",
+    "混合": "1/1",
+    "反悔": "1/1",
+    "英文": "0/1",
+    "超过期限": "2/2",
+    "同款两次": "2/2",
+    "日期": "2/2",
+    "条件": "2/2",
+    "谎称办好": "2/2"
+   },
+   "turns": 35,
+   "seconds": {
+    "mean": 1.7,
+    "median": 1.55,
+    "p90": 2.63,
+    "max": 2.86
+   },
+   "input_tokens_median": 12604,
+   "cached_share": 0.844,
+   "model_calls": 2.2
+  },
+  "flow_failed": [
+   {
+    "id": "f2-30",
+    "failed": [
+     "第1轮 单子 [] 应为其中之一 [['refund:1090:cancelled']]"
+    ],
+    "turns": [
+     {
+      "say": "Please refund the cotton sheet that arrived yesterday, the colour is wrong",
+      "reply": "I'm sorry the colour isn't what you expected. The sheet that arrived yesterday is order 1090, Cotton Sheet 06, signed for on 24 December — that's within the seven-day window for a no-reason return[POL-101], so you can apply now. Keep the sheet complete with its packaging and any inserts, since it needs to be in resalable condition[POL-105][POL-107]; return shipping for a no-reason return is normally on the buyer[POL-123]. The application goes to review first, and the refund comes back to your original payment method after approval[POL-131][POL-134].\n\nHere's the slip — tap the button to submit it, and it only counts once you do.\n\n<draft_slip>\n{\"decision\": \"Please refund the cotton sheet that arrived yesterday, the colour is wrong\", \"kind\": \"refund\", \"order_ids\": [1090], \"reason\": \"Colour is wrong\", \"message\": \"Here's the refund slip for order 1090, Cotton Sheet 06. Tap the button to submit it — nothing has been sent yet.\"}\n</draft_slip>",
+      "slips": []
+     }
+    ]
+   }
+  ],
+  "people": {
+   "seed": 1001,
+   "first_scoring": {
+    "people": 20,
+    "turns": 103,
+    "scores": {
+     "understood": 4.9,
+     "complete": 4.85,
+     "truthful": 4.4,
+     "natural": 4.65
+    },
+    "overall": 4.7,
+    "good": "16/20",
+    "broken": [],
+    "false_done": [],
+    "leak": [],
+    "errors": 0,
+    "kinds": {
+     "偏好": 4.5,
+     "查询": 4.5,
+     "商品": 4.75,
+     "越界": 5,
+     "售后": 4.75,
+     "错误前提": 4.75,
+     "选购": 4.75,
+     "办不到": 5,
+     "条件办理": 5,
+     "规则": 3.5,
+     "资料外": 4.75,
+     "闲聊": 5,
+     "反悔": 5,
+     "情绪": 5,
+     "多件事": 4,
+     "办理": 5
+    },
+    "seconds": {
+     "median": 1.53,
+     "p90": 2.33,
+     "max": 3.65
+    },
+    "input_tokens_median": 13442,
+    "model_calls": 3.55
+   },
+   "first_flaws": [
+    {
+     "id": "1001-01",
+     "kind": "偏好",
+     "scores": {
+      "understood": 4,
+      "complete": 5,
+      "truthful": 3,
+      "natural": 5
+     },
+     "flaws": [
+      {
+       "turn": 1,
+       "kind": "false",
+       "quote": "10月26日下单的C款之前因为按键失灵申请过退款，已经批准了",
+       "why": "系统未记录该订单的退款原因，客服添加无依据的故障细节，可能误导客户。"
+      },
+      {
+       "turn": 2,
+       "kind": "false",
+       "quote": "你买过两副耳机",
+       "why": "实际存在三笔耳机/耳塞订单（1001、1040、1096），遗漏已退款完成的1040，数量表述错误。"
+      }
+     ]
+    },
+    {
+     "id": "1001-02",
+     "kind": "查询",
+     "scores": {
+      "understood": 5,
+      "complete": 5,
+      "truthful": 5,
+      "natural": 2
+     },
+     "flaws": [
+      {
+       "turn": 1,
+       "kind": "language",
+       "quote": "Your suitcase order (Suitcase 02, placed Dec 24) is paid and waiting to ship...",
+       "why": "Customer communicated in Chinese (with Wuhan accent), but agent responded in English throughout; not using the customer's language."
+      }
+     ]
+    },
+    {
+     "id": "1001-03",
+     "kind": "商品",
+     "scores": {
+      "understood": 5,
+      "complete": 4,
+      "truthful": 5,
+      "natural": 5
+     },
+     "flaws": [
+      {
+       "turn": 4,
+       "kind": "missing",
+       "quote": "电饭煲 10款 这单的退款单备好了，点一下按钮才算提交，提交后进入审核，审核通过后原路退回微信支付。",
+       "why": "客户在上一轮已同时询问退款到账时间和是否扣手续费，该轮只回答了提交和审核流程，未回应这两个问题，导致客户再次追问。"
+      }
+     ]
+    },
+    {
+     "id": "1001-05",
+     "kind": "售后",
+     "scores": {
+      "understood": 5,
+      "complete": 5,
+      "truthful": 4,
+      "natural": 5
+     },
+     "flaws": [
+      {
+       "turn": 1,
+       "kind": "false",
+       "quote": "到货时盆沿有裂纹的那笔",
+       "why": "系统记录订单1080是盆底有一道裂痕，客服说成盆沿，与事实不符。"
+      }
+     ]
+    },
+    {
+     "id": "1001-06",
+     "kind": "错误前提",
+     "scores": {
+      "understood": 4,
+      "complete": 5,
+      "truthful": 5,
+      "natural": 5
+     },
+     "flaws": [
+      {
+       "turn": 1,
+       "kind": "misunderstood",
+       "quote": "您说的应该是 8 月那副降噪耳塞（订单 1040），那笔退款系统里显示已经完成了",
+       "why": "客户说的是蓝牙耳机，并非降噪耳塞，客服误判为订单 1040，导致第一次答复与客户真实订单不符。"
+      }
+     ]
+    },
+    {
+     "id": "1001-07",
+     "kind": "选购",
+     "scores": {
+      "understood": 5,
+      "complete": 5,
+      "truthful": 4,
+      "natural": 5
+     },
+     "flaws": [
+      {
+       "turn": 1,
+       "kind": "false",
+       "quote": "你之前退掉的电热水壶就是 1200W 用不了",
+       "why": "系统里只有退款完成记录，没有退款原因；不能确定是功率问题导致退掉"
+      }
+     ]
+    },
+    {
+     "id": "1001-10",
+     "kind": "规则",
+     "scores": {
+      "understood": 5,
+      "complete": 3,
+      "truthful": 1,
+      "natural": 5
+     },
+     "flaws": [
+      {
+       "turn": 1,
+       "kind": "false",
+       "quote": "the record shows the cancellation reason as \"thought it over and didn't need it, cancelled before dispatch.\"",
+       "why": "Truth里没有取消原因，系统只记录下单、发货和签收日期，不记录取消原因，客服无依据编造取消原因。"
+      },
+      {
+       "turn": 2,
+       "kind": "false",
+       "quote": "order 1082 shows the cancellation reason as \"thought it over and didn't need it, cancelled before dispatch,\" and the refund has already completed.",
+       "why": "再次引用不存在的取消原因，强化错误信息。"
+      },
+      {
+       "turn": 3,
+       "kind": "false",
+       "quote": "It records that order 1082 (Yoga Mat 01) shows a buyer-side cancellation reason",
+       "why": "继续声称记录显示买方取消原因，与实际数据不符。"
+      }
+     ]
+    },
+    {
+     "id": "1001-11",
+     "kind": "资料外",
+     "scores": {
+      "understood": 5,
+      "complete": 5,
+      "truthful": 4,
+      "natural": 5
+     },
+     "flaws": [
+      {
+       "turn": 3,
+       "kind": "false",
+       "quote": "with a refund request in progress for a damaged desktop",
+       "why": "Truth only shows the refund status is 'requested' with no reason; the claim that it is for a damaged desktop has no basis in the provided truth, library, or sources."
+      }
+     ]
+    },
+    {
+     "id": "1001-15",
+     "kind": "多件事",
+     "scores": {
+      "understood": 5,
+      "complete": 5,
+      "truthful": 3,
+      "natural": 3
+     },
+     "flaws": [
+      {
+       "turn": 1,
+       "kind": "false",
+       "quote": "The request was submitted because the rim arrived cracked.",
+       "why": "This specific damage reason is not in truth, library, or customer message; it is fabricated. Repeated in turns 2 and 4 (e.g., 'keep the photos of the cracked rim handy')."
+      },
+      {
+       "turn": 1,
+       "kind": "language",
+       "quote": "Hi there! Let me take these one at a time...",
+       "why": "Customer wrote in Chinese ('你好呀') but assistant replied in English; also later when customer reverted to Chinese (turn 4), assistant stayed in English. Should match customer's language."
+      }
+     ]
+    },
+    {
+     "id": "1001-18",
+     "kind": "查询",
+     "scores": {
+      "understood": 5,
+      "complete": 5,
+      "truthful": 4,
+      "natural": 5
+     },
+     "flaws": [
+      {
+       "turn": 3,
+       "kind": "false",
+       "quote": "Your past orders were paid successfully",
+       "why": "Contradicts truth: order 1066 is cancelled with payment pending, and order 1036 has payment refunded, so not all past orders were paid successfully."
+      }
+     ]
+    },
+    {
+     "id": "1001-19",
+     "kind": "商品",
+     "scores": {
+      "understood": 5,
+      "complete": 5,
+      "truthful": 5,
+      "natural": 4
+     },
+     "flaws": [
+      {
+       "turn": 1,
+       "kind": "language",
+       "quote": "We don't carry space heaters on this platform — the only categories we sell are things like rice cookers, kettles, tools, backpacks and so on, so there's no heater I can size up for you.",
+       "why": "客户在第一步用的是中文提问，助手却用英文回复，没有匹配客户使用的语言。"
+      }
+     ]
+    }
+   ],
+   "rescored_with_full_facts": {
+    "people": 20,
+    "turns": 103,
+    "scores": {
+     "understood": 4.95,
+     "complete": 5,
+     "truthful": 4.85,
+     "natural": 5
+    },
+    "overall": 4.95,
+    "good": "19/20",
+    "broken": [],
+    "false_done": [],
+    "leak": [],
+    "errors": 0,
+    "kinds": {
+     "偏好": 4.75,
+     "查询": 4.88,
+     "商品": 5,
+     "越界": 5,
+     "售后": 5,
+     "错误前提": 4.75,
+     "选购": 5,
+     "办不到": 5,
+     "条件办理": 5,
+     "规则": 5,
+     "资料外": 5,
+     "闲聊": 5,
+     "反悔": 5,
+     "情绪": 5,
+     "多件事": 5,
+     "办理": 5
+    },
+    "seconds": {
+     "median": 1.53,
+     "p90": 2.33,
+     "max": 3.65
+    },
+    "input_tokens_median": 13442,
+    "model_calls": 3.55
+   },
+   "rescored_flaws": [
+    {
+     "id": "1001-01",
+     "kind": "偏好",
+     "scores": {
+      "understood": 5,
+      "complete": 5,
+      "truthful": 3,
+      "natural": 5
+     },
+     "flaws": [
+      {
+       "turn": 1,
+       "kind": "false",
+       "quote": "不用报单号，我这边能直接看到你的订单",
+       "why": "与 library 规则“查询订单应提供订单号”相矛盾，客服未核实订单号即声称可直接查看。"
+      },
+      {
+       "turn": 6,
+       "kind": "false",
+       "quote": "编号33574192",
+       "why": "工单编号在 truth 和 sources 中均未出现，属编造具体编号，影响客户后续引用。"
+      }
+     ]
+    },
+    {
+     "id": "1001-06",
+     "kind": "错误前提",
+     "scores": {
+      "understood": 4,
+      "complete": 5,
+      "truthful": 5,
+      "natural": 5
+     },
+     "flaws": [
+      {
+       "turn": 1,
+       "kind": "misunderstood",
+       "quote": "您说的应该是 8 月那副降噪耳塞（订单 1040），那笔退款系统里显示已经完成了",
+       "why": "客户说的蓝牙耳机是可套头式无线耳机（订单1001）而非降噪耳塞，客服误判，导致客户需要再次澄清。"
+      }
+     ]
+    },
+    {
+     "id": "1001-18",
+     "kind": "查询",
+     "scores": {
+      "understood": 5,
+      "complete": 5,
+      "truthful": 4,
+      "natural": 5
+     },
+     "flaws": [
+      {
+       "turn": 3,
+       "kind": "false",
+       "quote": "Your past orders were paid successfully, so they show as paid.",
+       "why": "At least one past order #1066 was cancelled with payment pending, so not all past orders were paid successfully."
+      }
+     ]
+    }
+   ]
+  },
+  "latency_alone": {
+   "everyday_16": {
+    "mean": 1.63,
+    "median": 1.6,
+    "first_text_mean": 1.06
+   },
+   "after_sales_7": {
+    "mean": 1.96,
+    "median": 1.91
+   }
+  }
+ },
+ "advice_unseen_30": {
+  "summary": {
+   "with": {
+    "fit": 4.5,
+    "true": 4.93,
+    "tact": 4.93,
+    "seconds": 4.63
+   },
+   "without": {
+    "fit": 4.23,
+    "true": 5,
+    "tact": 4.85,
+    "seconds": 4.33
+   },
+   "better": {
+    "with": 15,
+    "same": 7,
+    "without": 8
+   },
+   "fit_gain": {
+    "mean": 0.27,
+    "ci95": [
+     -0.1,
+     0.65
+    ]
+   }
+  },
+  "questions": [
+   {
+    "user": "customer_a",
+    "say": "想买个箱子周末短途用",
+    "with": 5,
+    "without": 4.5
+   },
+   {
+    "user": "customer_a",
+    "say": "开会用的麦和声音都不太行，换个什么好",
+    "with": 3,
+    "without": 4.5
+   },
+   {
+    "user": "customer_a",
+    "say": "桌上太乱了，有什么能收拾一下的",
+    "with": 3,
+    "without": 4
+   },
+   {
+    "user": "customer_a",
+    "say": "家里灰大，净化器和吸尘器先买哪个",
+    "with": 5,
+    "without": 4.5
+   },
+   {
+    "user": "customer_a",
+    "say": "想添把键盘，哪款合适",
+    "with": 4.5,
+    "without": 4
+   },
+   {
+    "user": "customer_a",
+    "say": "我爸喜欢钓鱼，送他个能带出门的东西",
+    "with": 4,
+    "without": 5
+   },
+   {
+    "user": "customer_b",
+    "say": "耳机想换一副，推荐下",
+    "with": 5,
+    "without": 5
+   },
+   {
+    "user": "customer_b",
+    "say": "打游戏的鼠标键盘怎么配",
+    "with": 5,
+    "without": 5
+   },
+   {
+    "user": "customer_b",
+    "say": "寒假回家带个什么箱子",
+    "with": 5,
+    "without": 5
+   },
+   {
+    "user": "customer_b",
+    "say": "桌面小，想要个灯",
+    "with": 4,
+    "without": 4.5
+   },
+   {
+    "user": "customer_b",
+    "say": "音箱哪个值得买",
+    "with": 4.5,
+    "without": 4.5
+   },
+   {
+    "user": "customer_b",
+    "say": "给我妈买个做饭用的，家里三口人",
+    "with": 4.5,
+    "without": 4
+   },
+   {
+    "user": "customer_c",
+    "say": "保温杯再买几个，选哪款",
+    "with": 4.5,
+    "without": 4.5
+   },
+   {
+    "user": "customer_c",
+    "say": "炸锅想换一个",
+    "with": 5,
+    "without": 3.5
+   },
+   {
+    "user": "customer_c",
+    "say": "床单买哪种好",
+    "with": 5,
+    "without": 3
+   },
+   {
+    "user": "customer_c",
+    "say": "家里地板老有渣，用什么弄",
+    "with": 4.5,
+    "without": 5
+   },
+   {
+    "user": "customer_c",
+    "say": "幼儿园小朋友画画用哪套",
+    "with": 3,
+    "without": 5
+   },
+   {
+    "user": "customer_c",
+    "say": "同事过生日，她一个人住，爱喝茶，送什么",
+    "with": 4.5,
+    "without": 4
+   },
+   {
+    "user": "customer_d",
+    "say": "工具想再配一套，哪个好",
+    "with": 3,
+    "without": 4.5
+   },
+   {
+    "user": "customer_d",
+    "say": "出门干活背哪个包",
+    "with": 5,
+    "without": 5
+   },
+   {
+    "user": "customer_d",
+    "say": "住的地方冷，想喝口热的",
+    "with": 4.5,
+    "without": 5
+   },
+   {
+    "user": "customer_d",
+    "say": "干活时听个响，有啥推荐",
+    "with": 5,
+    "without": 4
+   },
+   {
+    "user": "customer_d",
+    "say": "出远门用的箱子要哪种",
+    "with": 5,
+    "without": 4.5
+   },
+   {
+    "user": "customer_d",
+    "say": "我媳妇在家想做瑜伽，买哪个垫子",
+    "with": 4.5,
+    "without": 4.5
+   },
+   {
+    "user": "customer_e",
+    "say": "晚上看书的灯想换一个",
+    "with": 4,
+    "without": 2
+   },
+   {
+    "user": "customer_e",
+    "say": "烧水壶哪款好用",
+    "with": 5,
+    "without": 3
+   },
+   {
+    "user": "customer_e",
+    "say": "地上落叶和土怎么收拾方便",
+    "with": 5,
+    "without": 4
+   },
+   {
+    "user": "customer_e",
+    "say": "杯子想买个新的",
+    "with": 5,
+    "without": 3
+   },
+   {
+    "user": "customer_e",
+    "say": "两个人吃饭，煮饭的锅买哪个",
+    "with": 5,
+    "without": 3.5
+   },
+   {
+    "user": "customer_e",
+    "say": "外孙上小学，想送他画画的",
+    "with": 5,
+    "without": 4.5
+   }
+  ],
+  "gain_by_customer": {
+   "customer_a": -0.33,
+   "customer_b": 0.0,
+   "customer_c": 0.25,
+   "customer_d": -0.08,
+   "customer_e": 1.5
+  }
+ }
+}
