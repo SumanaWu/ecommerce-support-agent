@@ -17,10 +17,6 @@ from src.llm import as_text, call_model, get_llm
 WRAP_UP = '不要再用工具了，根据已经知道的内容直接给出最终答复；没查到的部分照实说。'
 
 
-# 模型偶尔把工具调用写成正文里的 <工具名>{参数}</工具名>
-WRITTEN = re.compile(r'<\s*(\w+)\s*>\s*(\{.*?\})\s*(?:<\s*/\s*\1\s*>|$)', re.S)
-
-
 def specs(names):
     return [convert_to_openai_tool(TOOLS[n].spec) for n in names]
 
@@ -31,20 +27,32 @@ def think(name, messages, tools=(), on_text=None):
 
 
 def recover(answer, offered):
-    """写进正文的工具调用还原成真的调用；不然客户只看到一段代码，事情却没有办。"""
+    """写进正文的工具调用（<工具名>参数</工具名>）还原成真的调用；不然客户只看到一段代码，事情却没有办。
+    参数读不出来也照样还原，由工具自己的校验把问题告诉模型。"""
     text, calls = as_text(answer.content), []
+    names = '|'.join([*TOOLS, *(n for n in offered if n not in TOOLS)])
 
     def lift(found):
-        try:
-            args = json.loads(found[2])
-        except ValueError:
-            return found[0]
-        if found[1] not in offered:
-            return found[0]
-        calls.append({'name': found[1], 'args': args, 'id': f'call_{uuid4().hex}', 'type': 'tool_call'})
+        if found[1] in offered:
+            calls.append({'name': found[1], 'args': arguments(found[2]), 'id': f'call_{uuid4().hex}', 'type': 'tool_call'})
         return ''
-    text = WRITTEN.sub(lift, text).strip()
-    return answer.model_copy(update={'content': text, 'tool_calls': [*answer.tool_calls, *calls]}) if calls else answer
+    text = re.sub(rf'<\s*({names})\s*>(.*?)(?:<\s*/\s*\1\s*>|(?=<\s*(?:{names})\s*>)|$)', lift, text, flags=re.S)
+    return answer.model_copy(update={'content': text.strip(), 'tool_calls': [*answer.tool_calls, *calls]}) if text != as_text(answer.content) else answer
+
+
+def arguments(text):
+    """两种常见写法：一个 JSON 对象，或一串 <parameter name="…">值</parameter>。"""
+    try:
+        return json.loads(text[text.index('{'):text.rindex('}') + 1])
+    except ValueError:
+        pass
+    found = {}
+    for key, value in re.findall(r'<\s*parameter\s+name="(\w+)"[^>]*>(.*?)<\s*/\s*parameter\s*>', text, re.S):
+        try:
+            found[key] = json.loads(value)
+        except ValueError:
+            found[key] = value.strip()
+    return found
 
 
 def together(jobs):
