@@ -1,18 +1,26 @@
-"""应用级会话状态与跨会话偏好。不是 LangGraph checkpointer。"""
+"""偏好的存储：长期设置、短期记忆（只管这次会话的要求和还没满三次的习惯）、变更记录与补写队列。"""
 import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from src.memory import MEMORY_KEYS, MEMORY_OBSERVATIONS_REQUIRED, SHOPPING_KEYS
-from src.preferences import canonical, days, parse_time, recent
+from src.preferences import OBSERVATIONS, clean, merge, moment, same, window
 
-CANDIDATE_WINDOW = ('SUPPORT_CANDIDATE_DAYS', 60)
-OBSERVED_LIFETIME = ('SUPPORT_OBSERVED_DAYS', 180)
+TABLES = ('settings (user_id TEXT, key TEXT, value TEXT, source TEXT, quote TEXT, updated_at TEXT, PRIMARY KEY(user_id,key))',
+    'notes (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, session_id TEXT, request_id TEXT, scope TEXT, key TEXT, value TEXT, quote TEXT, created_at TEXT, UNIQUE(user_id,request_id,scope,key))',
+    'setting_events (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, key TEXT, action TEXT, before TEXT, after TEXT, created_at TEXT)',
+    'learning_jobs (user_id TEXT, request_id TEXT, attempts INTEGER DEFAULT 0, next_at TEXT, error TEXT, PRIMARY KEY(user_id,request_id))',
+    'current_sessions (user_id TEXT PRIMARY KEY, session_id TEXT NOT NULL)',
+    'titles (user_id TEXT, session_id TEXT, title TEXT, PRIMARY KEY(user_id,session_id))',
+    'cleared (user_id TEXT, session_id TEXT, cleared_at TEXT, PRIMARY KEY(user_id,session_id))')
 
 
 def now():
     return datetime.now(timezone.utc).isoformat()
+
+
+def dump(value):
+    return json.dumps(value, ensure_ascii=False)
 
 
 class SupportStore:
@@ -21,200 +29,200 @@ class SupportStore:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            for statement in (
-                'sessions (user_id TEXT NOT NULL, session_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(user_id, session_id))',
-                'profiles (user_id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)',
-                'memories (user_id TEXT, key TEXT, value TEXT, origin TEXT, status TEXT, updated_at TEXT, PRIMARY KEY(user_id,key))',
-                'memory_evidence (user_id TEXT, request_id TEXT, key TEXT, value TEXT, quote TEXT, created_at TEXT, PRIMARY KEY(user_id,request_id,key))',
-                'current_sessions (user_id TEXT PRIMARY KEY, session_id TEXT NOT NULL)',
-                'memory_jobs (user_id TEXT, request_id TEXT, candidates TEXT, created_at TEXT, attempts INTEGER DEFAULT 0, next_at TEXT, error TEXT, PRIMARY KEY(user_id,request_id))',
-                'memory_events (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, key TEXT, action TEXT, before TEXT, after TEXT, created_at TEXT)',
-            ):
-                db.execute('CREATE TABLE IF NOT EXISTS ' + statement)
+            for table in TABLES:
+                db.execute('CREATE TABLE IF NOT EXISTS ' + table)
 
     def connect(self):
-        return sqlite3.connect(self.path, timeout=20)
+        db = sqlite3.connect(self.path, timeout=20)
+        db.row_factory = sqlite3.Row
+        return db
 
-    # 偏好 -----------------------------------------------------------------
-    def memories(self, user_id):
-        """返回每类偏好及其原话。长期未再出现的观察型偏好标为 expired，数据保留。"""
+    # 长期 -----------------------------------------------------------------
+    def settings(self, user_id):
+        """已生效的偏好：{项目: {value, source, quote, updated_at}}。source：said 明说的，learned 从习惯学到的，set 页面上设的。"""
         with self.connect() as db:
-            db.row_factory = sqlite3.Row
-            rows = [dict(r) for r in db.execute('SELECT * FROM memories WHERE user_id=?', (user_id,))]
-            quotes = [dict(r) for r in db.execute('SELECT * FROM memory_evidence WHERE user_id=? ORDER BY created_at', (user_id,))]
-        for row in rows:
-            same = canonical(row['key'], row['value'])
-            row['evidence'] = [{k: q[k] for k in ('request_id', 'quote', 'created_at')} for q in quotes if canonical(q['key'], q['value'], q['quote'] or '') == same]
-            seen = max([row['updated_at'], *(q['created_at'] for q in row['evidence'])], key=parse_time)
-            if row['status'] == 'active' and row['origin'] == 'observed' and not recent(seen, now(), days(*OBSERVED_LIFETIME)):
-                row['status'] = 'expired'
-            if row['status'] == 'candidate':
-                row['evidence'] = [q for q in row['evidence'] if recent(q['created_at'], now(), days(*CANDIDATE_WINDOW))] or row['evidence'][-1:]
-        return rows
+            return {r['key']: self._entry(r) for r in db.execute('SELECT * FROM settings WHERE user_id=? ORDER BY updated_at', (user_id,))}
 
     @staticmethod
-    def _row(db, user_id, key):
-        row = db.execute('SELECT value,origin,status,updated_at FROM memories WHERE user_id=? AND key=?', (user_id, key)).fetchone()
-        return dict(zip(('value', 'origin', 'status', 'updated_at'), row)) if row else None
+    def _entry(row):
+        return {'value': json.loads(row['value']), **{k: row[k] for k in ('source', 'quote', 'updated_at')}} if row else None
 
-    def _write(self, db, user_id, key, after, action):
-        """写入偏好并登记变更，供用户查看和撤销。"""
-        before = self._row(db, user_id, key)
-        db.execute('INSERT INTO memories VALUES (?,?,?,?,?,?) ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value,origin=excluded.origin,status=excluded.status,updated_at=excluded.updated_at',
-            (user_id, key, after['value'], after['origin'], after['status'], after['updated_at']))
-        if not before or (before['value'], before['status'], before['origin']) != (after['value'], after['status'], after['origin']):
-            db.execute('INSERT INTO memory_events (user_id,key,action,before,after,created_at) VALUES (?,?,?,?,?,?)',
-                (user_id, key, action, json.dumps(before, ensure_ascii=False), json.dumps(after, ensure_ascii=False), now()))
+    def _write(self, db, user_id, key, entry, action, at=None):
+        """写入或删除一项，并登记变更，供查看和撤销。"""
+        before = self._entry(db.execute('SELECT * FROM settings WHERE user_id=? AND key=?', (user_id, key)).fetchone())
+        if entry:
+            db.execute('INSERT INTO settings VALUES (?,?,?,?,?,?) ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value,source=excluded.source,quote=excluded.quote,updated_at=excluded.updated_at',
+                (user_id, key, dump(entry['value']), entry['source'], entry.get('quote', ''), entry.get('updated_at') or at or now()))
+        else:
+            db.execute('DELETE FROM settings WHERE user_id=? AND key=?', (user_id, key))
+        if (before and before['value']) != (entry and entry['value']):
+            db.execute('INSERT INTO setting_events (user_id,key,action,before,after,created_at) VALUES (?,?,?,?,?,?)', (user_id, key, action, dump(before), dump(entry), at or now()))
 
-    def _change(self, user_id, key, action, build):
-        if key not in MEMORY_KEYS:
-            raise ValueError('不支持的偏好类别')
+    def set(self, user_id, key, value, source='set', quote=''):
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            self._write(db, user_id, key, build(self._row(db, user_id, key)), action)
+            self._write(db, user_id, key, {'value': clean(key, value), 'source': source, 'quote': quote}, 'set')
 
-    def forget_memory(self, user_id, key):
-        self._change(user_id, key, 'forget', lambda old: {'value': (old or {}).get('value', ''), 'origin': 'explicit', 'status': 'revoked', 'updated_at': now()})
-
-    def set_memory(self, user_id, key, value):
-        """用户在页面或接口直接修改，视为明确设置。"""
-        value = ' '.join(str(value).split())
-        if not 0 < len(value) <= 100:
-            raise ValueError('偏好内容需为1至100个字符')
-        fixed, normal = canonical(key, value)
-        self._change(user_id, key, 'edit', lambda old: {'value': normal if fixed == key else value, 'origin': 'explicit', 'status': 'active', 'updated_at': now()})
-
-    def confirm_memory(self, user_id, key):
-        def build(old):
-            if not old or old['status'] == 'revoked':
-                raise ValueError('没有可以确认的偏好')
-            return {**old, 'origin': 'explicit', 'status': 'active', 'updated_at': now()}
-        self._change(user_id, key, 'confirm', build)
-
-    def restore_memory(self, user_id, key):
-        """撤销该类别最近一次变更。"""
+    def forget(self, user_id, key):
         with self.connect() as db:
-            row = db.execute('SELECT before FROM memory_events WHERE user_id=? AND key=? ORDER BY id DESC LIMIT 1', (user_id, key)).fetchone()
-        before = json.loads(row[0]) if row else None
+            db.execute('BEGIN IMMEDIATE')
+            self._write(db, user_id, key, None, 'forget')
+            db.execute('DELETE FROM notes WHERE user_id=? AND key=?', (user_id, key))
+
+    def events(self, user_id, limit=20):
+        with self.connect() as db:
+            rows = db.execute('SELECT * FROM setting_events WHERE user_id=? ORDER BY id DESC LIMIT ?', (user_id, limit)).fetchall()
+        return [{**dict(r), 'before': json.loads(r['before']), 'after': json.loads(r['after'])} for r in rows]
+
+    def undo(self, user_id, event_id):
+        """把某一项恢复到那次变更之前。"""
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT * FROM setting_events WHERE id=? AND user_id=?', (event_id, user_id)).fetchone()
+            if not row:
+                raise ValueError('没有可以撤销的变更')
+            before = json.loads(row['before'])
+            self._write(db, user_id, row['key'], before and {**before, 'updated_at': now()}, 'undo')
+
+    # 短期 -----------------------------------------------------------------
+    def _notes(self, db, user_id, scope, session_id=None):
+        rows = db.execute('SELECT * FROM notes WHERE user_id=? AND scope=? ORDER BY created_at, id', (user_id, scope)).fetchall()
+        return [{**dict(r), 'value': json.loads(r['value'])} for r in rows if session_id is None or r['session_id'] == session_id]
+
+    def session_wishes(self, user_id, session_id):
+        """客户明确说的“这一次怎么回答我”，同一项以最后说的为准，只在本次会话有效。"""
+        with self.connect() as db:
+            return {n['key']: n for n in self._notes(db, user_id, 'once', session_id)}
+
+    def habits(self, user_id):
+        """还没转为长期的习惯，按“同一项、同一个意思”合并，count 到 OBSERVATIONS 次就转为长期。"""
+        with self.connect() as db:
+            return self._habits(db, user_id)
+
+    def _habits(self, db, user_id, at=None):
+        since, groups = moment(at or now()) - window(), []
+        for note in self._notes(db, user_id, 'habit'):
+            if moment(note['created_at']) < since:
+                continue
+            group = next((g for g in groups if g['key'] == note['key'] and same(g['value'], note['value'])), None)
+            if not group:
+                groups.append(group := {'key': note['key'], 'value': note['value'], 'notes': []})
+            group['notes'].append({k: note[k] for k in ('id', 'quote', 'created_at')})
+        settings = {r['key']: json.loads(r['value']) for r in db.execute('SELECT key,value FROM settings WHERE user_id=?', (user_id,))}
+        for group in groups:
+            current = settings.get(group['key'])
+            group.update(id=group['notes'][0]['id'], count=len(group['notes']), need=OBSERVATIONS, current=current,
+                expires_at=(moment(group['notes'][0]['created_at']) + window()).isoformat())
+        # 已经是长期设置的说法不用再观察。
+        return [g for g in groups if g['current'] is None or not same(merge(g['key'], g['current'], g['value']), g['current'])]
+
+    def _group(self, db, user_id, note_id):
+        """某条短期记忆，以及与它同一个意思的其他几次。"""
+        row = db.execute('SELECT * FROM notes WHERE id=? AND user_id=?', (note_id, user_id)).fetchone()
         if not row:
-            raise ValueError('没有可以撤销的变更')
-        self._change(user_id, key, 'restore', lambda old: {**before, 'updated_at': now()} if before else {**old, 'origin': 'explicit', 'status': 'revoked', 'updated_at': now()})
+            raise ValueError('这条记忆已经不在了')
+        value = json.loads(row['value'])
+        return row, value, [n['id'] for n in self._notes(db, user_id, row['scope']) if n['key'] == row['key'] and same(n['value'], value)]
 
-    def memory_conflicts(self, user_id):
-        """已生效的偏好与之后的原话不一致：同一个新说法在观察期内出现两次以上时，交给用户决定。"""
-        conflicts = []
-        with self.connect() as db:
-            for item in self.memories(user_id):
-                if item['status'] != 'active':
-                    continue
-                key, current = canonical(item['key'], item['value'])
-                rows = db.execute('SELECT value,quote,created_at FROM memory_evidence WHERE user_id=? AND key=? ORDER BY created_at', (user_id, item['key'])).fetchall()
-                later = {}
-                for value, quote, created in rows:
-                    same = canonical(item['key'], value, quote or '')
-                    if same[0] == key and same[1] != current and parse_time(created) > parse_time(item['updated_at']) and recent(created, now(), days(*CANDIDATE_WINDOW)):
-                        later.setdefault(same[1], []).append(quote)
-                value, quotes = max(later.items(), key=lambda pair: len(pair[1]), default=('', []))
-                if len(quotes) > 1:
-                    conflicts.append({'key': item['key'], 'current': item['value'], 'value': value, 'quotes': quotes})
-        return conflicts
-
-    def memory_events(self, user_id, limit=20):
-        with self.connect() as db:
-            db.row_factory = sqlite3.Row
-            rows = [dict(r) for r in db.execute('SELECT * FROM memory_events WHERE user_id=? ORDER BY id DESC LIMIT ?', (user_id, limit))]
-        return [{**r, 'before': json.loads(r['before']), 'after': json.loads(r['after'])} for r in rows]
-
-    def apply_memories(self, user_id, request_id, candidates, created_at):
-        """确定性合并：明确要求立即生效；观察在期限内累计三次才生效，且不能覆盖明确设置或已撤销的偏好。"""
+    def edit_note(self, user_id, note_id, value):
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            for item in candidates:
-                key, value = item['key'], item['value']
-                inserted = db.execute('INSERT OR IGNORE INTO memory_evidence VALUES (?,?,?,?,?,?)', (user_id, request_id, key, value, item['evidence'], created_at)).rowcount
-                if not inserted:
+            row, _, ids = self._group(db, user_id, note_id)
+            db.executemany('UPDATE notes SET value=? WHERE id=?', [(dump(clean(row['key'], value)), i) for i in ids])
+
+    def drop_note(self, user_id, note_id):
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            db.executemany('DELETE FROM notes WHERE id=?', [(i,) for i in self._group(db, user_id, note_id)[2]])
+
+    def keep_note(self, user_id, note_id):
+        """不用等满三次，现在就转为长期。"""
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row, value, ids = self._group(db, user_id, note_id)
+            self._promote(db, user_id, row['key'], value, 'said', row['quote'], None)
+            db.executemany('DELETE FROM notes WHERE id=?', [(i,) for i in ids])
+
+    def _promote(self, db, user_id, key, value, source, quote, at):
+        old = self._entry(db.execute('SELECT * FROM settings WHERE user_id=? AND key=?', (user_id, key)).fetchone())
+        self._write(db, user_id, key, {'value': merge(key, old and old['value'], value), 'source': source, 'quote': quote}, 'learn' if source == 'learned' else 'say', at)
+
+    def clear_context(self, user_id, session_id):
+        """清空本次会话的上下文：聊天记录还能看，但助手不再参考。"""
+        with self.connect() as db:
+            db.execute('INSERT INTO cleared VALUES (?,?,?) ON CONFLICT(user_id,session_id) DO UPDATE SET cleared_at=excluded.cleared_at', (user_id, session_id, now()))
+            db.execute("DELETE FROM notes WHERE user_id=? AND session_id=? AND scope='once'", (user_id, session_id))
+
+    def cleared_at(self, user_id, session_id):
+        with self.connect() as db:
+            row = db.execute('SELECT cleared_at FROM cleared WHERE user_id=? AND session_id=?', (user_id, session_id)).fetchone()
+        return moment(row[0]) if row else None
+
+    # 学习 -----------------------------------------------------------------
+    def learn(self, user_id, session_id, request_id, items, at):
+        """登记这句话里的偏好，返回每条的实际结果。同一请求重复执行不会重复计数；页面上更晚的改动优先。"""
+        results = []
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            for item in items:
+                key, scope, value, quote = item['key'], item['scope'], item.get('value'), item['quote']
+                old = self._entry(db.execute('SELECT * FROM settings WHERE user_id=? AND key=?', (user_id, key)).fetchone())
+                if old and moment(old['updated_at']) > moment(at):
                     continue
-                old = self._row(db, user_id, key)
-                if old and (parse_time(old['updated_at']) > parse_time(created_at) or (item['origin'] == 'observed' and (old['origin'] == 'explicit' or old['status'] == 'revoked'))):
+                if scope == 'forget':
+                    db.execute('DELETE FROM notes WHERE user_id=? AND key=?', (user_id, key))
+                    if old:
+                        self._write(db, user_id, key, None, 'forget', at)
+                    results.append({'key': key, 'state': 'forgotten', 'value': old and old['value']})
                     continue
-                same = canonical(key, value)
-                records = db.execute('SELECT value,quote,created_at FROM memory_evidence WHERE user_id=? AND key=?', (user_id, key)).fetchall()
-                count = sum(canonical(key, v, q or '') == same and recent(t, created_at, days(*CANDIDATE_WINDOW)) for v, q, t in records)
-                if item['origin'] == 'observed' and old and old['status'] == 'active':
-                    unchanged = canonical(key, old['value']) == same
-                    if not unchanged and (key in SHOPPING_KEYS or count < MEMORY_OBSERVATIONS_REQUIRED):
-                        continue
-                    if unchanged:
-                        db.execute('UPDATE memories SET updated_at=? WHERE user_id=? AND key=?', (created_at, user_id, key))
-                        continue
-                status = 'revoked' if item['operation'] == 'forget' else 'active' if item['origin'] == 'explicit' or count >= MEMORY_OBSERVATIONS_REQUIRED else 'candidate'
-                if item['operation'] == 'forget' and old:
-                    value = old['value']
-                self._write(db, user_id, key, {'value': value, 'origin': item['origin'], 'status': status, 'updated_at': created_at},
-                    'forget' if status == 'revoked' else 'observe' if status == 'candidate' else 'learn')
+                if scope == 'always':
+                    self._promote(db, user_id, key, value, 'said', quote, at)
+                    results.append({'key': key, 'state': 'kept', 'value': value})
+                    continue
+                db.execute('INSERT OR IGNORE INTO notes (user_id,session_id,request_id,scope,key,value,quote,created_at) VALUES (?,?,?,?,?,?,?,?)', (user_id, session_id, request_id, scope, key, dump(value), quote, at))
+                if scope == 'once':
+                    results.append({'key': key, 'state': 'session', 'value': value})
+                    continue
+                group = next((g for g in self._habits(db, user_id, at) if g['key'] == key and same(g['value'], value)), None)
+                if not group:
+                    continue
+                # 客户亲口定下的设置不会被习惯悄悄改掉，只提示他自己决定。
+                if group['count'] >= OBSERVATIONS and (not old or old['source'] == 'learned'):
+                    self._promote(db, user_id, key, value, 'learned', quote, at)
+                    results.append({'key': key, 'state': 'learned', 'value': value, 'count': group['count'], 'need': OBSERVATIONS})
+                else:
+                    results.append({'key': key, 'state': 'watching', 'value': value, 'count': min(group['count'], OBSERVATIONS), 'need': OBSERVATIONS, 'current': group['current']})
+        return results
 
-    # 后台补写 ---------------------------------------------------------------
-    def queue_memory(self, user_id, request_id, candidates, created_at, error=''):
-        """登记补写；candidates 为 None 表示需要重新提取。同一请求只登记一次。"""
+    def postpone(self, user_id, request_id, error=''):
+        """没来得及学的请求稍后补上：30 秒起翻倍等待，最多六次。"""
         with self.connect() as db:
-            db.execute('INSERT OR IGNORE INTO memory_jobs VALUES (?,?,?,?,0,?,?)', (user_id, request_id,
-                None if candidates is None else json.dumps(candidates, ensure_ascii=False), created_at, now(), error[:60]))
+            row = db.execute('SELECT attempts FROM learning_jobs WHERE user_id=? AND request_id=?', (user_id, request_id)).fetchone()
+            attempts = row[0] + 1 if row else 0
+            later = (datetime.now(timezone.utc) + timedelta(seconds=30 * 2 ** (attempts - 1) if attempts else 0)).isoformat()
+            db.execute('INSERT OR REPLACE INTO learning_jobs VALUES (?,?,?,?,?)', (user_id, request_id, attempts, later, error[:60]))
 
-    def due_memory_jobs(self, limit=20, max_attempts=6):
+    def due(self, limit=20):
         with self.connect() as db:
-            db.row_factory = sqlite3.Row
-            rows = db.execute('SELECT * FROM memory_jobs WHERE next_at<=? AND attempts<? ORDER BY created_at LIMIT ?', (now(), max_attempts, limit)).fetchall()
-        return [{**dict(r), 'candidates': json.loads(r['candidates']) if r['candidates'] else None} for r in rows]
+            return [dict(r) for r in db.execute('SELECT * FROM learning_jobs WHERE next_at<=? AND attempts<6 ORDER BY next_at LIMIT ?', (now(), limit))]
 
-    def finish_memory_job(self, job, error=None):
-        """成功后移除；失败按 30 秒起翻倍退避。"""
+    def learned(self, user_id, request_id):
         with self.connect() as db:
-            if error is None:
-                db.execute('DELETE FROM memory_jobs WHERE user_id=? AND request_id=?', (job['user_id'], job['request_id']))
-            else:
-                later = (datetime.now(timezone.utc) + timedelta(seconds=30 * 2 ** job['attempts'])).isoformat()
-                db.execute('UPDATE memory_jobs SET attempts=attempts+1,next_at=?,error=? WHERE user_id=? AND request_id=?', (later, error[:60], job['user_id'], job['request_id']))
+            db.execute('DELETE FROM learning_jobs WHERE user_id=? AND request_id=?', (user_id, request_id))
 
-    # 会话与手动设置 -----------------------------------------------------------
+    # 会话 -----------------------------------------------------------------
+    def titles(self, user_id):
+        with self.connect() as db:
+            return {r['session_id']: r['title'] for r in db.execute('SELECT session_id, title FROM titles WHERE user_id=?', (user_id,))}
+
+    def set_title(self, user_id, session_id, title):
+        with self.connect() as db:
+            db.execute('INSERT OR REPLACE INTO titles VALUES (?,?,?)', (user_id, session_id, title))
+
     def current_session(self, user_id, session_id=None):
         with self.connect() as db:
             row = db.execute('SELECT session_id FROM current_sessions WHERE user_id=?', (user_id,)).fetchone()
             value = session_id or (row[0] if row else 'case_1')
             if not row or row[0] != value:
                 db.execute('INSERT INTO current_sessions VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET session_id=excluded.session_id', (user_id, value))
-        return value
-
-    def load_session(self, user_id, session_id):
-        """会话的派生状态；聊天记录以 requests 表为准，不再重复保存。"""
-        with self.connect() as db:
-            row = db.execute('SELECT payload FROM sessions WHERE user_id=? AND session_id=?', (user_id, session_id)).fetchone()
-        return json.loads(row[0]) if row else {'recent_order_ids': []}
-
-    def save_session(self, user_id, session_id, value):
-        if value == self.load_session(user_id, session_id):
-            return
-        with self.connect() as db:
-            db.execute('INSERT INTO sessions VALUES(?,?,?,?) ON CONFLICT(user_id,session_id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at',
-                (user_id, session_id, json.dumps(value, ensure_ascii=False), now()))
-
-    def profile(self, user_id):
-        with self.connect() as db:
-            row = db.execute('SELECT payload,updated_at FROM profiles WHERE user_id=?', (user_id,)).fetchone()
-        value = json.loads(row[0]) if row else {}
-        memories = self.memories(user_id)
-        learned = [r for r in memories if r['status'] == 'active']
-        candidates = [r for r in memories if r['status'] == 'candidate']
-        if candidates:
-            value['candidate_preferences'] = candidates
-        if row:
-            value['manual_updated_at'] = row[1]
-        if learned:
-            value['learned_preferences'] = learned
-        return value
-
-    def save_profile(self, user_id, tone, contact):
-        value = {'tone': tone[:50], 'contact_preference': contact[:100]}
-        with self.connect() as db:
-            db.execute('INSERT INTO profiles VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at',
-                (user_id, json.dumps(value, ensure_ascii=False), now()))
         return value
