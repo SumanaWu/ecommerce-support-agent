@@ -14,7 +14,7 @@ Any way you like: no order number, a change of mind halfway, several things at o
 
 ### Facts are gathered
 
-The app reads the latest state of all your orders, then searches the rules and product documents with your own words. For most questions that is already enough.
+The app reads the latest state of all your orders, brings along every store rule, then finds the relevant products with your own words. For most questions that is already enough.
 
 ### The lead decides
 
