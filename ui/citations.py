@@ -62,9 +62,9 @@ def _source(source, library):
         _show(f'{doc_id} {name}' if doc['kind'] == 'product' else name, doc_id, '\n\n'.join(s['text'] for s in doc['sections']), doc.get('version', ''))
 
 
-def references(groups, key, library, anchor='ref'):
-    """参考资料：①②③ 各占一排，依次列出文件。"""
-    if not groups:
+def references(groups, key, library, anchor='ref', looked=()):
+    """参考资料：①②③ 各占一排，依次列出文件。联网查过但正文没标的，最后单列一排。"""
+    if not groups and not looked:
         return
     with st.container(key='refs_' + key, gap=None):
         draw(tag('p', say('参考资料'), cls='refs-title'))
@@ -72,4 +72,9 @@ def references(groups, key, library, anchor='ref'):
             with st.container(horizontal=True, key=f'ref_{key}_{index}', vertical_alignment='center'):
                 draw(tag('span', str(index), cls='ring', id=f'{anchor}-{index}'))
                 for source in sources:
+                    _source(source, library)
+        if looked:
+            with st.container(horizontal=True, key=f'ref_{key}_looked', vertical_alignment='center'):
+                draw(tag('span', say('回答时查过'), cls='looked'))
+                for source in looked:
                     _source(source, library)

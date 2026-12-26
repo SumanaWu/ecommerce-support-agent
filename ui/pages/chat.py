@@ -178,7 +178,7 @@ def show_turn(turn, newest, stamped):
             draw(markup)
         for entry in turn['slips']:
             show_slip(entry, stamped)
-        references(groups, key, svc.knowledge, anchor)
+        references(groups, key, svc.knowledge, anchor, turn.get('looked') or ())
         if newest and turn.get('suggestions'):
             with st.container(horizontal=True, key='next_' + key):
                 for index, text in enumerate(turn['suggestions']):

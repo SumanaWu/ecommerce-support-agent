@@ -6,7 +6,7 @@ import pytest
 from src import tools
 from src.backend.db import get_engine, get_session_factory
 from src.backend.seed import CUSTOMERS, ORDERS, seed
-from src.customers import TRAITS, CustomerStore
+from src.customers import TRAITS, CustomerStore, habits
 
 
 @pytest.fixture
@@ -47,6 +47,16 @@ def test_a_cancelled_order_cannot_be_paid(shop):
         assert tools.pay(session, user, number, 'card') == {'success': False, 'reason': '订单已取消，不能付款'}
 
 
+def test_a_long_list_folds_and_cancelled_orders_stop_asking_for_payment(shop):
+    from ui import cards
+    rows = tools.orders('customer_a')
+    page = cards.manifest(rows)
+    assert page.count('<tr>') == 31 and page.index('<details>') > page.index(str(rows[7]['order_id'])) and '显示其余 22 笔' in page
+    assert '<details>' not in cards.manifest(rows[:7])
+    dropped = next(o for o in shop.values() if (o['order_status'], o['payment_status']) == ('cancelled', 'pending'))
+    assert '未付款' in cards.waybill(dropped) and '待付款' not in cards.waybill(dropped) and cards.tone(dropped) == 'tone-rose'
+
+
 def test_profiles_live_in_their_own_store(tmp_path):
     store = CustomerStore(tmp_path)
     assert store.ids() == sorted({o['customer_id'] for o in ORDERS}) and store.profile('nobody') == {}
@@ -54,3 +64,16 @@ def test_profiles_live_in_their_own_store(tmp_path):
     with store.connect() as db:
         db.execute("UPDATE customers SET region='南京' WHERE user_id='customer_a'")
     assert CustomerStore(tmp_path).profile('customer_a')['region'] == '南京', '重启不会覆盖改过的画像'
+
+
+def test_habits_are_counted_from_orders_with_recent_ones_first():
+    from datetime import date, timedelta
+    today = date(2026, 1, 1)
+
+    def bought(item, days, status='delivered', refund='none', reason=None):
+        return {'item': item, 'order_date': (today - timedelta(days=days)).isoformat(), 'order_status': status, 'amount': '10.00', 'refund_status': refund, 'refund_reason': reason}
+    products = {'碗 1': {'name': '碗 1', 'category': '碗'}, '灯 1': {'name': '灯 1', 'category': '灯'}, '灯 2': {'name': '灯 2', 'category': '灯'}, '锅 1': {'name': '锅 1', 'category': '锅'}}
+    text = habits([bought('灯 1', 300), bought('灯 2', 280, refund='completed', reason='太暗'), bought('碗 1', 3), bought('碗 1', 40), bought('锅 1', 1, 'cancelled')], products, today)
+    assert text.index('碗（2 次，最近 3 天前）') < text.index('灯（2 次，最近 280 天前）') and '锅' not in text, '近的排前面，取消的不算'
+    assert '同一款买过不止一次：碗 1（2 次）' in text and '灯 2（太暗）' in text and '近 90 天下单 2 笔' in text
+    assert habits([], products) == ''

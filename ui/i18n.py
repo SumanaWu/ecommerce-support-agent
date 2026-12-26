@@ -74,6 +74,7 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 {0} 下单|Ordered {0}
 {0} 签收|Delivered {0}
 显示其余 {0} 笔|Show {0} more
+未付款|Not paid
 已下单|Placed
 运输中|In transit
 已签收|Delivered
@@ -95,6 +96,7 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 付款已记录在本地订单。|The payment is recorded on the local order.
 申请已登记，尚不代表到账。|The request is recorded. The money has not arrived yet.
 参考资料|References
+回答时查过|Looked up
 网页|Web
 处理过程|How this was handled
 模型 · 输入 {0}，输出 {1}|Model · {0} in, {1} out

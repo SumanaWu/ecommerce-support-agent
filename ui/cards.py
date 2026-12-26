@@ -13,8 +13,14 @@ TONES = {'payment': 'blue', 'refund': 'orange', 'ticket': 'yellow', 'shipped': '
 
 
 def tone(row):
-    """订单卡片的色系跟着状态走；还没付款的要引起注意。"""
-    return 'tone-' + ('yellow' if row.get('payment_status') == 'pending' else TONES.get(row['order_status'], 'green'))
+    """订单卡片的色系跟着状态走；还没付款的要引起注意，已经取消的不用再付。"""
+    return 'tone-' + ('yellow' if row.get('payment_status') == 'pending' and row['order_status'] != 'cancelled' else TONES.get(row['order_status'], 'green'))
+
+
+def paid(row):
+    """付款状态的说法；取消的订单不再等着付款。"""
+    status = row['payment_status']
+    return say('未付款' if status == 'pending' and row['order_status'] == 'cancelled' else LABELS.get(status, status))
 
 
 def money(value):
@@ -46,7 +52,7 @@ def facts(row):
     """轨迹之外的事实，按客户关心的顺序排列。"""
     items = []
     if row.get('payment_status'):
-        value = say(LABELS.get(row['payment_status'], row['payment_status']))
+        value = paid(row)
         if row.get('method') and row['payment_status'] == 'paid':
             value += ' · ' + say(PAYMENT_METHODS.get(row['method'], row['method']))
         items.append(('付款', value, ''))
@@ -68,16 +74,18 @@ def waybill(row, fresh=False):
 
 
 def manifest(rows):
-    """四笔以上合成一张清单，避免连续堆叠运单。"""
+    """四笔以上合成一张清单，避免连续堆叠运单；太长时先列最近的几笔，其余点开再看。"""
     body = []
     for row in rows:
-        lines = [say(LABELS.get(row[k], row[k])) for k in ('order_status', 'payment_status') if row.get(k)]
+        lines = [say(LABELS.get(row['order_status'], row['order_status'])), paid(row)]
         if row['refund_status'] != 'none':
             lines.append(say('退款进度') + ' · ' + say(REFUND.get(row['refund_status'], row['refund_status'])))
         body.append(tag('tr', tag('td', esc(row['order_id']), cls='no'), tag('td', tag('div', picture(row, 28), tag('span', esc(names(row)[0])), cls='goods')),
             tag('td', tag('span', *lines[:1], cls='state ' + tone(row)), *(tag('em', line) for line in lines[1:])), tag('td', money(row['amount']), cls='money')))
     head = tag('tr', *(tag('th', say(h)) for h in ('订单', '商品', '状态', '金额')))
-    return tag('div', tag('table', tag('thead', head), tag('tbody', *body)), cls='manifest')
+    first = 8 if len(body) > 10 else len(body)
+    rest = tag('details', tag('summary', say('显示其余 {0} 笔', len(body) - first)), tag('table', tag('tbody', *body[first:]))) if body[first:] else ''
+    return tag('div', tag('table', tag('thead', head), tag('tbody', *body[:first])), rest, cls='manifest')
 
 
 def orders(rows, fresh=False):
