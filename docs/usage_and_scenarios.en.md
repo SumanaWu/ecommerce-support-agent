@@ -152,7 +152,7 @@ The message was not finished, usually because the network or the model was busy.
 
 ## Scripts
 
-To check everything step by step, follow a script and tick each step. Progress is saved in this browser.
+To get to know the multi-agent store assistant, follow the steps below and tick each one when it is done. Progress is saved in this browser.
 
 ### Lookups and follow-ups
 
