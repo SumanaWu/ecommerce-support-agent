@@ -1,4 +1,4 @@
-"""界面冒烟检查：离线走一遍四个页面和付款、退款、选单流程。模型照台词回答，数据放在临时目录。"""
+"""界面冒烟检查：离线走一遍各页面和付款、退款、选单流程。模型照台词回答，数据放在临时目录。"""
 import os
 import sys
 from pathlib import Path
@@ -40,7 +40,7 @@ def main():
     app.sidebar.selectbox[0].set_value('customer_b').run()
     check('切换客户', not app.exception and not app.chat_message)
     language(app, 'English')
-    for name in ('chat', 'library', 'preferences', 'guide'):
+    for name in ('chat', 'preferences', 'library', 'guide', 'admin'):
         app.switch_page(f'ui/pages/{name}.py').run()
         check(f'英文页面 {name}', not app.exception)
 

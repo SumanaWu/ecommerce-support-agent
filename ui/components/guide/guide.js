@@ -61,7 +61,7 @@ const views = {
 
   pages(module, { data, send }) {
     return [el('div', 'pages', module.items.map((item, i) => el('section', TONES[i], el('h3', '', picture(data.pageIcons[i]), item.title), el('ul', '', item.points.map((p) => el('li', '', p))),
-      i < 3 ? button('open', data.labels.open, () => send('open', data.pages[i])) : null)))];
+      data.pages[i] ? button('open', data.labels.open, () => send('open', data.pages[i])) : null)))];
   },
 
   // 边输入边筛选；展开一条时其他的收起。

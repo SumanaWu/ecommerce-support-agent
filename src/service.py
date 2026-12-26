@@ -328,5 +328,8 @@ class SupportService:
         self.get_request(user_id, session_id, request_id)
         return telemetry.request_metrics(tools._session, user_id, request_id)
 
+    def live(self, user_id):
+        return telemetry.live(tools._session, user_id)
+
     def metrics_summary(self, user_id=None, limit=200):
         return telemetry.summary(tools._session, user_id, limit)

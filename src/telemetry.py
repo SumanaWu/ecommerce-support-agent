@@ -16,6 +16,7 @@ MAX_MODEL_CALLS = 16
 TURN_SECONDS = 90
 active_run = ContextVar('active_run', default=None)
 active_agent = ContextVar('active_agent', default='')
+latest = {}  # (客户, 种类) → 本进程里最近一次执行，后台页面靠它看走到哪一步
 
 
 class Run:
@@ -24,11 +25,21 @@ class Run:
     def __init__(self, user_id, request_id, kind='chat', listener=None):
         self.user_id, self.request_id, self.kind, self.listener = user_id, request_id, kind, listener
         self.started, self.deadline = time.monotonic(), time.monotonic() + TURN_SECONDS
-        self.spans, self.lock, self.model_calls = [], threading.Lock(), 0
+        self.spans, self.open, self.lock, self.model_calls = [], {}, threading.Lock(), 0
+        self.outcome, self.took = None, None
+        turn = latest.get((user_id, 'chat'))  # 起标题在回复之后才开始，时间要接着这一轮算，不能从零开始
+        self.shift = round((self.started - turn.started) * 1000) if turn and kind != 'chat' and turn.request_id == request_id else 0
+        latest[user_id, kind] = self
 
     def add(self, **span):
         with self.lock:
             self.spans.append(span)
+
+    def progress(self):
+        """已完成和正在进行的每一段。"""
+        now = self.shift + round((time.monotonic() - self.started) * 1000)
+        with self.lock:
+            return [{**s, 'running': False} for s in self.spans] + [{**s, 'duration_ms': now - s['offset_ms'], 'running': True} for s in self.open.values()]
 
     def reserve_model_call(self):
         """返回是否还可以调用模型；到上限时本轮直接收尾。"""
@@ -56,6 +67,9 @@ def span(operation, name, agent=None):
     run, started, attributes = active_run.get(), time.monotonic(), {}
     token = active_agent.set(agent) if agent else None
     owner = active_agent.get()
+    if run:
+        with run.lock:
+            run.open[id(attributes)] = {'operation': operation, 'name': name, 'agent': owner, 'offset_ms': run.shift + round((started - run.started) * 1000)}
     try:
         yield attributes
     except Exception as exc:
@@ -65,18 +79,21 @@ def span(operation, name, agent=None):
         if token:
             active_agent.reset(token)
         if run:
-            run.add(operation=operation, name=name, agent=owner, offset_ms=round((started - run.started) * 1000),
+            with run.lock:
+                run.open.pop(id(attributes), None)
+            run.add(operation=operation, name=name, agent=owner, offset_ms=run.shift + round((started - run.started) * 1000),
                 duration_ms=round((time.monotonic() - started) * 1000), **attributes)
 
 
 def save(run, outcome, session_factory):
     """观测写入失败不影响业务结果。"""
     from src.backend.db import RunSpan
+    run.outcome, run.took = outcome, round((time.monotonic() - run.started) * 1000)
     try:
         with run.lock:
             spans = list(run.spans)
         spans.append({'operation': 'invoke_workflow', 'name': run.kind, 'agent': '', 'offset_ms': 0,
-            'duration_ms': round((time.monotonic() - run.started) * 1000), 'outcome': outcome})
+            'duration_ms': run.took, 'outcome': outcome})
         with session_factory() as db, db.begin():
             db.add_all([RunSpan(user_id=run.user_id, request_id=run.request_id, **s) for s in spans])
     except Exception:
@@ -102,6 +119,19 @@ def request_metrics(session_factory, user_id, request_id):
         return {'request_id': request_id, 'totals': _totals(rows), 'spans': [
             {k: getattr(r, k) for k in ('operation', 'name', 'agent', 'offset_ms', 'duration_ms', 'input_tokens', 'cached_tokens',
                 'output_tokens', 'estimated_tokens', 'retries', 'error', 'outcome')} for r in rows]}
+
+
+def live(session_factory, user_id):
+    """这位客户最近一轮走到哪一步。正在处理的从内存读；重启之后读库里的上一轮，没有就返回 None。"""
+    from src.backend.db import RunSpan
+    if run := latest.get((user_id, 'chat')):
+        same = [r for kind in ('chat', 'memory', 'title') if (r := latest.get((user_id, kind))) and r.request_id == run.request_id]
+        return {'request_id': run.request_id, 'outcome': run.outcome, 'elapsed_ms': run.took if run.outcome else round((time.monotonic() - run.started) * 1000), 'spans': [s for r in same for s in r.progress()]}
+    with session_factory() as db:
+        last = db.scalar(select(RunSpan).where(RunSpan.user_id == user_id, RunSpan.operation == 'invoke_workflow', RunSpan.name == 'chat').order_by(RunSpan.id.desc()).limit(1))
+    if last:
+        spans = request_metrics(session_factory, user_id, last.request_id)['spans']
+        return {'request_id': last.request_id, 'outcome': last.outcome, 'elapsed_ms': last.duration_ms, 'spans': [{**s, 'running': False} for s in spans if s['operation'] != 'invoke_workflow']}
 
 
 def summary(session_factory, user_id=None, limit=200):
@@ -132,6 +162,6 @@ def summary(session_factory, user_id=None, limit=200):
         outcomes[g['outcome'] or 'unknown'] = outcomes.get(g['outcome'] or 'unknown', 0) + 1
     count = len(grouped)
     return {'requests': count, 'outcomes': outcomes, 'agents': agents,
-        'duration_ms': {'p50': durations[count // 2], 'p90': durations[min(count - 1, int(count * .9))], 'max': durations[-1]},
+        'duration_ms': {'p50': durations[(count - 1) // 2], 'p90': durations[min(count - 1, int(count * .9))], 'max': durations[-1]},
         **{k: sum(g[k] for g in grouped) for k in ('model_calls', 'tool_calls', 'retries', 'errors', 'input_tokens', 'cached_tokens', 'output_tokens')},
         'created_at': datetime.now(timezone.utc).isoformat()}

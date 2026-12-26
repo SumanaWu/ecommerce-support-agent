@@ -1,4 +1,4 @@
-"""Streamlit 入口：侧栏负责客户与会话，四个页面在顶部导航。"""
+"""Streamlit 入口：侧栏负责客户与会话，各页面在顶部导航。"""
 from uuid import uuid4
 
 import streamlit as st
@@ -23,7 +23,7 @@ def keep(name, widget):
 
 customer = st.session_state.setdefault('customer', 'customer_a')
 pages = [st.Page('ui/pages/chat.py', title=tr('对话'), url_path='chat', default=True), st.Page('ui/pages/preferences.py', title=tr('我的偏好'), url_path='preferences'),
-    st.Page('ui/pages/library.py', title=tr('资料库'), url_path='library'), st.Page('ui/pages/guide.py', title=tr('使用指南'), url_path='guide')]
+    st.Page('ui/pages/library.py', title=tr('资料库'), url_path='library'), st.Page('ui/pages/guide.py', title=tr('使用指南'), url_path='guide'), st.Page('ui/pages/admin.py', title=tr('后台管理'), url_path='admin')]
 page = st.navigation(pages, position='top')
 inject_styles()
 svc = service()

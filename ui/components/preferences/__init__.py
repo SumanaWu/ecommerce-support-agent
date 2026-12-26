@@ -3,4 +3,4 @@ from ui.components import build
 
 
 def preferences(data, key, on_do):
-    return build('preferences', '<div class="prefs"></div>')(data=data, key=key, on_do_change=on_do)
+    return build('preferences', '<div class="prefs sheet"></div>', 'sheet.css')(data=data, key=key, on_do_change=on_do)

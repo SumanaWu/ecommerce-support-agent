@@ -15,7 +15,7 @@ from ui.context import current, draw, esc, say, tag
 from ui.i18n import phrase, speaking, tr
 
 PAGE_SIZE, CHOICES_SHOWN = 10, 6
-PICTURES = {'lead': 'advice', 'memory': 'habit', 'title': 'habit', **{name: 'advice' for name in EXPERTS}, **{name: tool.picture for name, tool in TOOLS.items()}}
+PICTURES = {'lead': 'advice', 'clerk': 'slip', 'memory': 'habit', 'title': 'habit', **{name: 'advice' for name in EXPERTS}, **{name: tool.picture for name, tool in TOOLS.items()}}
 CONFIRM = {'payment': '确认付款', 'refund': '确认退款', 'ticket': '登记工单'}
 OPEN = {'payment': '还没有付款，请核对后确认。', 'refund': '还没有提交申请，请核对后确认。', 'ticket': '点一下才会登记。只记录在本地，没有真人实时接单。'}
 DONE = {'payment': '付款已记录在本地订单。', 'refund': '申请已登记，尚不代表到账。', 'ticket': '已登记在本地，没有真人实时接单。'}
@@ -110,7 +110,7 @@ def show_process(turn, key):
         return
     with box:
         metrics = svc.request_metrics(user_id, session_id, turn['request_id'])
-        totals, spans = metrics['totals'], [s for s in metrics['spans'] if s['operation'] != 'invoke_workflow']
+        totals, spans = metrics['totals'], sorted((s for s in metrics['spans'] if s['operation'] != 'invoke_workflow'), key=lambda s: s['offset_ms'])
         draw(tag('div', *(tag('div', tag('b', esc(value)), tag('span', say(name))) for value, name in [(seconds(totals['duration_ms']), '总耗时'), (totals['model_calls'], '次模型调用'),
             (f"{totals['input_tokens'] + totals['output_tokens']:,}", 'token')]), cls='stats'))
         steps = turn.get('steps') or []
@@ -128,7 +128,7 @@ def show_process(turn, key):
                 name = span['agent'] if model else span['name']
                 rows += tag('li', tag('span', art.icon(PICTURES.get(name, 'parcel'), 22), cls='pic'), tag('span', esc(progress.label(name)), extra and tag('em', esc(extra))), tag('span', tag('i', style=f'{place};--i:{index}'), cls='bar'), tag('span', seconds(span['duration_ms']), cls='ms'), cls='model' if model else 'tool')
             draw(tag('ol', rows, cls='steps'))
-            st.caption(tr('输入 {0} token（其中 {1} 来自缓存），输出 {2} token。', totals['input_tokens'], totals['cached_tokens'], totals['output_tokens']))
+            st.caption(tr('条形的左端是开始的时刻，重叠的部分在同时进行；会话标题在回复之后才做，不算在总耗时里。') + '\n\n' + tr('输入 {0} token（其中 {1} 来自缓存），输出 {2} token。', totals['input_tokens'], totals['cached_tokens'], totals['output_tokens']))
         if st.toggle(tr('开发者视图'), key='raw_' + key):
             st.json(steps, expanded=1)
 

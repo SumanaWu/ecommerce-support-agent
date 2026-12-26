@@ -9,7 +9,7 @@ from src.agents.team import EXPERTS
 from ui.context import draw, esc, prose, tag
 from ui.i18n import english, tr
 
-AGENTS = {'lead': '客服主管', 'memory': '记忆', 'title': '会话标题'}
+AGENTS = {'lead': '客服主管', 'clerk': '核对员', 'memory': '记忆', 'title': '会话标题'}
 
 
 def label(name):

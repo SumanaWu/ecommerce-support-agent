@@ -218,34 +218,12 @@ export default function ({ data, parentElement, setTriggerValue }) {
   const empty = (text) => el('p', 'empty', text);
   const column = (cls, title, about, cards, none) => el('section', cls, el('h3', '', title, cards.length ? el('i', '', String(cards.length)) : null), el('p', 'about', about), cards.length ? cards : empty(none));
 
-  // 画像：点一下就地换成输入框，回车或移开焦点保存。
-  const trait = (t) => {
-    const box = el('li', '');
-    const show = button('trait', [el('span', 'what', t.name), el('b', t.text ? '' : 'none', t.text || L.unknown), t.quote ? el('span', 'quote', `“${t.quote}”`) : null], () => {
-      const input = field('text', t.value ?? '', { maxLength: 60, ariaLabel: t.name });
-      let over = false;
-      const done = (keep) => {
-        if (over) return;
-        over = true;
-        input.replaceWith(show);
-        if (keep && input.value.trim() && input.value.trim() !== String(t.value ?? '')) send('trait', { key: t.key, value: input.value });
-      };
-      input.onkeydown = (e) => { if (e.key === 'Enter') done(true); else if (e.key === 'Escape') { done(false); show.focus(); } };
-      input.onblur = () => done(true);
-      show.replaceWith(input);
-      input.focus();
-    });
-    box.append(show);
-    return box;
-  };
-
   const panel = el('div', 'panel');
   const draw = () => {
     const c = data.context;
     panel.replaceChildren(
       el('div', 'flow', column('short', L.short, L.shortAbout, [...data.wishes.map(wish), ...data.habits.map(habit)], L.shortNone),
         el('div', 'belt', el('i')), column('lasting', L.long, L.longAbout, data.kept.map(kept), L.longNone)),
-      el('section', 'portrait', el('h3', '', L.portrait), el('p', 'about', L.portraitAbout), el('ul', '', data.portrait.map(trait))),
       el('section', 'context', el('h3', '', L.context), el('p', 'about', L.contextAbout),
         el('div', 'window', ...Array.from({ length: c.size }, (_, i) => el('i', i < c.recent ? 'on' : '')), el('span', '', fill(L.window, c.recent, c.size))),
         c.facts.length ? el('ul', 'facts', c.facts.map((f) => el('li', '', f))) : null,

@@ -8,6 +8,80 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 资料库|Library
 我的偏好|My preferences
 使用指南|Guide
+后台管理|Back office
+左侧选中的客户是谁、助手正在怎么处理、有哪些限制。|Who the customer on the left is, what the assistant is doing, and the limits it works under.
+核对员|Clerk
+备好事实|Gather facts
+核对数字|Check figures
+回复客户|Reply
+主管开口前先读好全部订单、等按钮的单子、画像、规则和相关商品|Before the lead speaks: all orders, waiting slips, the profile, the rules and related products
+直接面对客户，自己决定查什么、请谁、出不出单子；看到结果还能改主意|Talks to the customer and decides what to look up, whom to ask and whether to prepare a slip; can change course after seeing results
+金额、期限和日期在依据里找不到时，让主管改一次|If an amount, period or date is not in the evidence, the lead rewrites once
+付款、退款和工单只出单子，客户点了按钮才办|Payments, refunds and tickets are only slips until the customer presses the button
+只看对话，判断客户是真的要办，还是在打听或说情况；不是要办就不出单子|Reads only the chat and judges whether the customer wants it done or is asking or describing; if not, no slip
+留意客户的习惯、对回答的要求和近况，更新记忆和画像|Notices habits, wishes about replies and changes in the customer's life, and updates memory and profile
+回复之后在后台概括，不占等待时间|Written in the background after the reply, so nobody waits for it
+问题要从好几个角度查证，或平台资料和公开知识要一起看|For questions that need checking from several angles, or both store documents and public knowledge
+售后情况牵涉好几笔订单、好几条规则或相互矛盾的说法，要逐项查清才能判断|For after-sales cases with several orders, several rules or conflicting accounts
+客户想挑东西、比较几款，或描述了一个用途想知道买什么|For choosing or comparing products, or finding one for a purpose
+主管和专家都能按需使用|The lead and the experts can use it when needed
+只有主管能用|Only the lead can use it
+最多 {0} 步|Up to {0} steps
+最近平均 {0}|Recent average {0}
+没有完成|Not finished
+正在处理，已经 {0}|Working, {0} so far
+最近一轮用了 {0}|The latest turn took {0}
+最近一轮没有完成|The latest turn did not finish
+还没有对话。去对话页说句话，这里会跟着亮起来|No conversation yet. Say something in the chat and this lights up
+主管思考|Lead's thinking
+每次可以同时用几件工具，最后一次必须作答|Several tools can run each time; the last time must give an answer
+{0} / {1} 次|{0} / {1} times
+模型调用|Model calls
+主管、核对员和专家加在一起，到上限就收尾|Lead, clerk and experts together; the turn wraps up at the limit
+处理时间|Time
+超过就不再发起新的调用|No new calls start after this
+{0} / {1} 秒|{0} / {1} s
+对话原文|Conversation kept
+带最近 {0} 轮，超出上限从最早的开始省略|The last {0} rounds; past the limit, the oldest go first
+习惯转为长期|Habit becomes long-term
+{0} 天内说到同一个意思|The same meaning within {0} days
+无理由退货期|No-reason return period
+签收后算起；过期仍可申请，但要等审核|Counted from delivery; later requests are possible but need review
+可选环节|Optional parts
+在 .env 的 SUPPORT_DISABLE 里关闭，重启后生效|Turn off with SUPPORT_DISABLE in .env, then restart
+请专家|Experts
+联网|Web
+画像|Profile
+处理了几轮|Turns handled
+一半的回复快于|Half of replies under
+九成的回复快于|90% of replies under
+每轮输入 token|Input tokens per turn
+其中来自缓存|From cache
+出错次数|Errors
+主线|Main line
+同时进行|At the same time
+按需请专家|Experts, if needed
+按需用工具|Tools, if needed
+回复之后|After the reply
+实时流程|Live flow
+跟着这位客户最近的一轮走，每秒更新。点一个环节看它做什么。|Follows this customer's latest turn, updated every second. Click a step to see what it does.
+运行限制|Limits
+由程序执行，模型改不了。进度条是最近一轮用了多少。|Enforced by code; the model cannot change them. Bars show how much the latest turn used.
+最近用量|Recent usage
+还没有记录。|Nothing recorded yet.
+这位客户最近 {0} 轮，只记耗时和用量，不记对话内容。|This customer's last {0} turns. Only time and usage are recorded, never the conversation.
+谁|Who
+调用次数|Calls
+平均耗时|Average time
+每次输入 token|Input tokens per call
+每次输出 token|Output tokens per call
+出错|Errors
+开|on
+关|off
+{0} 秒|{0} s
+{0} 次|{0} times
+{0} 天|{0} days
+完成|Done
 客户编号|Customer ID
 选一位演示客户，也可以输入新的编号，不是登录。每位客户只能看到自己的订单。这里是本地模拟，不会真的扣款或退款。|Pick a demo customer or type a new ID; it is not a login. Each customer only sees their own orders. This is a local simulation; no real money moves.
 {0} 岁|age {0}
@@ -107,6 +181,7 @@ token|tokens
 输入 {0} token（其中 {1} 来自缓存），输出 {2} token。|{0} input tokens ({1} from cache), {2} output tokens.
 传送带上的包裹|Parcels on a conveyor belt
 开发者视图|Developer view
+条形的左端是开始的时刻，重叠的部分在同时进行；会话标题在回复之后才做，不算在总耗时里。|Each bar starts when that step began; overlapping bars ran at the same time. The chat title is written after the reply and is not part of the total.
 资料库还是空的|The library is empty
 先停止应用，再运行下面的命令导入资料，完成后重新启动。|Stop the app, run the command below to import documents, then start it again.
 搜索规定、商品、型号或编号|Search rules, products, models or numbers
@@ -124,7 +199,7 @@ token|tokens
 换一个更短的词试试，或者直接去对话里提问。|Try a shorter word, or ask in the chat.
 最近变更|Recent changes
 人物画像|About you
-推荐商品时参考。你在对话里说到自己的情况变了，会跟着更新；点一下也能自己改|Used when recommending products. Updates when you mention a change in the chat; click one to edit it yourself
+推荐商品时参考。客户在对话里说到自己的情况变了，会跟着更新；点一下也能改|Used when recommending products. It updates when the customer mentions a change in the chat; click one to edit it
 还不知道|Not known yet
 性别|Gender
 年龄|Age

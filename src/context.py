@@ -5,11 +5,17 @@ import re
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 RECENT, OLD_CHARS, REPLY_CHARS = 10, 60, 700
+HISTORY_TOKENS = 10000
 UNKNOWN = re.compile(r'\s*[\[【][A-Z]{2,}-[^\]】\n]*[\]】]')
 
 
 def limit(name, default):
     return max(500, int(os.environ.get(name) or default))
+
+
+def history_limit():
+    """带给模型的对话原文最多多少 token。"""
+    return limit('SUPPORT_HISTORY_TOKENS', HISTORY_TOKENS)
 
 
 def estimate(text):
@@ -50,7 +56,7 @@ def history_messages(turns):
 
     出过或撤过单子的那一轮还原成“调用工具、得到结果”。只留一句“单子备好了”，模型会照着学成光说不做。
     """
-    budget, messages, kept = limit('SUPPORT_HISTORY_TOKENS', 10000), [], 0
+    budget, messages, kept = history_limit(), [], 0
     for turn in reversed(turns[-RECENT:]):
         reply = turn['reply']
         reply = reply if len(reply) <= REPLY_CHARS else reply[:REPLY_CHARS] + '……'

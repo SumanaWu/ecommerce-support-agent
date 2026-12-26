@@ -1,22 +1,8 @@
 /* 颜色变量来自 ui/theme.css，会继承进组件。 */
 .prefs { color: var(--ink); font-size: 16px; line-height: 1.6; padding-bottom: 5rem; }
 .prefs * { box-sizing: border-box; }
-button, input, textarea { font: inherit; color: inherit; }
-button { background: none; border: 0; padding: 0; cursor: pointer; }
-:focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; }
-h2 { font: 600 1.45rem/1.4 var(--title); margin: 3rem 0 .9rem; } h3 { font: 600 1.12rem/1.4 var(--title); margin: 0; }
-h3 i { font: 1rem var(--label); color: var(--muted); margin-left: .5rem; }
-p, ul, ol { margin: 0; padding: 0; } li { list-style: none; } small, .about, .empty { color: var(--muted); font-size: .88rem; }
 
-/* 一个大框，一行一项 */
-.settings { background: var(--paper); border-radius: 20px; padding: .3rem 1.6rem; }
-.row { display: grid; grid-template-columns: 40px 14rem 1fr 4.5rem; gap: 1.2rem; align-items: center; min-height: 4.4rem; padding: .85rem 0; border-bottom: 1px solid var(--mist); }
-.row:last-child { border-bottom: 0; }
-.tile { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; } .tile svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.green { background: var(--wash); color: var(--leaf-deep); } .blue { background: var(--fog); color: var(--blue); } .yellow { background: var(--butter); color: var(--honey); } .orange { background: var(--apricot); color: var(--rust); } .rose { background: var(--rose); color: var(--berry); }
-.name b { display: block; font-weight: 600; } .name span { display: block; color: var(--muted); font-size: .84rem; line-height: 1.45; }
 .control { display: flex; justify-content: flex-end; align-items: center; gap: .8rem; flex-wrap: wrap; min-width: 0; }
-.reset { color: var(--muted); font-size: .86rem; justify-self: end; } .reset:hover, .link:hover { color: var(--leaf); }
 .other { font-style: normal; font-size: .88rem; padding: .15rem .7rem; border-radius: 8px; background: var(--fog); color: var(--blue); }
 
 .switch { display: flex; align-items: center; gap: .8rem; }
@@ -47,9 +33,6 @@ p, ul, ol { margin: 0; padding: 0; } li { list-style: none; } small, .about, .em
 .chip:active { transform: scale(.95); }
 .chip[aria-pressed=true] { background: var(--wash); border-color: var(--sage); color: var(--leaf-deep); font-weight: 600; }
 
-input[type=text], input[type=number], textarea { background: var(--mist); border: 1px solid transparent; border-radius: 10px; padding: .45rem .8rem; transition: border-color .2s, background-color .2s; }
-input[type=text] { width: min(22rem, 100%); } textarea { width: 100%; resize: vertical; line-height: 1.6; display: block; }
-input:focus, textarea:focus { outline: 0; background: var(--paper); border-color: var(--sage); } ::placeholder { color: var(--muted); opacity: .8; }
 .budget { width: min(27rem, 100%); }
 .rail { position: relative; height: 26px; margin: 0 2px .5rem; } .rail::before, .rail > i { content: ""; position: absolute; top: 10px; height: 6px; border-radius: 3px; background: var(--line); left: 0; right: 0; }
 .rail > i { background: var(--sage); left: calc(var(--a) * 100%); right: calc((1 - var(--b)) * 100%); }
@@ -78,22 +61,13 @@ input:focus, textarea:focus { outline: 0; background: var(--paper); border-color
 .small-main { background: var(--blue); color: var(--paper); border-radius: 9px; padding: .28rem .85rem; font-size: .9rem; }
 .editor { margin-top: .7rem; padding-top: .7rem; border-top: 1px dashed var(--line); } .editor .chips { justify-content: flex-start; }
 .fresh { animation: arrive .6s var(--glide) both; } @keyframes arrive { from { opacity: 0; transform: translateX(-34px); } }
-.portrait { margin-top: 1rem; background-color: color-mix(in srgb, var(--rose) 60%, var(--paper)); border-radius: 20px; padding: 1.2rem 1.3rem 1.3rem; } .portrait .about { color: var(--berry); margin: .15rem 0 .8rem; }
-.portrait ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .6rem; }
-.portrait li { background: var(--paper); border-radius: 12px; box-shadow: var(--rest); display: grid; min-width: 0; } .portrait input[type=text] { width: auto; margin: .6rem; align-self: center; }
-.trait { text-align: left; align-self: start; padding: .6rem .95rem .7rem; min-width: 0; border-radius: 12px; } .trait b { display: block; font-weight: 600; font-size: .98rem; overflow-wrap: anywhere; } .trait b.none { color: var(--muted); font-weight: 400; } .trait .quote { display: block; }
-.trait:hover b { color: var(--leaf); }
 .context { margin-top: 1rem; background: var(--butter); border-radius: 20px; padding: 1.2rem 1.3rem; position: relative; } .context .reset { position: absolute; right: 1.3rem; top: 1.3rem; }
 .window { display: flex; gap: 5px; align-items: center; margin: .8rem 0 0; } .window i { width: 26px; height: 9px; border-radius: 5px; background: var(--paper); } .window i.on { background: var(--honey); } .window span { font-size: .9rem; color: var(--honey); margin-left: .6rem; }
 .facts { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .8rem; } .facts li { background: var(--paper); border-radius: 9px; padding: .22rem .75rem; font-size: .9rem; }
-.history { margin-top: 1rem; } summary { cursor: pointer; color: var(--muted); width: fit-content; } .history ol { margin-top: .5rem; }
-.history li { display: grid; grid-template-columns: 6.2rem 1fr auto; gap: .8rem; padding: .45rem 0; border-bottom: 1px solid var(--line); font-size: .93rem; } .history time { font-family: var(--label); color: var(--muted); }
-.snack { position: fixed; left: 50%; bottom: 2rem; transform: translateX(-50%); display: flex; gap: 1.2rem; align-items: center; max-width: min(34rem, 92vw); padding: .7rem 1.2rem; border-radius: 14px; background: var(--leaf-deep); color: var(--paper); z-index: 9; animation: rise .35s var(--glide) both; } .snack .link { color: var(--apricot); font-weight: 600; flex: none; }
-@keyframes rise { from { opacity: 0; transform: translate(-50%, 16px); } }
 /* 质感：变量见 ui/theme.css */
-.flow > section, .portrait, .context { background-image: var(--grain); }
-.settings, .flow > section, .portrait, .context, .card, .tile { box-shadow: var(--rest); } .snack { box-shadow: var(--lift); }
-.track, .segments, .rail::before, input[type=text], input[type=number], textarea { box-shadow: var(--sunk); }
+.flow > section, .context { background-image: var(--grain); }
+.flow > section, .context, .card { box-shadow: var(--rest); }
+.track, .segments, .rail::before { box-shadow: var(--sunk); }
 .small-main { box-shadow: var(--press); } .small-main:active { box-shadow: var(--pressed); } .chip[aria-pressed=true] { box-shadow: var(--sunk); }
 .rail input::-webkit-slider-thumb { box-shadow: var(--rest); }
 

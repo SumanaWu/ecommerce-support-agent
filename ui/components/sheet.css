@@ -1,0 +1,25 @@
+/* 设置类页面共用：大框里一行一项、彩色小图标、输入框、变更记录与撤销提示。 */
+.sheet { color: var(--ink); font-size: 16px; line-height: 1.6; }
+.sheet * { box-sizing: border-box; }
+button, input, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; }
+h2 { font: 600 1.45rem/1.4 var(--title); margin: 3rem 0 .9rem; } h3 { font: 600 1.12rem/1.4 var(--title); margin: 0; }
+h3 i { font: 1rem var(--label); color: var(--muted); margin-left: .5rem; }
+p, ul, ol { margin: 0; padding: 0; } li { list-style: none; } small, .about, .empty { color: var(--muted); font-size: .88rem; }
+/* 一个大框，一行一项 */
+.settings { background: var(--paper); border-radius: 20px; padding: .3rem 1.6rem; }
+.row { display: grid; grid-template-columns: 40px 14rem 1fr 4.5rem; gap: 1.2rem; align-items: center; min-height: 4.4rem; padding: .85rem 0; border-bottom: 1px solid var(--mist); }
+.row:last-child { border-bottom: 0; }
+.tile { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; } .tile svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.green { background: var(--wash); color: var(--leaf-deep); } .blue { background: var(--fog); color: var(--blue); } .yellow { background: var(--butter); color: var(--honey); } .orange { background: var(--apricot); color: var(--rust); } .rose { background: var(--rose); color: var(--berry); }
+.name b { display: block; font-weight: 600; } .name span { display: block; color: var(--muted); font-size: .84rem; line-height: 1.45; }
+.reset { color: var(--muted); font-size: .86rem; justify-self: end; } .reset:hover, .link:hover { color: var(--leaf); }
+input[type=text], input[type=number], textarea { background: var(--mist); border: 1px solid transparent; border-radius: 10px; padding: .45rem .8rem; transition: border-color .2s, background-color .2s; }
+input[type=text] { width: min(22rem, 100%); } textarea { width: 100%; resize: vertical; line-height: 1.6; display: block; }
+input:focus, textarea:focus { outline: 0; background: var(--paper); border-color: var(--sage); } ::placeholder { color: var(--muted); opacity: .8; }
+.history { margin-top: 1rem; } summary { cursor: pointer; color: var(--muted); width: fit-content; } .history ol { margin-top: .5rem; }
+.history li { display: grid; grid-template-columns: 6.2rem 1fr auto; gap: .8rem; padding: .45rem 0; border-bottom: 1px solid var(--line); font-size: .93rem; } .history time { font-family: var(--label); color: var(--muted); }
+.snack { position: fixed; left: 50%; bottom: 2rem; transform: translateX(-50%); display: flex; gap: 1.2rem; align-items: center; max-width: min(34rem, 92vw); padding: .7rem 1.2rem; border-radius: 14px; background: var(--leaf-deep); color: var(--paper); z-index: 9; animation: rise .35s var(--glide) both; } .snack .link { color: var(--apricot); font-weight: 600; flex: none; }
+@keyframes rise { from { opacity: 0; transform: translate(-50%, 16px); } }
+.settings, .tile { box-shadow: var(--rest); } .snack { box-shadow: var(--lift); } input[type=text], input[type=number], textarea { box-shadow: var(--sunk); }

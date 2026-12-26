@@ -7,7 +7,7 @@ from qdrant_client import QdrantClient
 
 os.environ['SUPPORT_DATA_DIR'] = tempfile.mkdtemp()  # 导入时就会建库，先指到临时目录，不碰真实数据
 
-from src import tools
+from src import telemetry, tools
 from src.backend.db import get_engine, get_session_factory
 from src.backend.seed import ORDERS, seed
 from src.knowledge import KnowledgeStore
@@ -23,7 +23,9 @@ def team(monkeypatch):
     """离线测试不碰真实模型。"""
     import streamlit as st
     st.cache_resource.clear()
+    st.cache_data.clear()
     monkeypatch.delenv('SUPPORT_DISABLE', raising=False)
+    telemetry.latest.clear()
     team = Team()
     for module in ('runner', 'memory_agent', 'title', 'clerk'):
         monkeypatch.setattr(f'src.agents.{module}.get_llm', lambda: Model(team))
