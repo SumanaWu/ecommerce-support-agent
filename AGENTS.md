@@ -4,7 +4,7 @@
 
 ## 项目
 
-本地运行的电商客服多 Agent 应用：Python 3.11、LangGraph、Streamlit、FastAPI、SQLite、Qdrant，模型用 DeepSeek（默认 `deepseek-flash`）。订单、客户和资金都是样例数据。
+本地运行的电商客服多 Agent 应用：Python 3.11、LangGraph、Streamlit、FastAPI、SQLite、Qdrant，模型用 DeepSeek（默认 `deepseek-flash`）。订单、客户和资金都是样例数据。客户只用中文或英文提问，也可能混着说；资料同样只有中英文。
 
 ## 命令
 
@@ -33,7 +33,8 @@ python -m scripts.ingest_knowledge --root ./knowledge   # 改了 knowledge/ 后�
 - **Agent 灵活协作。** 由主控根据进展决定调用谁、并行还是先后；新增 Agent 或工具只登记一处。
 - **不为通过测试而改提示词。** 提示词只写角色、边界和普遍适用的原则，不出现具体订单号、商品名或题库里的句子。答错时先查数据是否清楚、工具说明是否准确、流程是否合理。
 - **程序负责硬边界。** 订单归属、金额、退款资格、去重，以及“点按钮才执行”，都由代码和数据库决定，不交给模型。
-- **快。** 能并行就并行，能少调用一次模型就少一次；改动后对比耗时和 token。
+- **快。** 平均 1～1.5 秒答完，这是目标。能并行就并行，能少调用一次模型就少一次；改动后对比耗时和 token。
+- **不为复杂而复杂。** 每个 Agent、环节和界面元素都要有测得出的收益，没有就去掉。
 
 ## 记忆的三个概念
 
@@ -69,6 +70,7 @@ python -m scripts.ingest_knowledge --root ./knowledge   # 改了 knowledge/ 后�
 - 作者和提交者只有仓库所有者，**不加 `Co-Authored-By` 或任何工具署名**。
 - 提交标题用英文祈使句，说明做了什么。
 - 行为变了，同步更新中英文 README 和使用说明。
+- **每完成一个大计划（`PLAN.md`），收尾时把相关文档全部更新一遍再推送：** 中英文 README、使用说明、`IMPROVE.md`、深挖文档、`eval/results/`，规矩有变时还有本文件。文档没更新完，计划不算完成。
 - 对用户用中文回复，说人话，简洁。
 
 ## 边界
