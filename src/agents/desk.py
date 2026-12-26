@@ -5,11 +5,13 @@
 from dataclasses import dataclass, field
 from datetime import date
 import logging
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
 from src import slips, telemetry, tools, web
+from src.customers import get_customers
 from src.errors import ServiceError
 from src.knowledge import get_knowledge
 from src.payment_methods import PAYMENT_METHODS
@@ -25,6 +27,7 @@ class Desk:
     session_id: str
     request_id: str
     root: str
+    said: str = ''  # 客户在这次会话里说过的话，核对“他决定要办”时用
     sources: dict = field(default_factory=dict)
 
     @property
@@ -76,11 +79,12 @@ class browse_products(BaseModel):
 
 class search_web(BaseModel):
     """联网搜索公开信息，此刻的实时情况、一般常识、选购知识和法规都查得到。客户问的公开信息平台资料里没有时，先用它查过，再说有没有。平台自己的规则、商品参数、价格和订单不在网上，不用它查。"""
-    query: str = Field(min_length=2, max_length=128, description='能直接搜索的独立问题，不带客户姓名、订单号和联系方式')
+    query: str = Field(min_length=2, max_length=128, description='能直接搜索的独立问题，不带客户的姓名、个人情况、订单号和联系方式')
 
 
 class draft_slip(BaseModel):
     """客户说了要办就出单子给他点按钮，不必等他说全。他在问能不能、该怎么办、有哪些办法时还没有决定，先回答，不出单子。出单子不等于办成，客户点了按钮才会执行；不符合条件时会告诉你原因。"""
+    decision: str = Field(max_length=300, description='客户在对话里说出“要办这件事”的那句原话，逐字照抄，不翻译不改写。问能不能办、怎么办、该不该办，说条件或只是抱怨，都不是决定；找不到这样一句话，就不要出单子')
     kind: Literal['payment', 'refund', 'ticket'] = Field(description='payment 付款；refund 申请退款；ticket 登记人工工单')
     order_ids: list[int] = Field(default_factory=list, max_length=20, description='客户点名要办的订单，每笔一张，订单号要和他说的那件商品对得上。他想退款但没点名时留空：屏幕上会出一张列好可退订单的单子由他勾选，这就是在问他要退哪几笔，不用另外再问，也不要替他全选。工单留空')
     reason: str = Field('', max_length=300, description='退款原因或工单要说明的事，用客户的意思概括')
@@ -110,12 +114,15 @@ def _browse(desk, args):
 
 
 def _web(desk, args):
-    if web.private(args.query, [o['order_id'] for o in tools.orders(desk.user_id)]):
+    if web.private(args.query, [o['order_id'] for o in tools.orders(desk.user_id)], get_customers(desk.root).profile(desk.user_id).get('name', '')):
         raise ValueError('搜索内容带有客户信息，没有发送。换成不带订单号和联系方式的问题。')
     return desk.show(web.search_web(args.query)) or '网上没有找到相关内容。'
 
 
 def _draft(desk, args):
+    plainly = lambda text: re.sub(r'[\W_]+', '', text).lower()
+    if not plainly(args.decision) or plainly(args.decision) not in plainly(desk.said):
+        raise ValueError('没有出单子：对话里找不到客户说要办的这句原话。先回答他的问题')
     if args.kind == 'payment' and not args.order_ids:
         raise ValueError('没有说明付哪一笔')
     lines, failed = [], 0

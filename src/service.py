@@ -158,7 +158,14 @@ class SupportService:
             'after': '；'.join('现在：' + outcome(s) for s in t['slips']),
             'acts': [{'name': s['tool'], 'args': s['input'], 'result': s['output']} for s in t.get('steps') or [] if s['ok'] and s['tool'] in TOOLS and TOOLS[s['tool']].settles]} for t in done]
         history, earlier = history_messages(plainly)
+        mine = {o['order_id'] for o in tools.orders(user_id)}
+
+        def about(turn):
+            """这一轮谈到的订单：客户自己写出的编号、单子和卡片。整张清单不算谈到哪一笔。"""
+            cards = [c['order_id'] for c in turn.get('order_cards') or []]
+            return [i for i in [*map(int, re.findall(r'\d+', turn['user'])), *(s['order_id'] for s in turn['slips']), *(cards if len(cards) <= 3 else [])] if i in mine]
         return {'history': history, 'earlier': earlier, 'turns': len(done), 'recent': sum(m.type == 'human' for m in history),
+            'talked': list(dict.fromkeys(i for t in done for i in about(t))),
             'orders': list(dict.fromkeys(i for t in reversed(done) for i in [*(s['order_id'] for s in t['slips'] if s['order_id']), *(c['order_id'] for c in t.get('order_cards') or [])])),
             'slips': [s for t in done for s in t['slips'] if s['kind'] != 'choose']}
 
@@ -224,7 +231,7 @@ class SupportService:
             if not self.graph.get_state(config).values:
                 known = self.context(user_id, session_id)
                 value = {'user_id': user_id, 'session_id': session_id, 'request_id': request_id, 'root': self.root, 'message': message, 'event': event,
-                    'language': self._reply_language(user_id, session_id, language), 'history': known['history'], 'earlier': known['earlier'], 'preferences': lead.wishes(self.store.settings(user_id), self.store.session_wishes(user_id, session_id))}
+                    'language': self._reply_language(user_id, session_id, language), 'history': known['history'], 'earlier': known['earlier'], 'talked': known['talked'], 'preferences': lead.wishes(self.store.settings(user_id), self.store.session_wishes(user_id, session_id))}
             response = self.graph.invoke(value, config, durability='sync')['response']
             outcome = 'completed'
             self._save(user_id, request_id, {**response, 'tokens': run.tokens()})

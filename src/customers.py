@@ -1,6 +1,7 @@
 """人物画像：客户是什么样的人，只供推荐商品时参考。单独存一个库；记忆 Agent 从对话里听到变化就改，每次改动都能查、能撤销。"""
 import json
 import sqlite3
+from collections import Counter
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
@@ -99,6 +100,33 @@ class CustomerStore:
             if not row:
                 raise ValueError('没有可以撤销的变更')
             self._write(db, user_id, row['trait'], json.loads(row['before']), 'undo')
+
+
+def portrait(profile, habits):
+    """画像一行、习惯几行。姓名用不上，不写。"""
+    line = '；'.join(f'{TRAITS[k]}：{profile[k]}' for k in TRAITS if k in profile)
+    return '\n'.join(filter(None, (line and '- ' + line, habits)))
+
+
+def habits(orders, products, today=None):
+    """从订单算出购物习惯，写成几行给模型看。越近的买得越算数，两个月减半；取消的不算买过。"""
+    today, bought = today or date.today(), [o for o in orders if o['order_status'] != 'cancelled']
+    if not bought:
+        return ''
+    ago = lambda o: (today - date.fromisoformat(o['order_date'])).days
+    label = lambda o: (products.get(o['item']) or {}).get('name') or o['item']
+    kinds, same = {}, Counter(map(label, bought))
+    for o in bought:
+        kinds.setdefault((products.get(o['item']) or {}).get('category') or o['item'], []).append(ago(o))
+    ranked = sorted(kinds.items(), key=lambda k: -sum(.5 ** (days / 60) for days in k[1]))[:6]
+    amounts = sorted(float(o['amount']) for o in bought)
+    lines = ['近来买得多的品类：' + '、'.join(f'{name}（{len(days)} 次，最近 {min(days)} 天前）' for name, days in ranked),
+        f'单笔一般花 {amounts[len(amounts) // 2]:.2f}，最高 {amounts[-1]:.2f}，近 90 天下单 {sum(ago(o) <= 90 for o in bought)} 笔']
+    if again := [f'{name}（{times} 次）' for name, times in same.items() if times > 1]:
+        lines.append('同一款买过不止一次：' + '、'.join(again))
+    if returned := [f"{label(o)}（{o['refund_reason'] or '没写原因'}）" for o in bought if o['refund_status'] != 'none']:
+        lines.append('申请过退款的：' + '、'.join(returned))
+    return '\n'.join('- ' + line for line in lines)
 
 
 @lru_cache(maxsize=4)

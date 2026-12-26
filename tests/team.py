@@ -2,6 +2,7 @@
 from collections import defaultdict, deque
 from itertools import count
 import json
+import re
 
 from langchain_core.messages import AIMessage, AIMessageChunk
 
@@ -17,6 +18,7 @@ def call(name, /, **args):
 
 
 def slip(kind, *order_ids, **args):
+    """没写 decision 时，由假模型照抄客户刚说的话。"""
     return call('draft_slip', kind=kind, order_ids=list(order_ids), **args)
 
 
@@ -63,6 +65,9 @@ class Model:
         if isinstance(line, Exception):
             raise line
         parts = line if isinstance(line, (tuple, list)) else (line,)
+        for part in parts:
+            if isinstance(part, dict) and part['name'] == 'draft_slip':
+                part['args'].setdefault('decision', re.search(r'(?:客户说：|不是客户说的话）)(.*?)\n\n（用', [m for m in messages if m.type == 'human'][-1].content, re.S)[1])
         return AIMessage(content=''.join(p for p in parts if isinstance(p, str)), tool_calls=[p for p in parts if isinstance(p, dict)],
             usage_metadata={'input_tokens': 100, 'output_tokens': 10, 'total_tokens': 110, 'input_token_details': {'cache_read': 60}})
 

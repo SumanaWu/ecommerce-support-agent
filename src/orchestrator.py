@@ -14,8 +14,9 @@ from src import slips, telemetry, tools
 from src.agents import lead
 from src.agents.desk import TOOLS, Desk, use
 from src.agents.runner import WRAP_UP, consult, notify, specs, think
-from src.agents.team import EXPERTS
+from src.agents.team import EXPERTS, enabled
 from src.context import plain, references
+from src.customers import get_customers, habits, portrait
 from src.errors import ServiceError
 from src.llm import as_text
 from src.verify import unsupported
@@ -34,6 +35,8 @@ class State(TypedDict, total=False):
     event: str
     history: list
     earlier: list
+    talked: list
+    said: str
     preferences: str
     language: str
     briefing: str
@@ -50,7 +53,7 @@ class State(TypedDict, total=False):
 
 
 def desk_of(state):
-    return Desk(state['user_id'], state['session_id'], state['request_id'], state['root'])
+    return Desk(state['user_id'], state['session_id'], state['request_id'], state['root'], state.get('said', ''))
 
 
 def known(state):
@@ -71,9 +74,11 @@ def gather(state):
     except (ValueError, ServiceError) as exc:
         note = str(exc)
     waiting = [s for s in slips.listed(state['user_id'], state['session_id']) if s['status'] == 'open']
-    briefing = lead.facts(orders, products, waiting, state.get('earlier') or [], owned, found, note)
+    person = portrait(get_customers(state['root']).profile(state['user_id']), habits(orders, products)) if enabled('profile') else ''
+    briefing = lead.facts(orders, products, waiting, state.get('talked') or [], state.get('earlier') or [], owned, found, note, person)
+    said = '\n'.join([*(str(m.content) for m in state.get('history') or [] if m.type == 'human'), *(state.get('earlier') or []), state.get('event', ''), state['message']])
     messages = [lead.system(desk.library), *(state.get('history') or []), lead.ask(state['message'], briefing, state.get('preferences', ''), state['language'], state.get('event', ''))]
-    return {'briefing': briefing, 'messages': messages, 'sources': desk.sources, 'steps': [], 'rounds': 0}
+    return {'briefing': briefing, 'messages': messages, 'sources': desk.sources, 'steps': [], 'rounds': 0, 'said': said}
 
 
 def think_step(state):
@@ -100,7 +105,7 @@ def think_step(state):
 
 def after_thinking(state):
     if state['calls']:
-        shared = {k: state[k] for k in ('user_id', 'session_id', 'request_id', 'root', 'briefing')}
+        shared = {k: state[k] for k in ('user_id', 'session_id', 'request_id', 'root', 'briefing', 'said')}
         return [Send('act', {**shared, 'call': call}) for call in state['calls']]
     return 'check'
 
@@ -151,7 +156,10 @@ def finish(state):
     sources = known(state)
     text, used = references(text, sources)
     rows = {o['order_id']: o for o in tools.orders(state['user_id'])}
-    return {'response': {'status': 'completed', 'reply': text, 'order_cards': [rows[i] for i in wanted if i in rows], 'suggestions': suggestions,
+    wanted = list(rows) if lead.EVERY in wanted else wanted
+    # 联网查过、回答里却一处没标的，单独列出来，让客户知道查过什么。
+    looked = [s for i, s in state['sources'].items() if s['kind'] == 'web'] if not any(sources[i]['kind'] == 'web' for i in used) else []
+    return {'response': {'status': 'completed', 'reply': text, 'order_cards': [rows[i] for i in wanted if i in rows], 'looked': looked[:5], 'suggestions': suggestions,
         'sources': [sources[i] for i in used], 'steps': state['steps']}}
 
 

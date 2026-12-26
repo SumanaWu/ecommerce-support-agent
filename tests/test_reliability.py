@@ -112,7 +112,7 @@ def test_web_results_get_stable_numbers_and_one_retry(monkeypatch):
 
 def test_private_queries_are_recognised():
     assert all(web.private(q, [1002]) for q in ('1002到哪了', 'a@b.com', '电话13800001111'))
-    assert not web.private('2026年耳机怎么选，1000元以内', [1002])
+    assert not web.private('2026年耳机怎么选，1000元以内', [1002], '陈嘉宁') and web.private('陈嘉宁适合什么耳机', [], '陈嘉宁')
 
 
 def test_amounts_periods_and_dates_must_come_from_the_facts():

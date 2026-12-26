@@ -173,3 +173,31 @@ def test_unfinished_tags_and_numbers_stay_hidden_while_writing(svc, team):
 def test_reply_tags_are_split_even_when_malformed():
     assert lead.split('好。\n<orders>1001，1002') == ('好。', [1001, 1002], [])
     assert lead.split('好。</next>\n<next>- 甲\n- 乙\n- 丙</next>') == ('好。', [], ['甲', '乙'])
+
+
+def test_a_slip_needs_the_words_in_which_the_customer_decided(svc, team):
+    team.says('lead', slip('refund', 1001, decision='帮我退了'), '可以申请，要退的话跟我说一声。')
+    turn = svc.chat(ME, HERE, '1001 能退款吗？')
+    assert turn['slips'] == [] and turn['reply'] == '可以申请，要退的话跟我说一声。'
+    assert '找不到客户说要办的这句原话' in team.prompts('lead')[-1]
+    team.says('lead', ('备好了。', slip('refund', 1001, decision='那就退了吧')))
+    assert svc.chat(ME, HERE, '那就，退了吧')['slips'][0]['order_id'] == 1001
+
+
+def test_facts_carry_counts_the_order_of_topics_and_the_person(svc, team, monkeypatch):
+    team.says('lead', '在路上。\n<orders>1002</orders>')
+    svc.chat(ME, HERE, '1002 到哪了')
+    svc.chat(ME, HERE, '1001 呢')
+    svc.chat(ME, HERE, '我问的第一笔多少钱')
+    sent = team.prompts('lead')[-1]
+    assert '共 7 笔' in sent and '先谈的在前）：1002、1001' in sent
+    assert '他是什么样的人' in sent and '杭州' in sent and svc.customers.profile(ME)['name'] not in sent
+    monkeypatch.setenv('SUPPORT_DISABLE', 'profile')
+    svc.chat(ME, HERE, '好')
+    assert '他是什么样的人' not in team.prompts('lead')[-1]
+
+
+def test_all_orders_can_be_shown_without_listing_numbers(svc, team):
+    team.says('lead', '一共 7 笔。\n<orders>all</orders>')
+    turn = svc.chat(ME, HERE, '列出我的订单')
+    assert len(turn['order_cards']) == 7 and turn['reply'] == '一共 7 笔。'
