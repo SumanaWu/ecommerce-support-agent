@@ -1,16 +1,9 @@
 // 数据全部以文本节点写入页面；只有图标是本项目自带的 SVG。
-const el = (tag, cls, ...children) => {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  node.append(...children.filter((c) => c !== null && c !== undefined));
-  return node;
-};
 const svg = (view, body, cls, size) => {
   const box = document.createElement('template');
   box.innerHTML = `<svg class="${cls}" viewBox="${view}" width="${size}" height="${size}" aria-hidden="true">${body}</svg>`;
   return box.content.firstChild;
 };
-const fill = (text, ...values) => values.reduce((out, v, i) => out.replace(`{${i}}`, v), text);
 
 // 命中词高亮：按文本切分，不拼接 HTML。
 function highlight(text, words) {
