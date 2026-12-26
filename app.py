@@ -38,7 +38,7 @@ with st.sidebar:
         st.error(tr(str(exc)))
         st.stop()
     who = svc.customers.profile(user_id)
-    if line := [say('{0} 岁', who[k]) if k == 'age' else say(who[k]) for k in ('identity', 'age', 'region') if k in who]:
+    if line := [say('{0} 岁', who[k]) if k == 'age' else say(who[k]) for k in ('identity', 'gender', 'age', 'region') if k in who]:
         draw(tag('p', ' · '.join(line), cls='who'))
     key = 'session_' + user_id
     session_id = st.session_state.setdefault(key, svc.store.current_session(user_id))

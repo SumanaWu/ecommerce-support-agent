@@ -192,6 +192,9 @@ button:active:not(:disabled) { transform: scale(.98); }
 .steps em { display: block; font-style: normal; color: var(--muted); font-size: .84rem; }
 
 /* 空会话：传送带 */
+/* 有聊天框的页面一打开就会自动滚到底，首页的标题会被顶走。首页改由内容区自己滚动，从顶部开始 */
+[data-testid="stAppScrollToBottomContainer"]:has(.hello) { overflow: hidden; }
+[data-testid="stAppScrollToBottomContainer"]:has(.hello) > [data-testid="stMainBlockContainer"] { flex: 0 1 auto; min-height: 0; overflow-y: auto; max-width: none; padding-inline: max(1rem, calc((100% - 800px) / 2)); padding-bottom: 1.5rem; }
 .hello h1 { font-size: 2.05rem; padding: 0; margin: 0 0 .35rem; } .hello p { color: var(--muted); margin: 0; }
 .belt { display: block; width: 100%; height: auto; margin: .9rem 0 1.2rem; }
 .belt .moving { animation: convey 46s linear infinite; }
@@ -259,6 +262,12 @@ button:active:not(:disabled) { transform: scale(.98); }
 .shelf .tile, [data-testid="stChatMessage"] > img { box-shadow: var(--rest); }
 [data-testid="stTooltipContent"], [data-testid="stPopoverBody"] { box-shadow: var(--lift); }
 
+/* 窗口偏矮时首页排紧一些，六张卡片一屏看全 */
+@media (max-height: 800px) and (min-width: 701px) {
+  [data-testid="stAppScrollToBottomContainer"]:has(.hello) > [data-testid="stMainBlockContainer"] { padding-top: 4.4rem; padding-bottom: 1rem; }
+  .belt { margin: .5rem 0 .3rem; } .shelf { padding: .55rem .85rem .75rem; } .shelf .tile { width: 46px; height: 46px; }
+  [class*="st-key-try_"] button { min-height: 2.35rem; padding-block: .3rem; }
+}
 @media (max-width: 700px) {
   [data-testid="stMainBlockContainer"] { padding-left: 1rem; padding-right: 1rem; }
   [data-testid="stChatMessage"] { gap: .5rem; } [data-testid="stChatMessage"] > img { width: 36px; height: 36px; }
