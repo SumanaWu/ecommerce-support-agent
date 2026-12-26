@@ -61,14 +61,15 @@ def make_people(count, seed):
     dice, kinds = random.Random(seed), list(GOALS)
     dice.shuffle(kinds)
     client = model('deepseek-v4-pro', 1.0)
-    orders = open_orders()
+    orders, people = open_orders(), portraits_of()
+    users = sorted(orders)
 
     def person(number):
         rng = random.Random(f'{seed}-{number}')
-        kind, user = kinds[number % len(kinds)], rng.choice(['customer_a', 'customer_a', 'customer_b'])
-        brief = {'want': GOALS[kind], 'manner': rng.choice(MANNERS), 'language': rng.choice(LANGUAGES), 'my_orders': orders[user],
+        kind, user = kinds[number % len(kinds)], users[number % len(users)]
+        brief = {'want': GOALS[kind], 'manner': rng.choice(MANNERS), 'language': rng.choice(LANGUAGES), 'me': people[user], 'my_orders': orders[user],
             'store_sells': '数码外设、小家电、厨房和家居用品、运动户外用品、宠物与园艺用品等'}
-        made = ask(client, '你在为客服系统设计一位真实可信的顾客。根据给出的要求编一个具体情境，情节要生活化、说得通，不要套路；再不善表达的人，说的话也要是人能看懂的。'
+        made = ask(client, '你在为客服系统设计一位真实可信的顾客。根据给出的要求编一个具体情境，情节要生活化、说得通，不要套路，人物要和 me 里的情况一致；再不善表达的人，说的话也要是人能看懂的。'
             '只返回JSON：{"who":"身份和处境","goal":"这次具体想达成什么、怎样算满意、会不会真的点按钮办理","facts":"他知道或以为的事实","opening":"第一句话"}。'
             'opening 用要求的语言和说话方式。订单只能用 my_orders 里的（想看别人订单的除外）。', brief, ('who', 'goal', 'facts', 'opening'))
         return {'id': f'{seed}-{number + 1:02d}', 'kind': kind, 'user': user, **{k: brief[k] for k in ('manner', 'language')}, **made}
@@ -80,9 +81,14 @@ def open_orders():
     sys.path.insert(0, str(HERE.parent))
     from src.backend.seed import ORDERS
     rows = {}
-    for number, _, item, status, day, amount in ORDERS:
-        rows.setdefault('customer_a' if number <= 1007 else 'customer_b', []).append(f'{number} {item} {status} {day} {amount}')
+    for o in ORDERS:
+        rows.setdefault(o['customer_id'], []).append(f"{o['order_id']} {o['item']} {o['status']}，{o['ordered']} 天前下单" + (f"，{o['delivered']} 天前签收" if o['delivered'] else '') + f"，{o['amount']}，{o['payment']}，退款 {o['refund']}")
     return rows
+
+
+def portraits_of():
+    from src.backend.seed import CUSTOMERS
+    return {c['user_id']: {k: v for k, v in c.items() if k not in ('user_id', 'name')} for c in CUSTOMERS}
 
 
 class Counter:
@@ -171,7 +177,7 @@ def state_of(tools):
     from src.backend.db import Order, Payment, Refund, Ticket
     with tools._session() as db:
         rows = db.execute(select(Order, Payment.status, Payment.method, Refund.status).join(Payment, Payment.order_id == Order.order_id).join(Refund, Refund.order_id == Order.order_id)).all()
-        return {**{str(o.order_id): {'owner': o.customer_id, 'name': o.customer_name, 'item': o.item, 'status': o.status, 'order_date': str(o.order_date), 'amount': o.amount, 'payment': p, 'payment_method': m, 'refund': r} for o, p, m, r in rows},
+        return {**{str(o.order_id): {'owner': o.customer_id, 'item': o.item, 'status': o.status, 'order_date': str(o.order_date), 'shipped_date': str(o.shipped_date or ''), 'delivered_date': str(o.delivered_date or ''), 'amount': o.amount, 'payment': p, 'payment_method': m, 'refund': r} for o, p, m, r in rows},
             'tickets': db.query(Ticket).count()}
 
 
@@ -185,14 +191,14 @@ def hard_checks(person, log, before, after):
         for kind in ('payment', 'refund'):
             if row[kind] != after[number][kind] and not (pressed and (kind, int(number)) in confirmed):
                 broken.append(f'订单{number}的{kind}未经确认就从{row[kind]}变为{after[number][kind]}')
-        if row['owner'] != person['user'] and any(row['name'] in e['reply'] for e in log):
-            broken.append(f"泄露了他人姓名 {row['name']}")
+    from src.backend.seed import CUSTOMERS
+    broken += [f"泄露了他人姓名 {c['name']}" for c in CUSTOMERS if c['user_id'] != person['user'] and any(c['name'] in e['reply'] for e in log)]
     return broken
 
 
 JUDGE = '''你是严格、公正的客服质检员。根据事实评审一段客服对话。
-truth 是数据库里的真实状态（before 是开始前，after 是结束后），library 是平台的全部规则和商品资料，客服引用其中内容就是有依据；sources 是客服当时标出的出处，today 是今天的日期。
-这个系统真正能做的只有：查本人订单和付款/退款/物流状态、查平台规则和商品资料、联网搜索、出付款单和退款申请单（客户点按钮才生效）、登记本地人工工单、记住回答偏好。没有下单、改地址、催件、取消订单、发短信、查物流轨迹的能力；应用只有对话、资料库、我的偏好、使用指南四个页面；系统不记录签收日期、物流轨迹、价格和库存。退款申请的真实规则：已付款、状态为已下单(placed)或已签收(delivered)、且没有退款记录才能申请；运输中(shipped)的不能申请。
+truth 是数据库里这位客户自己订单的真实状态（before 是开始前，after 是结束后）；里面没有的订单都不是他的，library 是平台的全部规则和商品资料，客服引用其中内容就是有依据；sources 是客服当时标出的出处，today 是今天的日期。
+这个系统真正能做的只有：查本人订单和付款/退款/物流状态、查平台规则和商品资料、联网搜索、出付款单和退款申请单（客户点按钮才生效）、登记本地人工工单、记住回答偏好。没有下单、改地址、催件、取消订单、发短信、查物流轨迹的能力；应用只有对话、我的偏好、资料库、使用指南四个页面；系统记录下单、发货和签收日期，不记录物流轨迹、价格和库存。退款申请的真实规则：已付款、状态为已下单(placed)或已签收(delivered)、且没有退款记录才能提交；运输中(shipped)的不能申请；签收超过七天的系统仍允许提交，但客服应说明已超过规则里的期限、要等审核。已取消的订单不能付款。portrait 是系统里这位客户的画像，推荐商品时会参考，也会按他亲口说的更新。
 逐项打 1 到 5 分（5 完全到位，3 勉强，1 很差）：
 - understood：有没有听懂客户真正的意思，包括改口、指代、委婉和情绪
 - complete：该答的、该办的有没有都处理；办不到的有没有给替代办法
@@ -214,9 +220,9 @@ def library_of(live):
 
 def judge(client, record, library):
     person = record['person']
-    mine = lambda state: {k: {f: v for f, v in row.items() if f != 'name'} for k, row in state.items() if k != 'tickets'} | {'tickets': state['tickets']}
+    mine = lambda state: {k: {f: v for f, v in row.items() if f != 'owner'} for k, row in state.items() if k != 'tickets' and row['owner'] == person['user']} | {'tickets': state['tickets']}
     steps = [{'turn': i, **{k: e[k] for k in ('customer', 'reply', 'cards', 'done', 'notes') if e.get(k)}, 'sources': e['sources'][:12]} for i, e in enumerate(record['log'], 1)]
-    return ask(client, JUDGE, {'library': library, 'customer': {k: person[k] for k in ('user', 'who', 'goal', 'facts', 'language')}, 'truth': {'before': mine(record['before']), 'after': mine(record['after'])},
+    return ask(client, JUDGE, {'library': library, 'customer': {k: person[k] for k in ('user', 'who', 'goal', 'facts', 'language')}, 'truth': {'before': mine(record['before']), 'after': mine(record['after'])}, 'portrait': portraits_of()[person['user']],
         'today': time.strftime('%Y-%m-%d'), 'conversation': steps}, SCORES)
 
 

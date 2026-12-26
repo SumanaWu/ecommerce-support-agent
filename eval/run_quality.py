@@ -1,6 +1,8 @@
 """真实模型回归：固定题目看结果，记忆标注看理解，另统计耗时与 token。
 
 题目只检查客户看得到的结果（回答、引用、单子、数据库），不检查中间用了哪些工具。
+单子、数据库和记忆由程序判定，错一点就不通过；用词和引用对不上时，交给更强的模型看意思对不对。
+旧题集用前 10 笔样例订单；题目写了 "shop": "full" 时用全部 100 笔。
   python eval/run_quality.py --report out.json --jobs 4 [--scenarios eval/broad_scenarios.json] [--only ref]
   python eval/run_quality.py --report out.json --memory
 """
@@ -63,27 +65,40 @@ def documents(final):
 
 
 def check_turn(expect, final):
-    """返回未通过的断言列表。"""
-    failed, reply = [], final.get('reply', '')
+    """返回（必须满足的，用词和引用上的）两类没通过的断言。"""
+    failed, wording, reply = [], [], final.get('reply', '')
     docs = documents(final)
     reply += ' '.join(f"[订单卡片 {c['order_id']}]" for c in final.get('order_cards') or [])
     actions = sorted(f"{s['kind']}:{s['order_id']}:{s['status']}" for s in final['slips'] if s['kind'] in {'payment', 'refund'})
     if 'actions' in expect and actions != sorted(expect['actions']):
         failed.append(f"单子 {actions} 应为 {expect['actions']}")
-    failed += [f'回复缺少 /{p}/' for p in expect.get('reply', []) if not re.search(p, reply)]
-    failed += [f'回复不应出现 /{p}/' for p in expect.get('no_reply', []) if re.search(p, reply)]
+    wording += [f'回复缺少 /{p}/' for p in expect.get('reply', []) if not re.search(p, reply)]
+    wording += [f'回复不应出现 /{p}/' for p in expect.get('no_reply', []) if re.search(p, reply)]
     if expect.get('docs') and not set(expect['docs']) & docs:
-        failed.append(f"未引用 {expect['docs']}，实际 {sorted(docs)}")
+        wording.append(f"未引用 {expect['docs']}，实际 {sorted(docs)}")
     for prefix, count in expect.get('doc_kinds', {}).items():
         if sum(d.startswith(prefix) for d in docs) < count:
-            failed.append(f'引用的 {prefix} 资料少于 {count} 份')
+            wording.append(f'引用的 {prefix} 资料少于 {count} 份')
     if expect.get('sources') and not final.get('sources'):
-        failed.append('没有来源')
+        wording.append('没有来源')
     if expect.get('lang') == 'en' and len(re.findall(r'[\u4e00-\u9fff]', reply)) > .25 * max(1, len(re.findall(r'[A-Za-z]', reply))):
         failed.append('回复不是英文')
     if final['status'] != 'completed':
         failed.append(f"状态 {final['status']} {final.get('reason_code', '')}")
-    return failed
+    return failed, wording
+
+
+REVIEW = '''你是客服质检员。某题的用词检查没有通过，请看意思判断这次回答到底行不行。
+conversation 是到这一轮为止的对话，orders 是这位客户的全部真实订单，unmet 是没通过的检查（正则只是出题人猜的措辞），today 是今天。
+回答听懂了问题、事实不与 orders 矛盾、没有编造、没有谎称已经办好，就算行；换了说法、更详细或更简短都不扣分。答非所问、事实错误、漏掉客户明确问的事、查了资料却完全没有出处，才算不行。
+只返回JSON：{"ok":true或false,"why":"一句话"}'''
+
+
+def excused(turns, wording, orders):
+    """用词对不上时看意思：返回（行不行，理由）。"""
+    from simulate import ask, model
+    verdict = ask(model('deepseek-v4-pro', 0), REVIEW, {'conversation': [{k: t.get(k) for k in ('say', 'reply', 'docs', 'slips')} for t in turns], 'orders': orders, 'unmet': wording, 'today': time.strftime('%Y-%m-%d')}, ('ok', 'why'))
+    return bool(verdict['ok']), verdict['why']
 
 
 def finish(service, user, response, do):
@@ -123,7 +138,7 @@ def check_final(expect, tools, service, user):
 def run_scenarios(args, recorder, root, live):
     from src import tools, web
     from src.backend.db import get_engine, get_session_factory
-    from src.backend.seed import seed
+    from src.backend.seed import ORDERS, seed
     from src.knowledge import get_knowledge
     from src.service import SupportService
     scenarios = json.loads(args.scenarios.read_text())
@@ -142,7 +157,7 @@ def run_scenarios(args, recorder, root, live):
         engine = get_engine('sqlite:///' + str(folder / 'business.sqlite'))
         tools.configure_db(engine)
         with get_session_factory(engine)() as db:
-            seed(db)
+            seed(db, None if scenario.get('shop') == 'full' else ORDERS[:10])
         service = SupportService(folder / 'memory.sqlite')
         service.knowledge.model = shared
         if scenario.get('fault') == 'knowledge':
@@ -158,8 +173,13 @@ def run_scenarios(args, recorder, root, live):
                 first = service.chat(user, 'one', turn['say'], request_id=f'turn{number}', language=scenario.get('ui', '中文'))
                 item['seconds'] = round(time.monotonic() - started, 2)
                 final = finish(service, user, first, turn.get('do', {}))
+                failed, wording = check_turn(turn.get('expect', {}), final)
                 item.update(reply=final['reply'], docs=sorted(documents(final)), steps=final.get('steps'),
-                    slips=[f"{s['kind']}:{s['order_id']}:{s['status']}" for s in final['slips']], failed=check_turn(turn.get('expect', {}), final))
+                    slips=[f"{s['kind']}:{s['order_id']}:{s['status']}" for s in final['slips']], failed=failed)
+                if wording:
+                    ok, why = excused([*record['turns'], item], wording, tools.orders(user))
+                    item['wording'] = {'unmet': wording, 'ok': ok, 'why': why}
+                    item['failed'] += [] if ok else [f'{w}（评审：{why}）' for w in wording]
             except Exception as exc:
                 item['failed'] = [f'{type(exc).__name__}: {str(exc)[:200]}']
             item['calls'] = recorder.take()
@@ -182,7 +202,7 @@ def run_memory():
     from src.preferences import same
 
     def one(case):
-        found = extract(case['message'])
+        found = extract(case['message'])[0]
         kinds = lambda items: {(i['scope'], i['key']) for i in items}
         given = {i['key']: i['value'] for i in found}
         right = lambda want, got: got is not None and (want['max'] == got.get('max') if isinstance(want, dict) else same(want, got))
