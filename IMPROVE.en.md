@@ -2,7 +2,22 @@
 
 English · [中文](IMPROVE.md)
 
-Phase 8 is current. Earlier phases are historical records; files and behavior they mention may have been replaced.
+Phase 9 is current. Earlier phases are historical records; files and behavior they mention may have been replaced.
+
+## Phase 9: a flexible team of agents, three kinds of memory and a new look
+
+Before/after results are in the [verification record](eval/results/README.en.md).
+
+1. **A lead agent replaces the fixed plan.** The old code wrote a plan and followed it without being able to change course. The lead now decides at every step whether to answer, search, use the web, ask a specialist or draw up a slip, and does independent things at once. The plan format, dependency and condition syntax, negation lists, ticket keywords, language patterns, preference synonyms and hard-coded categories are gone.
+2. **Specialists and tools need one entry.** The researcher, after-sales advisor and shopping advisor share one runner. A new specialist is one entry in `team.py`, a new tool one line in `desk.py`.
+3. **Slips are the only way to act.** Payments, refunds and tickets become slips, run only when the button is pressed, and are checked again in the same transaction. The chat stays open meanwhile, and saying “never mind” withdraws a slip. A customer who wants a refund without naming the orders gets a slip to tick instead of a question.
+4. **Facts first, usually one call.** Every turn starts with all orders, the documents of what the customer bought and the relevant categories. Without boilerplate the 200 rules are only about 3,100 tokens, so the whole rulebook is in the prompt and cached by the model service. Retrieval used to miss a rule or two and the model searched again: after-sales questions averaged 8.2 seconds and now take about 2. Larger rulebooks fall back to retrieval.
+5. **Three kinds of memory.** Short-term (how to answer this time, and habits seen fewer than three times), long-term (preferences in effect) and context (this conversation) are stored and shown separately. The memory agent reads the meaning; code handles counts, dates and conflicts. The preferences page is one settings box plus a memory panel with quotes and progress, editable and reversible. Replies use the interface language unless the customer has chosen one in preferences or in the chat; the app no longer guesses from how they write.
+6. **Grouped citations.** Documents behind one sentence share one ①, and each number has its own row below with the original text.
+7. **New look.** All colors live in `theme.css`: sage green with mist blue, apricot, butter and pale rose. The finish is paper: a faint grain, layered shadows, sunken fields and buttons with some depth, all from shared variables. Both sides of the chat have portraits, the guide has five interactive modules whose examples can be sent to the chat, and conversations are titled from their last 10 rounds. Keyboard, phone width and reduced motion are supported.
+8. **Tried and removed.** A reviewer agent (about one more second per reply, no better scores) and a sample-reply preview in preferences.
+9. **Real problems fixed along the way.** History kept only “your slip is ready”, so the model learned to say it without making one; history now shows the actual tool call. One failing tool used to fail the whole turn. The interface returned to Chinese after jumping from the guide to the chat. Ticket numbers could not be looked up.
+10. **Verification.** 153 offline tests pass. Two groups of 32 simulated customers scored the new code 4.88 on first run both times, against 4.08 and 4.20 for the old code, with no unauthorized action, leak or false claim of completion. Everyday questions average 1.64 s and after-sales questions 2.05 s. The existing scenarios give 68/79, 44/50 and 24/24; every failure is listed in the verification record.
 
 ## Phase 8: vague questions and topics outside the documents
 
