@@ -5,10 +5,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from src.context import CITATION, SOURCE_LINE
-
 HERE = Path(__file__).resolve().parent
-SUPERSCRIPT = str.maketrans('0123456789', '⁰¹²³⁴⁵⁶⁷⁸⁹')
 
 
 def bind(service, user_id, session_id):
@@ -41,17 +38,6 @@ EDGE = re.compile(r'^([“‘《「（(]*)(.*?)([：:，,。；;！!？?”’�
 def prose(text):
     """标点贴着 ** 时，中文加粗会原样显示成星号；把两端标点移到加粗外面。"""
     return re.sub(r'\*\*([^*\n]+)\*\*', lambda m: '{0}**{1}**{2}'.format(*EDGE.match(m[1]).groups()) if EDGE.match(m[1])[2] else m[0], text)
-
-
-def cited(text, sources):
-    """把资料长编号换成按出现顺序排列的上标，返回 (正文, {资料编号: 序号})。来源行由来源按钮代替。"""
-    text = SOURCE_LINE.sub('', text)
-    known = [s['id'] for s in sources if s.get('id')]
-    used = [i for m in CITATION.finditer(text) if (i := re.search(r'[0-9a-f-]{36}', m[0])[0]) in known]
-    numbers = {identifier: n for n, identifier in enumerate(dict.fromkeys(used + known), 1)}
-    text = CITATION.sub(lambda m: '\x1f' + str(numbers.get(re.search(r'[0-9a-f-]{36}', m[0])[0], '')).translate(SUPERSCRIPT), text)
-    text = re.sub(r'(?<=[⁰¹²³⁴⁵⁶⁷⁸⁹])\x1f(?=[⁰¹²³⁴⁵⁶⁷⁸⁹])', ',', text).replace('\x1f', '')  # 相邻引用用逗号隔开，避免 1、3 看成 13
-    return prose(re.sub(r'\n{3,}', '\n\n', text).strip()), numbers
 
 
 def draw(markup):

@@ -92,13 +92,3 @@ def test_older_turns_load_on_request(svc, monkeypatch):
     assert len(app.chat_message) == 20
     press(app, '显示更早的 2 轮')
     assert len(app.chat_message) == 24
-
-
-def test_sources_are_numbered_by_first_appearance():
-    from uuid import uuid4
-    from ui.context import cited
-    first, second, unused, unknown = (str(uuid4()) for _ in range(4))
-    text, numbers = cited(f'**结论：**先看这条[来源ID：{second}]。再看这条[{first}][{unknown}]。\n\n来源：甲、乙', [{'id': first}, {'id': second}, {'id': unused}, {'url': 'https://example.com'}])
-    assert numbers == {second: 1, first: 2, unused: 3}
-    assert text == '**结论**：先看这条¹。再看这条²。'
-    assert cited(f'两条都支持[{first}][{second}]。', [{'id': first}, {'id': second}])[0] == '两条都支持¹,²。'

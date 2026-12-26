@@ -120,7 +120,7 @@ def test_ui_main_reply_and_sources(svc, monkeypatch):
     app = say(open_app(service=svc, monkeypatch=monkeypatch), '北京天气')
     assert not app.chat_input[0].disabled
     assert '查询到了天气预报' in shown(app)
-    assert '[天气来源](https://example.com/weather)' in shown(app)
+    assert 'href="https://example.com/weather"' in shown(app) and '天气来源' in shown(app)
 
 
 @pytest.mark.parametrize('base', ['https://api.deepseek.com', 'https://api.deepseek.com/v1/'])

@@ -191,8 +191,26 @@ button:active:not(:disabled) { transform: scale(.98); }
 /* 建议的下一步 */
 [class*="st-key-next_"] button { background: var(--apricot-soft); border-color: transparent; border-radius: 999px; color: var(--rust); }
 [class*="st-key-next_"] button:hover { background: var(--apricot); border-color: transparent; color: var(--rust); }
-[class*="st-key-sources_"] button { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: .1rem .1rem; min-height: 0; color: var(--muted); }
-[class*="st-key-sources_"] button:hover { color: var(--leaf); border-bottom-color: var(--leaf); background: transparent; }
+/* 引用：句末的圆圈编号，与下方参考资料的每一排对应 */
+.stMarkdown a.cite, .ring { display: inline-grid; place-items: center; min-width: 1.32rem; height: 1.32rem; padding: 0 .2rem; border: 1.5px solid var(--sage); border-radius: 999px; font: 600 .78rem/1 var(--label); color: var(--leaf-deep); text-decoration: none; background: var(--paper); }
+.stMarkdown a.cite { position: relative; margin: 0 .16rem 0 .24rem; vertical-align: .12em; transition: background-color .18s, color .18s, transform .18s; }
+.stMarkdown a.cite:is(:hover, :focus-visible) { background: var(--leaf); border-color: var(--leaf); color: #fff; transform: scale(1.12); }
+.cite .tip { position: absolute; left: 50%; bottom: calc(100% + 9px); translate: -50% 4px; z-index: 20; width: max-content; max-width: 17rem; padding: .55rem .8rem; border-radius: 10px; background: var(--ink); color: #fff; font: 400 .84rem/1.6 "PingFang SC", "Microsoft YaHei", sans-serif; text-align: left; opacity: 0; visibility: hidden; transition: opacity .16s, translate .16s; pointer-events: none; }
+.cite .tip > span { display: block; } .cite .tip > span:nth-child(n+7) { display: none; }
+.cite:is(:hover, :focus-visible) .tip { opacity: 1; visibility: visible; translate: -50% 0; }
+[class*="st-key-refs_"] { margin: .2rem 0 .3rem; }
+.stMarkdown p.refs-title { margin: 0; padding-bottom: .9rem; line-height: 1.4; font-size: .86rem; color: var(--muted); }
+[class*="st-key-ref_"] { position: relative; gap: .1rem .4rem; padding: .3rem 0 .3rem 2.1rem; border-top: 1px solid var(--line); min-height: 2.2rem; }
+[class*="st-key-ref_"] > :first-child { position: absolute; left: 0; top: .3rem; width: auto; } [class*="st-key-ref_"][class*="_rest"] { padding-left: 4rem; }
+[class*="st-key-ref_"] [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
+.ring { width: 1.32rem; scroll-margin: 40vh; } .ring:target { animation: ping 1.3s var(--glide); }
+@keyframes ping { 0%, 60% { background: var(--peach); border-color: var(--peach); box-shadow: 0 0 0 7px var(--apricot); } }
+[class*="st-key-ref_"] .rest { font-size: .84rem; color: var(--muted); }
+[class*="st-key-ref_"] button { border: 0; background: transparent; min-height: 0; padding: .12rem .55rem; color: var(--ink); }
+[class*="st-key-ref_"] button p { font-size: .9rem; }
+[class*="st-key-ref_"] button:hover { background: var(--wash); color: var(--leaf-deep); }
+.stMarkdown a.doc { display: inline-flex; align-items: center; gap: .4rem; padding: .12rem .55rem; border-radius: 10px; font-size: .9rem; color: var(--ink); text-decoration: none; } .stMarkdown a.doc:hover { background: var(--fog); color: var(--blue); }
+.doc .web { padding: .05rem .45rem; border-radius: 6px; background: var(--fog); color: var(--blue); font-size: .76rem; }
 [data-testid="stPopoverBody"] { background: var(--paper); }
 
 /* 偏好 */

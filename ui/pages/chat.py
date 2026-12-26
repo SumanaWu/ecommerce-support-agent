@@ -1,5 +1,4 @@
 """对话页：回复、运单、小票确认、引用来源和处理过程。"""
-import re
 from uuid import uuid4
 
 import streamlit as st
@@ -9,7 +8,8 @@ from src.payment_methods import PAYMENT_METHODS
 from src.planning import Task
 from src.service import WAITING
 from ui import art, cards, progress
-from ui.context import SUPERSCRIPT, cited, current, draw, esc, say, tag
+from ui.citations import cited, references
+from ui.context import current, draw, esc, say, tag
 from ui.i18n import tr
 
 PAGE_SIZE = 10
@@ -41,29 +41,6 @@ def act(work, stamped=None):
         if stamped:
             st.session_state['stamped'] = stamped
     st.rerun()
-
-
-def readable(turn):
-    """正文与资料序号。订单结果由运单呈现，正文里不再重复。"""
-    return cited(turn['body'] if turn.get('order_cards') and 'body' in turn else turn['reply'], turn.get('sources') or [])
-
-
-def show_sources(turn, numbers, key):
-    sources = sorted((s for s in turn.get('sources') or [] if s.get('id') or s.get('url')), key=lambda s: numbers.get(s.get('id'), 0))
-    if not sources:
-        return
-    with st.container(horizontal=True, key='sources_' + key):
-        for source in sources:
-            if source.get('url'):
-                st.markdown('[{0}]({1})'.format(source['title'].replace(']', ' '), source['url']))
-                continue
-            title = source['title']
-            with st.popover(f"{str(numbers[source['id']]).translate(SUPERSCRIPT)} {title[:22] + '…' if len(title) > 23 else title}"):
-                st.markdown(f'**{title}**')
-                st.caption(' · '.join(dict.fromkeys(v for v in (source.get('doc_id'), source.get('location'), source.get('version')) if v and v != title)))
-                # 弹窗已有标题；原文的一级标题去掉，小节标题降为粗体。
-                body = re.sub(r'(?m)\A\s*# .*$', '', source.get('content', ''))
-                st.markdown(re.sub(r'(?m)^#{1,4} (.+)$', r'**\1**', body))
 
 
 def choose_orders(turn, key):
@@ -197,7 +174,7 @@ def show_process(turn, key):
 def speak(key, text):
     """助手说的话放在气泡里；运单和小票另外排在气泡下面。"""
     with st.container(key='say_' + key):
-        st.markdown(text)
+        st.markdown(text, unsafe_allow_html=True)
 
 
 def show_turn(turn, newest, stamped):
@@ -219,7 +196,9 @@ def show_turn(turn, newest, stamped):
                     if st.button(tr('放弃'), key='abandon_' + key, type='tertiary'):
                         act(lambda: svc.abandon(user_id, session_id, turn['request_id']))
             return
-        text, numbers = readable(turn)
+        anchor = 'ref-' + turn['request_id'][:12]
+        # 订单结果由运单呈现，正文里不再重复。
+        text, groups, rest = cited(turn['body'] if turn.get('order_cards') and 'body' in turn else turn['reply'], turn.get('sources') or [], anchor)
         slipped = {a['order_id'] for a in turn.get('actions') or []} | {o['order_id'] for e in turn.get('pending_inputs') or [] for o in e.get('orders', [])} | {
             f['order_id'] for t in turn.get('tasks') or [] if t.get('operation') in PREPARE for f in t.get('facts', []) if cards.cancelled(f)}
         rows = [c for c in turn.get('order_cards') or [] if c.get('queried') or c['order_id'] not in slipped]
@@ -230,7 +209,7 @@ def show_turn(turn, newest, stamped):
         if turn['status'] == 'awaiting_selection':
             choose_orders(turn, key)
         slips(turn, key, stamped)
-        show_sources(turn, numbers, key)
+        references(groups, rest, key, anchor)
         if newest and turn['status'] == 'completed' and turn.get('suggestions'):
             with st.container(horizontal=True, key='next_' + key):
                 for index, text in enumerate(turn['suggestions']):

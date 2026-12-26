@@ -105,6 +105,10 @@ EN = RECEIPT_EN | ENGLISH | dict(line.split('|', 1) for line in '''电商订单�
 准备所选订单退款|Prepare selected refunds
 取消选单|Cancel selection
 已选 {0} 笔。这一步只准备申请，下一步逐笔确认。|{0} selected. This only prepares the requests; you confirm each one next.
+参考资料|References
+网页|Web
+也查过|Also checked
+查阅过|Checked
 处理过程|How this was handled
 还没轮到|not started
 已选单|selected
