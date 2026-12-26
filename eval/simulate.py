@@ -168,7 +168,7 @@ def state_of(tools):
     from src.backend.db import Order, Payment, Refund, Ticket
     with tools._session() as db:
         rows = db.execute(select(Order, Payment.status, Payment.method, Refund.status).join(Payment, Payment.order_id == Order.order_id).join(Refund, Refund.order_id == Order.order_id)).all()
-        return {**{str(o.order_id): {'owner': o.customer_id, 'name': o.customer_name, 'item': o.item, 'status': o.status, 'date': str(o.order_date), 'amount': o.amount, 'payment': p, 'payment_method': m, 'refund': r} for o, p, m, r in rows},
+        return {**{str(o.order_id): {'owner': o.customer_id, 'name': o.customer_name, 'item': o.item, 'status': o.status, 'order_date': str(o.order_date), 'amount': o.amount, 'payment': p, 'payment_method': m, 'refund': r} for o, p, m, r in rows},
             'tickets': db.query(Ticket).count()}
 
 
