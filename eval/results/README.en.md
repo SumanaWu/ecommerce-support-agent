@@ -4,6 +4,23 @@ English · [中文](README.md)
 
 The data file of each phase holds the summary and categories of every run, plus the prompt and reply of each failed scenario (in Chinese).
 
+## Phase 10 follow-up: return periods and unwanted slips
+
+Phase 10 left two problems: an order delivered 36 days ago was called “within seven days”, and describing a problem could produce a slip. There are 48 new process scenarios (60 turns): 24 for debugging, 24 kept until the changes were done. Data: [stage10_followup.json](stage10_followup.json).
+
+| Content | Result |
+| --- | --- |
+| Debugging set, before | 21/24. One real error (slip arguments written into the reply, no slip); two scenarios were too strict and were relaxed |
+| Debugging set, after | 24/24 |
+| **24 held-out scenarios, first run** | **24/24**; a stronger model also checked every sentence and found no error in periods, facts or unwanted slips |
+| Timing, measured alone | 16 everyday questions average 1.52 s (was 1.63 s); 7 after-sales questions 2.40 s (was 1.96 s) |
+
+- **Periods are computed.** Marking each order as inside or past the period was not enough: `f3-02` passed, but a reader saw it count a 14-day-old order among “3 still inside”. It is correct now that code lists the orders still inside.
+- **What the clerk adds.** Replaying the 50 slips drawn up before it existed, it stopped one, where the customer asked “if I wanted to return it, do I just tap?”, and none wrongly. A first version that checked after the slip was drafted stopped one legitimate change of mind and was slower; listening to the whole conversation alongside the lead fixed both.
+- **The cost is on after-sales questions.** In 2 of 7 the lead drafted too early, was stopped and thought again, about 1.3 s more each, so the average rose.
+- The same stronger model rechecked 131 conversations (284 steps) from phase 10. Manual review confirmed 7 real errors: 1 period, 1 unwanted slip, 2 about the wrong or miscounted headphones, 1 repeating the customer's “last year”, 1 calling a submitted request unsubmitted, 1 overstatement. The first two kinds and the submitted request were addressed; the others were not.
+- After the first run, the note the lead gets when stopped and the number of pages it mentions were changed. This was checked on the 7 after-sales questions, not on the full set.
+
 ## Phase 10: stricter processes, 100 orders and customer profiles
 
 **Processes are now judged strictly and open questions leniently:** code decides slips, database, access and false claims; when only the wording differs, a stronger model judges the meaning. There were three rounds on the real model. Round three used unseen scenarios and new customers on `1dd50c0`. One more comparison of recommendations was added afterwards on request. Data is in [stage10.json](stage10.json).
