@@ -76,6 +76,8 @@ Pick a scene to watch it play, then send its first line yourself.
 
 ## The five pages
 
+The 文A button at the top right switches between Chinese and English on every page.
+
 ### Chat
 
 - Just type. An empty chat shows examples grouped by ability; one click sends them.
@@ -102,7 +104,7 @@ Pick a scene to watch it play, then send its first line yourself.
 
 ### Back office
 
-- The profile is only used when recommending products. It updates when the customer mentions a change in the chat; click an entry to edit it, and changes can be undone.
+- The profile, in three rows of basics, lifestyle and shopping, is only used when recommending products. It updates when the customer mentions a change in the chat; click an entry to edit it, and changes can be undone.
 - The live flow updates every second. Chat in another tab and watch which step it has reached and who is working. Click a step to see what it does.
 - Limits show the caps on thinking, model calls and time, and how much the latest turn used. Recent usage is broken down by agent.
 
