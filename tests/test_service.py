@@ -121,10 +121,10 @@ def test_context_remembers_and_can_be_cleared(svc, team):
 
 
 def test_long_conversations_keep_early_requests_in_short_form(svc, team):
-    for n in range(11):
+    for n in range(12):
         svc.chat(ME, HERE, f'第{n}件事')
     last = team.prompts('lead')[-1]
-    assert '他更早说过：第0件事' in last and svc.context(ME, HERE)['turns'] == 11 and svc.context(ME, HERE)['recent'] == 8
+    assert '他更早说过：第0件事' in last and svc.context(ME, HERE)['turns'] == 12 and svc.context(ME, HERE)['recent'] == 10
 
 
 def test_sessions_are_listed_per_customer(svc, team):

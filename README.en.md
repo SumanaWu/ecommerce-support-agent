@@ -249,7 +249,7 @@ It can remember level of detail, reply language, emoji, layout, tone, favorite c
 
 My preferences shows settings on top (switches, choices, a budget slider, custom style), applied immediately, and the memory panel below with quotes, progress and recent changes, all editable and reversible.
 
-The last 8 rounds go to the model in full; beyond `SUPPORT_HISTORY_TOKENS` the oldest are dropped first, and earlier rounds keep only the start of what the customer said.
+The last 10 rounds go to the model in full; beyond `SUPPORT_HISTORY_TOKENS` the oldest are dropped first, and earlier rounds keep only the start of what the customer said.
 
 | File | Contents |
 | --- | --- |

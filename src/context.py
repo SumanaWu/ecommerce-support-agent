@@ -4,7 +4,7 @@ import re
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-RECENT, OLD_CHARS, REPLY_CHARS = 8, 60, 700
+RECENT, OLD_CHARS, REPLY_CHARS = 10, 60, 700
 UNKNOWN = re.compile(r'\s*[\[【][A-Z]{2,}-[^\]】\n]*[\]】]')
 
 

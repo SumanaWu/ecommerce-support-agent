@@ -47,6 +47,7 @@ The assertions were not changed to raise the numbers.
 - Truthfulness is the weakest score in exam 2 (4.69): now and then an order date is called a delivery date, a category is misnamed, or something unsupported is stated, such as “there is no recall”.
 - In one scenario run two parallel requests each paused for about 40 seconds although the model took about 1.3. It happened once in 632 turns and the cause was not found.
 - Both customers and judge are models and do not represent real traffic.
+- All of these results were measured with the last 8 rounds of history. The limit is now 10, and the exams were not repeated.
 
 ## Phase 8: vague questions and topics outside the documents
 

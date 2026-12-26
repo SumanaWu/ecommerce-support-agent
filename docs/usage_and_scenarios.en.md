@@ -132,7 +132,7 @@ Only this chat's context and its “this time” wishes. Orders, slips, long-ter
 
 ### How far back can it see?
 
-The last 8 rounds in full, and only the start of what you said before that. The page shows up to 50 rounds.
+The last 10 rounds in full, and only the start of what you said before that. The page shows up to 50 rounds.
 
 ### Is the customer ID a login?
 
