@@ -230,7 +230,7 @@ Use a fresh customer ID, such as memory_demo.
 4. `keep it short this time: how do invoices work?` Only this chat is affected.
 5. `forget that I like detailed answers` One long-term entry fewer; undo it under “Recent changes”.
 6. `help me pick a keyboard for a friend, he likes light ones` Someone else's taste is not saved as yours.
-7. `I just moved to Shanghai and got a cat` A note says your profile was updated; Preferences shows the quote and lets you edit it.
+7. `I just moved to Shanghai and got a cat` A note says your profile was updated; Back office shows the quote and lets you edit it.
 
 ### Boundaries
 
