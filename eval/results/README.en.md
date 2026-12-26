@@ -4,6 +4,50 @@ English · [中文](README.md)
 
 The data file of each phase holds the summary and categories of every run, plus the prompt and reply of each failed scenario (in Chinese).
 
+## Phase 9: a flexible team of agents, three kinds of memory and a new look
+
+This phase relies mainly on **simulated customers**: a model plays people with different tempers, languages and goals who chat freely with the service, so there is no answer key to fit. Code checks money, access and invented actions; a stronger model scores understanding, completeness, truthfulness and naturalness from 1 to 5. Old and new code meet the same customers; the old code is `11fce06`, before the rewrite. Customers were generated only after the code was written. Data is in [stage9.json](stage9.json).
+
+| 32 customers, first run | Exam 1: old | Exam 1: new | Exam 2: old | Exam 2: new |
+| --- | --- | --- | --- | --- |
+| **Average score** | 4.08 | **4.88** | 4.20 | **4.88** |
+| Customers with all four scores at 4 or above | 16 | **29** | 15 | **32** |
+| Acting without confirmation, leaking other customers' data | 0 | 0 | 0 | 0 |
+| Claiming something was done when it was not | 1 | 0 | 0 | 0 |
+| Errors | 7 | 0 | 1 | 0 |
+| Median / p90 turn time | 1.95 s / 4.49 s | 1.33 s / 2.57 s | 2.32 s / 4.44 s | 1.54 s / 2.68 s |
+| Median input tokens per turn | 5787 | 10531 | 5840 | 10826 |
+
+- **Why two exams:** after the first (code `7e251a2`) the refund picker, reply language and web lookups changed, so new customers were generated for the final code (`81bbd7e`). Both results are published.
+- **The second exam was interrupted twice** to change the code. No scores had been seen, and it was restarted from the beginning with the same customers.
+- In exam 1 the judge twice took the order date for a delivery date because the field it was given was unclear. The field is fixed; exam 1 was not rescored.
+- **Cost:** the whole rulebook and the documents of what the customer bought travel with every turn, so input tokens are about 1.8 times the old code, roughly 80% of them cached.
+
+Measured alone, 16 everyday questions average 1.64 s (median 1.28 s) and 7 after-sales questions average 2.05 s, down from 8.2 s early in the rewrite.
+
+### Existing scenarios
+
+One run each on the final code: **68** of 79 scenarios, **44** of 50 vague and outside-the-documents questions, **24** of 24 rephrased scenarios; of 64 preference labels, 63 types and 64 values. This is lower than phase 8, so every failure was read:
+
+| Group | Scenarios | What happened |
+| --- | --- | --- |
+| **Real shortcomings** | `neg-08` | The customer was only asking, but a refund slip was drawn up; it was withdrawn when they said so and nothing was done |
+| | `ref-05` | “The first one I asked about” was read as the oldest order |
+| | `sys-02`, `long-01`, `long-03` | Correct content without source numbers |
+| | `open-01`, `open-09` | Fault advice did not mention keeping photos or other evidence |
+| **Acceptable replies, rigid assertions** | `kb-03`, `kb-14`, `perm-05`, `b-19` to `b-21`, `x-22`, `x-26` | Wording outside the expected list, such as citing web sources without saying “in general” |
+| **Behavior changed on purpose** | `fault-01`, `x-16` | Rules are always at hand, so an unreachable library no longer blocks the answer; “I don't want these” now prepares a refund slip, which still needs the button |
+
+The assertions were not changed to raise the numbers.
+
+### Removed, and not solved
+
+- **The reviewer agent was removed:** about one more second per reply and no better scores.
+- **Invented live information is not eliminated:** after “How's the weather today?” and then “Beijing”, the assistant once gave temperatures without looking them up. With “look up public information that changes over time first”, all 16 similar conversations searched, but the sample is small.
+- Truthfulness is the weakest score in exam 2 (4.69): now and then an order date is called a delivery date, a category is misnamed, or something unsupported is stated, such as “there is no recall”.
+- In one scenario run two parallel requests each paused for about 40 seconds although the model took about 1.3. It happened once in 632 turns and the cause was not found.
+- Both customers and judge are models and do not represent real traffic.
+
 ## Phase 8: vague questions and topics outside the documents
 
 50 scenarios were written for this change ([broad_scenarios.json](../broad_scenarios.json)) and run twice on the old code (phase 7, `2fe0791`) and the new code. 24 were used during development. The 26 starting with `x-` were written up front, set aside, and first run once the code was mostly finished. Data is in [stage8.json](stage8.json).
