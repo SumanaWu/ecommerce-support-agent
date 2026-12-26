@@ -88,7 +88,7 @@ def facts(orders, products, open_slips, earlier, owned, found, library_note):
 
 def ask(message, briefing, preferences, language, event=''):
     said = f'（系统通知，不是客户说的话）{event}' if event else f'客户说：{message}'
-    said += f'\n\n（用{language}回答，不管他自己用哪种语言说话；只有这句话明确要求换一种语言回答时才换。他问的事手边没有依据，就先用工具查到再说。）'
+    said += f'\n\n（用{language}回答，不管他自己用哪种语言说话；只有这句话明确要求换一种语言回答时才换。问到随时会变的公开信息，这次没联网查过就先查，不凭印象说。）'
     return HumanMessage(content=f'{briefing}\n\n{preferences}\n{said}')
 
 
