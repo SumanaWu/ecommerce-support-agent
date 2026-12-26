@@ -1,27 +1,20 @@
-"""使用指南：左侧目录、右侧连续正文，每句测试话术都可以复制。"""
-import re
+"""使用指南：内容读自 docs，分成五个模块；示例和脚本里的话可以一键发到对话。"""
 from pathlib import Path
 
 import streamlit as st
 
-from ui.context import current, draw, esc, prose, tag
+from ui import art
+from ui.components.guide import guide, read
 from ui.i18n import english, tr
 
-svc, _, _ = current()
-root = Path(__file__).resolve().parents[2]
-text = (root / 'docs' / ('usage_and_scenarios.en.md' if english() else 'usage_and_scenarios.md')).read_text(encoding='utf-8')
-text = text.replace('__PROJECT_ROOT__', str(root)).replace('__DATA_ROOT__', str(Path(svc.store.path).resolve().parent))
-intro, *sections = re.split(r'\n(?=## )', text)
-# 顶部的语言切换链接只对仓库页面有用。
-intro = re.sub(r'(?m)^\[?(?:English|中文).*$\n?', '', intro)
-st.html('<style>[data-testid="stMainBlockContainer"]{max-width:1160px}</style>')
-directory, content = st.columns([1, 3], gap='large')
-with directory:
-    links = (tag('a', esc(re.sub(r'\s*[（(][^（）()]*[)）]$', '', s.splitlines()[0][3:])), href=f'#part-{i}') for i, s in enumerate(sections, 1))
-    draw(tag('nav', *links, cls='toc', aria_label=tr('目录')))
-with content:
-    st.markdown(prose(intro))
-    for index, section in enumerate(sections, 1):
-        title, _, body = section.partition('\n')
-        st.header(title[3:], anchor=f'part-{index}')
-        st.markdown(prose(body))
+ROOT = Path(__file__).resolve().parents[2]
+modules, note = read((ROOT / 'docs' / ('usage_and_scenarios.en.md' if english() else 'usage_and_scenarios.md')).read_text(encoding='utf-8'))
+st.markdown('# ' + tr('使用指南'))
+result = guide({'modules': modules, 'note': note, 'pages': ['chat', 'library', 'preferences'],
+    'icons': [art.icon(n, 28) for n in ('advice', 'parcel', '人体工学鼠标', 'slip', 'web', 'habit')], 'moduleIcons': [art.icon(n, 34) for n in ('parcel', 'advice', 'book', 'web', 'slip')],
+    'pageIcons': [art.icon(n, 30) for n in ('advice', 'book', 'habit', 'parcel')], 'faces': {name: Path(path).read_text(encoding='utf-8') for name, path in art.AVATARS.items()},
+    'labels': {k: tr(v) for k, v in {'send': '发到对话里', 'again': '再看一遍', 'open': '打开这一页', 'search': '搜索问题，例如：退款', 'none': '没有找到。换个词试试，或者直接去对话里问。', 'step': '第 {0} 步做完了', 'finished': '这个脚本全部走完了。'}.items()}}, key='guide')
+if result.do:
+    if result.do['action'] == 'say':
+        st.session_state['pending_prompt'] = result.do['value']
+    st.switch_page(f"ui/pages/{'chat' if result.do['action'] == 'say' else result.do['value']}.py")
