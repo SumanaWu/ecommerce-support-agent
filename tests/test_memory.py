@@ -112,7 +112,7 @@ def test_values_are_checked_and_normalised():
 
 def test_extraction_keeps_only_valid_items_with_a_real_quote(team):
     team.notes(note('always', 'detail', 'brief', '短一点'), note('always', 'tone', 'formal', '没说过的话'), note('always', 'mood', 'x', '以后'), note('soon', 'detail', 'full', '以后'), note('once', 'format', 'pie', '以后'), 'noise', note('forget', 'emoji', None, '以后'))
-    assert extract('以后 短一点') == [note('always', 'detail', 'brief', '短一点'), note('forget', 'emoji', None, '以后')]
+    assert extract('以后 短一点')[0] == [note('always', 'detail', 'brief', '短一点'), note('forget', 'emoji', None, '以后')]
 
 
 def test_preferences_reach_the_next_reply_and_this_time_wins(svc, team):

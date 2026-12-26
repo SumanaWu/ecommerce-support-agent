@@ -52,27 +52,55 @@ const controls = {
   },
   many(item, value, save, L) {
     const chosen = new Set(value || []);
-    const chips = item.options.map(([id, text]) => {
-      const chip = button('chip', text, () => {
-        chosen.has(id) ? chosen.delete(id) : chosen.add(id);
-        chip.setAttribute('aria-pressed', chosen.has(id));
-        save(chosen.size ? [...chosen] : null);
-      }, { 'aria-pressed': chosen.has(id) });
+    const toggle = (id, chip) => {
+      chosen.has(id) ? chosen.delete(id) : chosen.add(id);
+      chip.setAttribute('aria-pressed', chosen.has(id));
+      save(chosen.size ? [...chosen] : null);
+    };
+    const make = ([id, text]) => {
+      const chip = button('chip', text, () => toggle(id, chip), { 'aria-pressed': chosen.has(id), title: text });
       return chip;
-    });
+    };
+    const chips = item.options.map(make);
     // 选项很多时先只露出选中的，点开再挑。
     if (item.options.length <= 8) return el('div', 'chips', chips);
     const box = el('div', 'chips', chips);
-    // 展开后排成等宽的格子，格宽按最长的名字算，换了品类或语言也放得下。
-    box.style.setProperty('--w', Math.max(...item.options.map(([, text]) => [...text].reduce((n, c) => n + (c > '\u2e7f' ? 1 : .47), 0))));
+    // 展开后排成等宽的格子，格宽按资料库里最长的名字算，换了品类或语言也放得下。
+    box.style.setProperty('--w', Math.max(...item.options.slice(0, item.fixed).map(([, text]) => [...text].reduce((n, c) => n + (c > '\u2e7f' ? 1 : .47), 0))));
     const more = button('chip more', '', () => { item.unfolded = !item.unfolded; fold(); }, {});
+    // 自己写一个品类：回车或移开焦点就加上；和已有的同名时直接选中那一个。
+    const own = button('chip more', L.own, () => {
+      const input = field('text', '', { maxLength: 20, ariaLabel: L.own, placeholder: L.ownHint, className: 'chip-input' });
+      let over = false; // 回车会移走输入框，随后又触发一次失焦
+      const done = (keep) => {
+        if (over) return;
+        over = true;
+        const text = input.value.trim(), at = item.options.findIndex(([id, name]) => [id, name].some((v) => v.toLowerCase() === text.toLowerCase()));
+        input.replaceWith(own);
+        if (!keep || !text) return;
+        if (at < 0) {
+          item.options.push([text, text]);
+          chips.push(make([text, text]));
+          own.before(chips.at(-1));
+        }
+        const index = at < 0 ? chips.length - 1 : at;
+        if (!chosen.has(item.options[index][0])) toggle(item.options[index][0], chips[index]);
+        fold();
+      };
+      input.onkeydown = (e) => { if (e.key === 'Enter') { done(true); own.focus(); } else if (e.key === 'Escape') { done(false); own.focus(); } };
+      input.onblur = () => done(true);
+      own.replaceWith(input);
+      input.focus();
+    }, {});
     const fold = () => {
       chips.forEach((c, i) => { c.hidden = !item.unfolded && !chosen.has(item.options[i][0]); });
+      own.hidden = !item.unfolded || chosen.size >= item.most;
       box.classList.toggle('grid', !!item.unfolded);
+      box.closest('.row')?.classList.toggle('wide', !!item.unfolded); // 直接标在行上，点下去当时就是最终的版面
       more.textContent = item.unfolded ? L.close : L.choose;
       more.setAttribute('aria-expanded', !!item.unfolded);
     };
-    box.append(more);
+    box.append(own, more);
     fold();
     return box;
   },
@@ -154,7 +182,8 @@ export default function ({ data, parentElement, setTriggerValue }) {
     const mark = JSON.stringify([item.value, item.name, item.options]);
     const old = state.rows[item.key];
     if (old?.mark === mark) return old.node;
-    const entry = (state.rows[item.key] = { mark });
+    const entry = (state.rows[item.key] = { mark, item });
+    item.unfolded = old?.item.unfolded; // 选项变了要重建这一行，展开着的继续展开
     const reset = button('reset', L.reset, () => send('forget', { key: item.key }));
     const save = (value) => {
       entry.mark = JSON.stringify([value, item.name, item.options]);
@@ -163,7 +192,7 @@ export default function ({ data, parentElement, setTriggerValue }) {
     };
     reset.hidden = item.value === null;
     const other = item.other ? el('em', 'other', item.text) : null;
-    entry.node = el('li', item.type === 'long' ? 'row tall' : 'row', el('span', `tile ${TILES[item.key][0]}`, icon(TILES[item.key][1])), el('div', 'name', el('b', '', item.name), el('span', '', item.about)), el('div', 'control', controls[item.type](item, item.value, save, L), other), reset);
+    entry.node = el('li', `row${item.type === 'long' ? ' tall' : ''}${item.unfolded ? ' wide' : ''}`, el('span', `tile ${TILES[item.key][0]}`, icon(TILES[item.key][1])), el('div', 'name', el('b', '', item.name), el('span', '', item.about)), el('div', 'control', controls[item.type](item, item.value, save, L), other), reset);
     return entry.node;
   };
   const settings = el('ul', 'settings', data.items.map(row));
@@ -189,12 +218,34 @@ export default function ({ data, parentElement, setTriggerValue }) {
   const empty = (text) => el('p', 'empty', text);
   const column = (cls, title, about, cards, none) => el('section', cls, el('h3', '', title, cards.length ? el('i', '', String(cards.length)) : null), el('p', 'about', about), cards.length ? cards : empty(none));
 
+  // 画像：点一下就地换成输入框，回车或移开焦点保存。
+  const trait = (t) => {
+    const box = el('li', '');
+    const show = button('trait', [el('span', 'what', t.name), el('b', t.text ? '' : 'none', t.text || L.unknown), t.quote ? el('span', 'quote', `“${t.quote}”`) : null], () => {
+      const input = field('text', t.value ?? '', { maxLength: 60, ariaLabel: t.name });
+      let over = false;
+      const done = (keep) => {
+        if (over) return;
+        over = true;
+        input.replaceWith(show);
+        if (keep && input.value.trim() && input.value.trim() !== String(t.value ?? '')) send('trait', { key: t.key, value: input.value });
+      };
+      input.onkeydown = (e) => { if (e.key === 'Enter') done(true); else if (e.key === 'Escape') { done(false); show.focus(); } };
+      input.onblur = () => done(true);
+      show.replaceWith(input);
+      input.focus();
+    });
+    box.append(show);
+    return box;
+  };
+
   const panel = el('div', 'panel');
   const draw = () => {
     const c = data.context;
     panel.replaceChildren(
       el('div', 'flow', column('short', L.short, L.shortAbout, [...data.wishes.map(wish), ...data.habits.map(habit)], L.shortNone),
         el('div', 'belt', el('i')), column('lasting', L.long, L.longAbout, data.kept.map(kept), L.longNone)),
+      el('section', 'portrait', el('h3', '', L.portrait), el('p', 'about', L.portraitAbout), el('ul', '', data.portrait.map(trait))),
       el('section', 'context', el('h3', '', L.context), el('p', 'about', L.contextAbout),
         el('div', 'window', ...Array.from({ length: c.size }, (_, i) => el('i', i < c.recent ? 'on' : '')), el('span', '', fill(L.window, c.recent, c.size))),
         c.facts.length ? el('ul', 'facts', c.facts.map((f) => el('li', '', f))) : null,

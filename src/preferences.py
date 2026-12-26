@@ -4,7 +4,7 @@ import os
 from datetime import datetime, timedelta, timezone
 
 OBSERVATIONS = 3  # 同一个习惯出现几次后转为长期
-CUSTOM_CHARS, TEXT_CHARS = 150, 60
+CUSTOM_CHARS, TEXT_CHARS, MOST = 150, 60, 20  # 自定义风格与文字的字数上限；多选最多几项
 CHOICES = {'detail': {'brief': '简洁', 'full': '详细'}, 'emoji': {'on': '可用', 'off': '不可用'}, 'tone': {'friendly': '友好', 'formal': '正式', 'casual': '自然'},
     'format': {'conclusion': '先说结论', 'steps': '分步骤', 'bullets': '列要点', 'table': '用表格'}}
 MANY = {'format', 'shopping_category', 'shopping_brand'}
@@ -28,7 +28,7 @@ def clean(key, value):
         items = list({v.casefold(): v for v in reversed(texts) if v}.values())[::-1]  # 大小写不同算同一个，保留先写的
         if not items or key in CHOICES and not set(items) <= set(CHOICES[key]):
             raise ValueError('没有这个选项')
-        return sorted(items, key=list(CHOICES[key]).index) if key in CHOICES else items[:20]
+        return sorted(items, key=list(CHOICES[key]).index) if key in CHOICES else items[:MOST]
     value = ' '.join(str(value).split())
     if key in CHOICES:
         if value not in CHOICES[key]:

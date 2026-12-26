@@ -22,20 +22,24 @@ def keep(name, widget):
 
 
 customer = st.session_state.setdefault('customer', 'customer_a')
-pages = [st.Page('ui/pages/chat.py', title=tr('对话'), url_path='chat', default=True), st.Page('ui/pages/library.py', title=tr('资料库'), url_path='library'),
-    st.Page('ui/pages/preferences.py', title=tr('我的偏好'), url_path='preferences'), st.Page('ui/pages/guide.py', title=tr('使用指南'), url_path='guide')]
+pages = [st.Page('ui/pages/chat.py', title=tr('对话'), url_path='chat', default=True), st.Page('ui/pages/preferences.py', title=tr('我的偏好'), url_path='preferences'),
+    st.Page('ui/pages/library.py', title=tr('资料库'), url_path='library'), st.Page('ui/pages/guide.py', title=tr('使用指南'), url_path='guide')]
 page = st.navigation(pages, position='top')
 inject_styles()
 svc = service()
 
 with st.sidebar:
     draw(tag('div', LOGO, tag('b', say('电商订单与售后助手')), cls='brand'))
-    user_id = st.text_input(tr('客户编号'), customer, key='customer_id', on_change=keep, args=('customer', 'customer_id'), help=tr('用来切换演示客户，不是登录。每位客户只能看到自己的订单。这里是本地模拟，不会真的扣款或退款。'))
+    known = svc.customers.ids()
+    user_id = st.selectbox(tr('客户编号'), known if customer in known else [*known, customer], (known + [customer]).index(customer), key='customer_id', on_change=keep, args=('customer', 'customer_id'), accept_new_options=True, help=tr('选一位演示客户，也可以输入新的编号，不是登录。每位客户只能看到自己的订单。这里是本地模拟，不会真的扣款或退款。'))
     try:
         svc.validate(user_id)
     except ValueError as exc:
         st.error(tr(str(exc)))
         st.stop()
+    who = svc.customers.profile(user_id)
+    if line := [say('{0} 岁', who[k]) if k == 'age' else say(who[k]) for k in ('identity', 'age', 'region') if k in who]:
+        draw(tag('p', ' · '.join(line), cls='who'))
     key = 'session_' + user_id
     session_id = st.session_state.setdefault(key, svc.store.current_session(user_id))
 

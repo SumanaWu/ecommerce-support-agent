@@ -36,8 +36,8 @@ def test_payment_method_is_chosen_on_the_slip(app, team):
 def test_choosing_which_orders_to_refund(app, team):
     team.says('lead', ('勾一下。', slip('refund')))
     say(app, '有几笔想退')
-    assert [t.label.split('　')[0] for t in app.toggle] == ['1001', '1006'] and button(app, '申请退款').disabled
-    app.toggle[1].set_value(True).run()
+    assert [t.label.split('　')[0] for t in app.toggle] == ['1006', '1001'] and button(app, '申请退款').disabled
+    app.toggle[0].set_value(True).run()
     press(app, '申请退款')
     assert slips(app) == [('refund', 1006, 'done')] and order(1001)['refundable']
 
@@ -64,7 +64,7 @@ def test_welcome_questions_follow_this_customers_orders(app, team, svc, monkeypa
     team.says('lead', '在路上。\n<orders>1002</orders>')
     press(app, next(q for q in questions if '1002' in q))
     assert 'data-order="1002"' in shown(app) and not [b for b in app.button if (b.key or '').startswith('start_')]
-    app.sidebar.text_input[0].set_value('customer_b').run()
+    app.sidebar.selectbox[0].set_value('customer_b').run()
     assert any('1008' in b.label for b in app.button) and not any('1003' in b.label for b in app.button)
     monkeypatch.setattr(svc, 'catalog', lambda: ['割草机'])
     app.run()
@@ -115,9 +115,9 @@ def test_model_text_cannot_inject_html(app, team):
 
 def test_sessions_and_customers_stay_apart(app, team, svc, monkeypatch):
     say(app, 'A的第一句')
-    app.sidebar.text_input[0].set_value('customer_b').run()
+    app.sidebar.selectbox[0].set_value('customer_b').run()
     assert not app.chat_message and not any(b.label == 'A的第一句' for b in app.sidebar.button)
-    app.sidebar.text_input[0].set_value(ME).run()
+    app.sidebar.selectbox[0].set_value(ME).run()
     press(app, '新建会话')
     assert not app.chat_message and svc.store.current_session(ME) != CASE
     press(app, 'A的第一句')

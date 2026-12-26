@@ -22,6 +22,7 @@ from src.agents.desk import TOOLS
 from src.agents.team import enabled
 from src.backend.db import Turn
 from src.context import history_messages, plain
+from src.customers import get_customers
 from src.errors import classify
 from src.llm import get_llm
 from src.preferences import moment
@@ -51,7 +52,7 @@ class SupportService:
         self.knowledge_lock = (path.parent / 'knowledge.lock').open('a')
         fcntl.flock(self.knowledge_lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
         from src.knowledge import get_knowledge
-        self.knowledge = get_knowledge(self.root)
+        self.knowledge, self.customers = get_knowledge(self.root), get_customers(self.root)
         self.locks, self.lock_guard = defaultdict(threading.RLock), threading.Lock()
         self.stopped, self.learners = threading.Event(), ThreadPoolExecutor(4, thread_name_prefix='background')
         self.naming = set()  # 正在起标题的会话，侧栏据此知道要不要再刷新
@@ -98,7 +99,7 @@ class SupportService:
     def orders(self, user_id):
         """客户本人全部订单的当前状态，并对上资料库里的商品名和品类。"""
         self.validate(user_id)
-        return {o['order_id']: {**o, 'product': self.knowledge.product(o['item'])} for o in tools.orders(user_id)}
+        return {o['order_id']: {**o, 'product': self.knowledge.product(o['sku'], o['item'])} for o in tools.orders(user_id)}
 
     def catalog(self):
         return self.knowledge.categories('product')
@@ -294,7 +295,9 @@ class SupportService:
         try:
             before = next((t['reply'] for t in reversed(self.snapshot(user_id, session_id, 3)['turns']) if t['request_id'] != request_id and t.get('reply')), '')
             known = {'long_term': {k: v['value'] for k, v in self.store.settings(user_id).items()}, 'watching': [{'key': h['key'], 'value': h['value']} for h in self.store.habits(user_id)]}
-            notes = self.store.learn(user_id, session_id, request_id, extract(record['message'], before, known, self.catalog()), at)
+            profile = {k: v for k, v in self.customers.profile(user_id).items() if k != 'name'}
+            wishes, about = extract(record['message'], before, known, self.catalog(), profile)
+            notes = self.store.learn(user_id, session_id, request_id, wishes, at) + self.customers.learn(user_id, about, at)
             self.store.learned(user_id, request_id)
         except Exception as exc:
             logger.warning('learning postponed: %s', type(exc).__name__, exc_info=exc)

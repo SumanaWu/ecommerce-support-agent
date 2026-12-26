@@ -9,7 +9,18 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 我的偏好|My preferences
 使用指南|Guide
 客户编号|Customer ID
-用来切换演示客户，不是登录。每位客户只能看到自己的订单。这里是本地模拟，不会真的扣款或退款。|Switches between demo customers; it is not a login. Each customer only sees their own orders. This is a local simulation; no real money moves.
+选一位演示客户，也可以输入新的编号，不是登录。每位客户只能看到自己的订单。这里是本地模拟，不会真的扣款或退款。|Pick a demo customer or type a new ID; it is not a login. Each customer only sees their own orders. This is a local simulation; no real money moves.
+{0} 岁|age {0}
+上班族|Office worker
+大学生|College student
+宝妈|Mother of young kids
+装修工人|Renovation worker
+退休教师|Retired teacher
+杭州|Hangzhou
+武汉|Wuhan
+成都|Chengdu
+沈阳|Shenyang
+苏州|Suzhou
 会话标题|Chat title
 新建会话|New conversation
 最近的会话|Recent conversations
@@ -42,7 +53,7 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 习惯和多件事|Habits and combos
 记住偏好，一句话办几件|Remembers what you prefer
 以后回答尽量简短，先说结论|Always keep answers short
-查 {0} 物流，看 {1} 能退吗|Track {0}, check {1} refund
+{0} 到哪了？{1} 能退吗？|Track {0}, check {1} refund
 列出我的订单，再说说怎么退货|List my orders, then explain how returns work
 {0} 有问题，怎么处理？|{0} is faulty. What can I do?
 商品有问题该怎么处理？|What should I do if a product is faulty?
@@ -61,9 +72,14 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 退款进度|Refund
 付款方式|Payment method
 {0} 下单|Ordered {0}
+{0} 签收|Delivered {0}
+显示其余 {0} 笔|Show {0} more
 已下单|Placed
 运输中|In transit
 已签收|Delivered
+订单已取消，不能付款|This order is cancelled and cannot be paid
+付款状态已变化，请重新查看|The payment status has changed; please check again
+样例数据的格式更新了。请停止应用，删除数据目录里的 business.sqlite，再重新启动。|The sample data format has changed. Stop the app, delete business.sqlite in the data folder and start again.
 订单已取消|This order was cancelled
 付款单|Payment slip
 退款申请单|Refund request
@@ -105,6 +121,24 @@ token|tokens
 没有找到相关资料|Nothing found
 换一个更短的词试试，或者直接去对话里提问。|Try a shorter word, or ask in the chat.
 最近变更|Recent changes
+人物画像|About you
+推荐商品时参考。你在对话里说到自己的情况变了，会跟着更新；点一下也能自己改|Used when recommending products. Updates when you mention a change in the chat; click one to edit it yourself
+还不知道|Not known yet
+性别|Gender
+年龄|Age
+地区|Region
+身份|Occupation
+家庭|Household
+居住|Home
+兴趣|Interests
+日常场景|Daily life
+消费水平|Spending
+看重|Looks for
+决策习惯|How you decide
+女|Female
+男|Male
+画像里没有这一项|The profile has no such field
+年龄需要是 1 到 120 的整数|Age must be a whole number from 1 to 120
 你在这里设置的|You set this here
 不对|Not right
 修改|Change
@@ -112,6 +146,7 @@ token|tokens
 撤销|Undo
 保存|Save
 已忘记：{0}|Forgotten: {0}
+已更新你的画像：{0}，{1}|Profile updated: {0}, {1}
 例如：品牌A|For example: Brand A
 记住了|remembered
 改成了|changed to
@@ -201,6 +236,8 @@ USB-C扩展坞|USB-C hubs
 购物预算|Budget
 联系方式|Contact
 自定义风格|Custom style
+自定义|Add your own
+写一个品类|Name a category
 简洁|Brief
 详细|Detailed
 可用|On

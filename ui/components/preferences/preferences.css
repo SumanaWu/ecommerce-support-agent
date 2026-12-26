@@ -39,7 +39,9 @@ p, ul, ol { margin: 0; padding: 0; } li { list-style: none; } small, .about, .em
 .chips { display: flex; flex-wrap: wrap; gap: .45rem; justify-content: flex-end; }
 .chips.grid { display: grid; flex: 1; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--w) * 1em + 1.9rem), 1fr)); }
 /* 展开时占满一整行，格子才排得成紧凑的矩形 */
-.row:has(.chips.grid) .control { grid-column: 2 / -1; grid-row: 2; }
+.row.wide .control { grid-column: 2 / -1; grid-row: 2; }
+.grid .chip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chips input.chip-input { width: 100%; min-width: 0; padding: .3rem .85rem; background: var(--paper); border: 1px solid var(--sage); text-align: center; }
 .chip { padding: .3rem .85rem; border-radius: 10px; background: var(--mist); color: var(--muted); border: 1px solid transparent; transition: background-color .2s, color .2s, transform .12s; }
 .chip.more { background: none; border: 1px dashed var(--sage); color: var(--leaf); } .chip[hidden] { display: none; }
 .chip:active { transform: scale(.95); }
@@ -76,6 +78,11 @@ input:focus, textarea:focus { outline: 0; background: var(--paper); border-color
 .small-main { background: var(--blue); color: var(--paper); border-radius: 9px; padding: .28rem .85rem; font-size: .9rem; }
 .editor { margin-top: .7rem; padding-top: .7rem; border-top: 1px dashed var(--line); } .editor .chips { justify-content: flex-start; }
 .fresh { animation: arrive .6s var(--glide) both; } @keyframes arrive { from { opacity: 0; transform: translateX(-34px); } }
+.portrait { margin-top: 1rem; background-color: color-mix(in srgb, var(--rose) 60%, var(--paper)); border-radius: 20px; padding: 1.2rem 1.3rem 1.3rem; } .portrait .about { color: var(--berry); margin: .15rem 0 .8rem; }
+.portrait ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .6rem; }
+.portrait li { background: var(--paper); border-radius: 12px; box-shadow: var(--rest); display: grid; min-width: 0; } .portrait input[type=text] { width: auto; margin: .6rem; align-self: center; }
+.trait { text-align: left; align-self: start; padding: .6rem .95rem .7rem; min-width: 0; border-radius: 12px; } .trait b { display: block; font-weight: 600; font-size: .98rem; overflow-wrap: anywhere; } .trait b.none { color: var(--muted); font-weight: 400; } .trait .quote { display: block; }
+.trait:hover b { color: var(--leaf); }
 .context { margin-top: 1rem; background: var(--butter); border-radius: 20px; padding: 1.2rem 1.3rem; position: relative; } .context .reset { position: absolute; right: 1.3rem; top: 1.3rem; }
 .window { display: flex; gap: 5px; align-items: center; margin: .8rem 0 0; } .window i { width: 26px; height: 9px; border-radius: 5px; background: var(--paper); } .window i.on { background: var(--honey); } .window span { font-size: .9rem; color: var(--honey); margin-left: .6rem; }
 .facts { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .8rem; } .facts li { background: var(--paper); border-radius: 9px; padding: .22rem .75rem; font-size: .9rem; }
@@ -84,14 +91,14 @@ input:focus, textarea:focus { outline: 0; background: var(--paper); border-color
 .snack { position: fixed; left: 50%; bottom: 2rem; transform: translateX(-50%); display: flex; gap: 1.2rem; align-items: center; max-width: min(34rem, 92vw); padding: .7rem 1.2rem; border-radius: 14px; background: var(--leaf-deep); color: var(--paper); z-index: 9; animation: rise .35s var(--glide) both; } .snack .link { color: var(--apricot); font-weight: 600; flex: none; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 16px); } }
 /* 质感：变量见 ui/theme.css */
-.flow > section, .context { background-image: var(--grain); }
-.settings, .flow > section, .context, .card, .tile { box-shadow: var(--rest); } .snack { box-shadow: var(--lift); }
+.flow > section, .portrait, .context { background-image: var(--grain); }
+.settings, .flow > section, .portrait, .context, .card, .tile { box-shadow: var(--rest); } .snack { box-shadow: var(--lift); }
 .track, .segments, .rail::before, input[type=text], input[type=number], textarea { box-shadow: var(--sunk); }
 .small-main { box-shadow: var(--press); } .small-main:active { box-shadow: var(--pressed); } .chip[aria-pressed=true] { box-shadow: var(--sunk); }
 .rail input::-webkit-slider-thumb { box-shadow: var(--rest); }
 
 @media (max-width: 860px) {
-  .settings { padding: .2rem 1.1rem; } .row { grid-template-columns: 40px 1fr auto; gap: .5rem .8rem; } .control, .row:has(.chips.grid) .control { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; } .chips { justify-content: flex-start; }
+  .settings { padding: .2rem 1.1rem; } .row { grid-template-columns: 40px 1fr auto; gap: .5rem .8rem; } .control, .row.wide .control { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; } .chips { justify-content: flex-start; }
   .flow { grid-template-columns: 1fr; } .belt { width: 5rem; justify-self: center; margin: .3rem 0; } .budget { width: 100%; } .numbers { flex-wrap: wrap; } .numbers input[type=text] { flex-basis: 100%; }
   .context .reset { position: static; margin-top: .8rem; }
 }

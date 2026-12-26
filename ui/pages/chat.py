@@ -5,6 +5,7 @@ import streamlit as st
 
 from src.agents.desk import TOOLS
 from src.agents.team import EXPERTS
+from src.customers import TRAITS
 from src.errors import classify
 from src.payment_methods import PAYMENT_METHODS
 from src.preferences import NAMES
@@ -13,7 +14,7 @@ from ui.citations import cited, references
 from ui.context import current, draw, esc, say, tag
 from ui.i18n import phrase, speaking, tr
 
-PAGE_SIZE = 10
+PAGE_SIZE, CHOICES_SHOWN = 10, 6
 PICTURES = {'lead': 'advice', 'memory': 'habit', 'title': 'habit', **{name: 'advice' for name in EXPERTS}, **{name: tool.picture for name, tool in TOOLS.items()}}
 CONFIRM = {'payment': '确认付款', 'refund': '确认退款', 'ticket': '登记工单'}
 OPEN = {'payment': '还没有付款，请核对后确认。', 'refund': '还没有提交申请，请核对后确认。', 'ticket': '点一下才会登记。只记录在本地，没有真人实时接单。'}
@@ -49,11 +50,17 @@ def choose_orders(entry, key):
     """退款选单：只列能退的订单，勾好后一起申请。"""
     with st.container(key='pick_' + key):
         st.markdown('**' + tr('要退哪几笔？') + '**')
-        chosen = []
-        for item in entry['candidates']:
-            oid = item['order_id']
-            if st.toggle(f"{oid}　{cards.names(known.get(oid, {}))[0]}　{cards.money(item['amount'])}", key=f'{key}_order_{oid}'):
+        chosen, whole = [], entry['candidates']
+        # 最近的在前；太多时先列几笔，其余点开再看。
+        visible = whole if st.session_state.get(key + '_all') or len(whole) <= CHOICES_SHOWN + 1 else whole[:CHOICES_SHOWN]
+        for item in visible:
+            oid, row = item['order_id'], known.get(item['order_id'], {})
+            when = tr('{0} 签收', row['delivered_date']) if row.get('delivered_date') else tr('{0} 下单', row['order_date']) if row else ''
+            if st.toggle(f"{oid}　{cards.names(row)[0]}　{cards.money(item['amount'])}　:gray[{when}]", key=f'{key}_order_{oid}'):
                 chosen.append(item)
+        if len(visible) < len(whole) and st.button(tr('显示其余 {0} 笔', len(whole) - len(visible)), key=key + '_more', type='tertiary'):
+            st.session_state[key + '_all'] = True
+            st.rerun()
         total = sum(float(i['amount']) for i in chosen)
         st.caption(tr('已选 {0} 笔，合计 {1}。点按钮后才会提交申请。', len(chosen), cards.money(total)) if chosen else tr('选好后再提交，不选就什么都不会发生。'))
         place = st.empty()
@@ -130,8 +137,8 @@ def show_memory(notes):
     """这句话让记忆有了什么变化，由记忆 Agent 的实际结果生成。"""
     lines = []
     for note in notes:
-        name, value = tr(NAMES[note['key']]), phrase(note['key'], note['value']) if note.get('value') else ''
-        lines.append({'kept': tr('已记住：{0}，{1}', name, value), 'learned': tr('你说过 {2} 次，已转为长期记忆：{0}，{1}', name, value, note.get('count')), 'forgotten': tr('已忘记：{0}', name),
+        name, value = tr(NAMES.get(note['key']) or TRAITS[note['key']]), str(note['value']) if note['state'] == 'profile' else phrase(note['key'], note['value']) if note.get('value') else ''
+        lines.append({'kept': tr('已记住：{0}，{1}', name, value), 'learned': tr('你说过 {2} 次，已转为长期记忆：{0}，{1}', name, value, note.get('count')), 'forgotten': tr('已忘记：{0}', name), 'profile': tr('已更新你的画像：{0}，{1}', name, value),
             'session': tr('只在这次会话里：{0}，{1}', name, value), 'watching': tr('先记在短期记忆：{0}，{1}（{2}/{3}）', name, value, note.get('count'), note.get('need'))}[note['state']])
     draw(tag('div', *(tag('span', art.icon('habit', 18), esc(line)) for line in lines), cls='noted'))
 
@@ -200,7 +207,7 @@ def questions():
         ('advice', 'rose', '售后与选购', '专家边查边给建议', [tr('{0} 有问题，怎么处理？', received) if received else tr('商品有问题该怎么处理？'), tr('周末去露营，有什么能带的？')]),
         ('slip', 'orange', '付款与退款', '先出单子，你确认了才办', [tr('帮我付 {0} 这笔订单', unpaid) if unpaid else tr('我的订单都付清了吗？'), tr('能退的订单都帮我申请退款')]),
         ('web', 'blue', '资料里没有的', '联网补充，并注明来源', [tr('无线耳机一般能用几年？'), tr('冰箱一般选多大的？')]),
-        ('habit', 'yellow', '习惯和多件事', '记住偏好，一句话办几件', [tr('以后回答尽量简短，先说结论'), tr('查 {0} 物流，看 {1} 能退吗', shipped, received) if shipped and received else tr('列出我的订单，再说说怎么退货')])]
+        ('habit', 'yellow', '习惯和多件事', '记住偏好，一句话办几件', [tr('以后回答尽量简短，先说结论'), tr('{0} 到哪了？{1} 能退吗？', shipped, received) if shipped and received else tr('列出我的订单，再说说怎么退货')])]
 
 
 def welcome():

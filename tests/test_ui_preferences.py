@@ -74,3 +74,14 @@ def test_values_outside_the_choices_stay_visible(page):
     page.app.run()
     items = {i['key']: i for i in page.data['items']}
     assert items['language']['other'] and items['language']['text'] == '日语' and ['帐篷', '帐篷'] in items['shopping_category']['options']
+
+
+def test_the_profile_can_be_read_edited_and_undone(page):
+    traits = lambda data: {t['key']: t['value'] for t in data['portrait']}
+    before = traits(page.data)
+    assert before['region'] == '杭州' and len(before) == 11
+    data = page.act('trait', key='region', value='上海')
+    assert traits(data)['region'] == '上海' and data['events'][0]['id'].startswith('p') and '上海' in data['events'][0]['text']
+    assert traits(page.act('undo', id=data['events'][0]['id'])) == before
+    page.act('trait', key='age', value='很大')
+    assert '120' in page.app.error[0].value

@@ -31,8 +31,8 @@ class Team:
         self.lines[who].extend(lines)
         return self
 
-    def notes(self, *items):
-        return self.says('memory', json.dumps({'items': list(items)}, ensure_ascii=False))
+    def notes(self, *items, about=()):
+        return self.says('memory', json.dumps({'items': list(items), 'about': list(about)}, ensure_ascii=False))
 
     def prompts(self, who):
         """某个角色每次收到的全部文字。"""
