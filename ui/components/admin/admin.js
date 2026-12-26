@@ -10,9 +10,9 @@ const parts = {
   portrait(root, data, state, send) {
     const L = data.labels;
     // 画像：点一下就地换成输入框，回车或移开焦点保存。
-    const trait = (t) => {
-      const box = el('li', '');
-      const show = button('trait', [el('span', 'what', t.name), el('b', t.text ? '' : 'none', t.text || L.unknown), t.quote ? el('span', 'quote', `“${t.quote}”`) : null], () => {
+    const trait = (t, tone) => {
+      const box = el('li', 'trait', el('span', `tile ${tone}`, picture(t.icon)));
+      const show = button('edit', [el('span', 'what', t.name), el('b', t.text ? '' : 'none', t.text || L.unknown), t.quote ? el('span', 'quote', `“${t.quote}”`) : null], () => {
         const input = field(t.value ?? '', { maxLength: 60, ariaLabel: t.name });
         let over = false;
         const done = (keep) => {
@@ -39,7 +39,7 @@ const parts = {
       setTimeout(() => snack.remove(), 6000);
     }
     state.event = latest?.id;
-    root.replaceChildren(...[el('h2', '', L.portrait), el('p', 'lead', L.portraitAbout), el('section', 'board', el('ul', 'traits', data.traits.map(trait)), history), snack].filter(Boolean));
+    root.replaceChildren(...[el('h2', '', L.portrait), el('p', 'lead', L.portraitAbout), el('section', 'board people', data.groups.map((g) => el('div', 'lane', el('span', 'when', g.name), el('ul', 'stops', g.traits.map((t) => trait(t, g.tone))))), history), snack].filter(Boolean));
   },
 
   // 骨架只建一次，之后每秒只改状态和数字，动画不会被打断。

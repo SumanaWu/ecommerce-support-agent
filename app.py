@@ -6,7 +6,7 @@ import streamlit as st
 from src.service import SupportService
 from ui.art import LOGO
 from ui.context import bind, draw, inject_styles, say, tag
-from ui.i18n import tr
+from ui.i18n import english, tr
 
 st.set_page_config(page_title=tr('电商订单与售后助手'), page_icon='ui/icon.svg', layout='wide', initial_sidebar_state='auto')
 
@@ -17,8 +17,12 @@ def service():
 
 
 def keep(name, widget):
-    """跳转页面时侧栏控件会恢复默认值，所以客户和语言另存一份，控件只负责改它。"""
+    """跳转页面时侧栏控件会恢复默认值，所以客户另存一份，控件只负责改它。"""
     st.session_state[name] = st.session_state[widget]
+
+
+def switch_language():
+    st.session_state['language'] = '中文' if english() else 'English'
 
 
 customer = st.session_state.setdefault('customer', 'customer_a')
@@ -27,6 +31,7 @@ pages = [st.Page('ui/pages/chat.py', title=tr('对话'), url_path='chat', defaul
 page = st.navigation(pages, position='top')
 inject_styles()
 svc = service()
+st.button(tr('Switch to English'), key='ui_language', icon=':material/translate:', on_click=switch_language, help=tr('Switch to English'))  # 用对方的语言写，看不懂当前界面的人也认得
 
 with st.sidebar:
     draw(tag('div', LOGO, tag('b', say('电商订单与售后助手')), cls='brand'))
@@ -64,7 +69,6 @@ with st.sidebar:
                     open_session(item['session_id'])
                     st.switch_page(pages[0])
     recent()
-    st.segmented_control('Language / 界面语言', ['中文', 'English'], default=st.session_state.setdefault('language', '中文'), required=True, key='ui_language', on_change=keep, args=('language', 'ui_language'), label_visibility='collapsed')
 
 bind(svc, user_id, session_id)
 page.run()

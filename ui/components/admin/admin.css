@@ -1,11 +1,12 @@
 /* 后台管理：公共部分在 ../sheet.css。 */
 .lead { color: var(--muted); font-size: .95rem; margin: -.5rem 0 .9rem; }
 .link { color: var(--muted); font-size: .9rem; } .what, .quote { color: var(--muted); font-size: .86rem; display: block; }
-/* 画像：和流程里的节点同一种小块 */
-.traits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .6rem; } .traits li { display: grid; min-width: 0; border-radius: 14px; background: var(--page); }
-.traits input[type=text] { width: auto; margin: .6rem; align-self: center; }
-.trait { text-align: left; padding: .6rem .95rem .7rem; min-width: 0; border-radius: 14px; display: grid; align-content: start; transition: background-color .3s, box-shadow .2s, transform .2s var(--glide); } .trait:hover { transform: translateY(-2px); background: var(--mist); box-shadow: var(--rest); }
-.trait b { font-weight: 600; font-size: .98rem; overflow-wrap: anywhere; } .trait b.none { color: var(--muted); font-weight: 400; }
+/* 画像：和流程里的节点同一种小块，按内容长短排满一行 */
+.people { padding-block: .5rem; } .people .lane:first-child { border-top: 0; } .people .history { margin: .3rem 0 .8rem; }
+.trait { position: relative; flex: 1 1 auto; max-width: 100%; display: flex; align-items: center; gap: .8rem; padding: .55rem 1rem .55rem .6rem; border-radius: 14px; background: var(--mist); transition: box-shadow .2s, transform .2s var(--glide); } .trait:hover { transform: translateY(-2px); box-shadow: var(--rest); }
+.trait .tile { width: 38px; height: 38px; flex: none; box-shadow: none; } .trait input[type=text] { width: 100%; min-width: 9rem; }
+.edit { text-align: left; min-width: 0; flex: 1; } .edit::after { content: ""; position: absolute; inset: 0; border-radius: 14px; } .edit:focus-visible { outline: 0; } .edit:focus-visible::after { outline: 2px solid var(--leaf); outline-offset: 2px; }
+.edit b { display: block; font-weight: 600; font-size: .98rem; line-height: 1.45; overflow-wrap: anywhere; } .edit b.none { color: var(--muted); font-weight: 400; }
 .tile .icon { stroke-width: 3; } .icon .k { fill: var(--peach); stroke: var(--peach); }
 .board { background: var(--paper); border-radius: 20px; padding: 1.2rem 1.6rem 1.4rem; box-shadow: var(--rest); }
 

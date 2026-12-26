@@ -39,7 +39,21 @@ _TOPICS = {
     'web': '<circle cx="21" cy="21" r="15"/><path d="M6 21h30M21 6c-9 9-9 21 0 30M21 6c9 9 9 21 0 30"/><path class="k" d="M33 30l11 11-3 3-11-11z"/>',
     'habit': '<path d="M9 7h24v34H9z"/><path d="M15 17h12M15 24h12M15 31h7"/><path class="k" d="M29 7h9v15l-4.5-4-4.5 4z"/>',
 }
-ICONS = _ICONS | _TOPICS
+# 人物画像各个方面的图标。
+_PERSON = {
+    'gender': '<circle cx="24" cy="16" r="9"/><path d="M8 42c0-9 7-14 16-14s16 5 16 14z"/><circle class="k" cx="24" cy="36" r="2.5"/>',
+    'age': '<path d="M7 26h34v15H7zM7 33c4 4 7 4 11 0 4 4 8 4 12 0 4 4 7 4 11 0M24 26v-9"/><path class="k" d="M24 5c4 5 4 9 0 10-4-1-4-5 0-10z"/>',
+    'region': '<path d="M24 43C14 32 9 26 9 19a15 15 0 0 1 30 0c0 7-5 13-15 24z"/><circle class="k" cx="24" cy="19" r="5.5"/>',
+    'identity': '<path d="M5 12h38v27H5z"/><circle cx="16" cy="22" r="4"/><path d="M9 33c1-4 3-5 7-5s6 1 7 5M29 28h9M29 33h6"/><path class="k" d="M29 18h9v4h-9z"/>',
+    'family': '<circle cx="15" cy="15" r="7"/><circle cx="34" cy="19" r="5.5"/><path d="M3 40c0-9 5-13 12-13s12 4 12 13zM31 30c8-2 14 2 14 10H33"/><circle class="k" cx="15" cy="35" r="2.5"/>',
+    'home': '<path d="M5 23L24 7l19 16M10 19v22h28V19"/><path class="k" d="M20 28h8v13h-8z"/>',
+    'scene': '<circle cx="24" cy="24" r="17"/><path d="M24 13v11l8 5"/><circle class="k" cx="24" cy="24" r="3"/>',
+    'interests': '<path d="M24 41C11 32 5 25 5 17a9.5 9.5 0 0 1 19-3 9.5 9.5 0 0 1 19 3c0 8-6 15-19 24z"/><circle class="k" cx="33" cy="17" r="3"/>',
+    'spending': '<path d="M6 14h32a4 4 0 0 1 4 4v19a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4zM6 14l25-7v7"/><path class="k" d="M31 24h13v8H31a4 4 0 0 1 0-8z"/>',
+    'priority': '<path d="M24 5l6 12 13 2-9.5 9 2 13L24 35l-11.5 6 2-13L5 19l13-2z"/><circle class="k" cx="24" cy="25" r="4"/>',
+    'decision': '<path d="M24 7v34M14 41h20M8 14h32M8 14L3 27h11zM40 14l-6 13h11z"/><path class="k" d="M3 27h11c0 7-11 7-11 0zM34 27h11c0 7-11 7-11 0z"/>',
+}
+ICONS = _ICONS | _TOPICS | _PERSON
 
 
 def icon(name, size=40):

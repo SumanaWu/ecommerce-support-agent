@@ -9,6 +9,7 @@ from src import telemetry
 from src.agents import lead
 from src.agents.desk import TOOLS
 from src.agents.team import EXPERTS
+from src.customers import TRAITS
 from tests.helpers import HERE, ME, open_app
 from tests.team import slip
 from ui.components import admin as component
@@ -43,9 +44,9 @@ def nodes(data):
 
 
 def test_the_profile_can_be_read_edited_and_undone(page):
-    traits = lambda data: {t['key']: t['value'] for t in data['portrait']['traits']}
+    traits = lambda data: {t['key']: t['value'] for g in data['portrait']['groups'] for t in g['traits']}
     before = traits(page.data)
-    assert before['region'] == '杭州' and len(before) == 11
+    assert before['region'] == '杭州' and set(before) == set(TRAITS), '画像新增一项时，也要分到某一行'
     data = page.act('trait', key='region', value='上海')
     assert traits(data)['region'] == '上海' and '上海' in data['portrait']['events'][0]['text']
     assert traits(page.act('undo', id=data['portrait']['events'][0]['id'])) == before

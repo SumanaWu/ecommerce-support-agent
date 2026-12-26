@@ -57,6 +57,6 @@ def slips(app):
 
 
 def language(app, value):
-    next(c for c in app.get('button_group') if c.key == 'ui_language').set_value(value).run()
-    assert not app.exception, app.exception
+    next(b for b in app.button if b.key == 'ui_language').click().run()
+    assert not app.exception and app.session_state['language'] == value, app.exception
     return app

@@ -29,6 +29,8 @@ STEPS = {'facts': ['parcel', 'green', '主管开口前先读好全部订单、�
     'clerk': ['slip', 'yellow', '只看对话，判断客户是真的要办，还是在打听或说情况；不是要办就不出单子'],
     'memory': ['habit', 'rose', '留意客户的习惯、对回答的要求和近况，更新记忆和画像'],
     'title': ['habit', 'blue', '回复之后在后台概括，不占等待时间']}
+# 画像按三类排成三行：[名字, 色系, 各个方面]。
+GROUPS = [['基本情况', 'green', ['gender', 'age', 'region', 'identity']], ['生活', 'yellow', ['family', 'home', 'scene', 'interests']], ['购物', 'orange', ['spending', 'priority', 'decision']]]
 NAMES = {'facts': '备好事实', 'check': '核对数字', 'reply': '回复客户'}
 
 
@@ -55,7 +57,8 @@ def portrait():
     profile, spoken = people.profile(user_id), {}
     for change in reversed(people.changes(user_id, 100)):
         spoken[change['trait']] = change['quote']  # 每个方面最近一次改动依据的原话
-    return {'part': 'portrait', 'who': user_id, 'traits': [{'key': k, 'name': tr(v), 'value': profile.get(k), 'text': tr(str(profile[k])) if k in profile else '', 'quote': spoken.get(k)} for k, v in TRAITS.items()],
+    trait = lambda k: {'key': k, 'name': tr(TRAITS[k]), 'icon': art.icon(k, 24), 'value': profile.get(k), 'text': tr(str(profile[k])) if k in profile else '', 'quote': spoken.get(k)}
+    return {'part': 'portrait', 'who': user_id, 'groups': [{'name': tr(name), 'tone': tone, 'traits': [trait(k) for k in keys]} for name, tone, keys in GROUPS],
         'events': [{'id': c['id'], 'action': c['action'], 'text': told(c), 'time': moment(c['created_at']).astimezone().strftime('%m-%d %H:%M')} for c in people.changes(user_id, 12)],
         'labels': {k: tr(v) for k, v in {'portrait': '人物画像', 'portraitAbout': '推荐商品时参考。客户在对话里说到自己的情况变了，会跟着更新；点一下也能改。', 'unknown': '还不知道', 'history': '最近变更', 'undo': '撤销'}.items()}}
 
