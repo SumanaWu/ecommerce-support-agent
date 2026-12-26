@@ -37,6 +37,15 @@ def test_lead_can_look_again_after_seeing_results(stocked, team):
     assert '承重10千克' in team.prompts('lead')[2]
 
 
+def test_a_short_rulebook_is_always_at_hand(shelved, team):
+    team.says('lead', '签收后七日内可以退[POL-001]。', call('ask_colleague', name='aftersales', task='看看怎么退最合适'), '可以退[POL-001]。')
+    turn = ask(shelved, '几天能退')
+    assert [s['id'] for s in turn['sources']] == ['POL-001'] and len(team.seen['lead']) == 1
+    assert 'search_library' not in lead.own_tools(shelved.knowledge)
+    ask(shelved, '桌子怎么退', 'next')
+    assert '签收后七日内' in team.prompts('aftersales')[0]
+
+
 def test_things_asked_together_run_together(svc, team, monkeypatch):
     meet = threading.Barrier(2, timeout=5)
 
@@ -68,9 +77,9 @@ def test_numbers_missing_from_the_facts_are_corrected_once(svc, team):
     assert '88.88' in team.prompts('lead')[1] and len(team.seen['lead']) == 2
 
 
-def test_experts_and_web_can_be_switched_off(monkeypatch):
+def test_experts_and_web_can_be_switched_off(svc, monkeypatch):
     monkeypatch.setenv('SUPPORT_DISABLE', 'experts,web')
-    assert not {'ask_colleague', 'search_web'} & set(lead.own_tools())
+    assert not {'ask_colleague', 'search_web'} & set(lead.own_tools(svc.knowledge))
 
 
 def test_a_slip_written_with_its_message_needs_no_second_thought(svc, team):

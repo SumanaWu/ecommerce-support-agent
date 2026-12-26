@@ -10,10 +10,10 @@ import unicodedata
 import uuid
 from pathlib import Path
 
+from src.context import estimate
 from src.digest import digest
 
-
-SHELF_CHARS = 2400
+SHELF_CHARS, RULEBOOK_TOKENS = 2400, 6000
 
 
 def normalized(text):
@@ -98,6 +98,15 @@ class KnowledgeStore:
         """对全部资料都适用的说明，每类资料一份。"""
         return [{'id': f'ALL-{k["kind"].upper()}', 'kind': k['kind'], 'title': {'policy': '全部规则的通用说明', 'product': '全部商品的通用说明'}[k['kind']],
             'content': ' '.join(text for _, text in k['common'])} for k in self.outline()['kinds'] if k['common']]
+
+    def rulebook(self):
+        """去掉套话后的全部规则。放得进提示词就整本给模型：一件事常牵涉好几条规则，检索容易漏，漏了又要多查一轮。太多时返回空，改用检索。"""
+        rules = [{'id': d['id'], 'kind': 'policy', 'category': g['category'], 'title': d['name'], 'content': ''.join(g['shared']) + d['lead'], 'files': [d['id']]} for g in self.groups('policy') for d in g['docs']]
+        return rules if estimate(''.join(r['id'] + r['content'] for r in rules)) <= RULEBOOK_TOKENS else []
+
+    def handbook(self):
+        """每轮都相同、始终在手边的资料：通用说明和整本规则。"""
+        return self.common() + self.rulebook()
 
     def product(self, name):
         """按名称、别名、型号或编号对到商品，返回 {id, name, category}；对不上返回空。"""

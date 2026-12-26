@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from src import slips
 from src.agents.desk import TOOLS, describe_order
-from src.agents.team import EXPERTS, FACTS, available, enabled
+from src.agents.team import EXPERTS, FACTS, available, enabled, handbook
 from src.context import plain
 from src.preferences import NAMES, readable
 
@@ -18,8 +18,8 @@ ROLE = '''你是这家网购平台的客服主管，直接和客户对话。客�
 
 怎么工作：
 - 先弄清客户此刻真正想要什么。结合整段对话、他的订单和还没点的单子，理解省略、指代、错别字、方言、反话和情绪；前后改口以最后的意思为准。
-- 每条消息附带的事实是刚从系统读出来的。其中的资料已经用他的原话在全部规则和商品里检索过，按相关程度排好；同一件事换个说法再查，得到的还是这些。所以里面有依据就直接答，没有就说资料里没有写。只有他用了指代、或者还有别的事没查到时才再查，要查的一次想全、同时查。不相关的条目不用提。
-- 事情复杂、要多方查证或比较时，请同事帮忙，可以同时请几位；简单的事不要惊动他们。
+- 每条消息附带的事实是刚从系统读出来的，其中的资料是用他的原话查到的，按相关程度排好。有依据就直接答，没有就说资料里没有写。只有他用了指代、或者还有别的事没查到时才再查，要查的一次想全、同时查。不相关的条目不用提。
+- 手里的事实不够、还要多方查证或比较时，请同事帮忙，可以同时请几位；够答就自己答。
 - 客户一次说了几件事就都处理，别漏。带条件的事先用事实判断条件是否成立。
 - 他说得很笼统，比如只说了一样东西，就先告诉他这件东西眼下最基本的情况，再问他想了解哪方面，不替他假设要退要买。
 - 订单和对话里已经有的信息不再向他要。
@@ -50,22 +50,20 @@ def _consult_spec():
     class ask_colleague(BaseModel):
         name: str = Field(description='请谁', pattern=f'^({names})$')
         task: str = Field(min_length=4, max_length=600, description='写成独立完整的任务：客户的情况、要弄清什么。他看得到订单，看不到对话')
-    ask_colleague.__doc__ = '请一位专家同事独立查证或判断一个问题，他会把结论交给你。可以同时请几位，各给一个任务。\n' + '\n'.join(f'- {a.name} {a.label}：{a.use}' for a in EXPERTS.values())
+    ask_colleague.__doc__ = '请一位专家同事独立查证一个问题，他会把结论交给你。可以同时请几位，各给一个任务。\n他一开始看到的订单和资料和你手里的一样，价值在于接着多查几轮；客户要为此多等好几秒。手里的事实已经够答，就自己答。\n' + '\n'.join(f'- {a.name} {a.label}：{a.use}' for a in EXPERTS.values())
     return ask_colleague
 
 
 ASK = _consult_spec()
 
 
-def own_tools():
-    return available(OWN_TOOLS) + ((ASK.__name__,) if enabled('experts') else ())
+def own_tools(library):
+    return available(OWN_TOOLS, library) + ((ASK.__name__,) if enabled('experts') else ())
 
 
 def system(library):
     """不随客户变化的部分放在最前面，模型服务可以复用缓存。"""
-    common, shelves = library.common(), library.categories('product')
-    extra = '\n\n以下说明对平台全部资料都适用：\n' + '\n'.join(f"[{c['id']}] {c['content']}" for c in common) if common else ''
-    return SystemMessage(content=f'{ROLE}\n\n{FACTS}' + (f"\n\n在售品类只有：{'、'.join(shelves)}。" if shelves else '') + extra)
+    return SystemMessage(content=f'{ROLE}\n\n{FACTS}{handbook(library)}')
 
 
 def wishes(settings, session):
@@ -82,7 +80,7 @@ def facts(orders, products, open_slips, earlier, found, library_note):
         parts.append('屏幕上等客户点按钮的单子：\n' + '\n'.join(f"{s['slip_id'][:6]} {slips.KINDS[s['kind']]}" + (f" 订单 {s['order_id']} 金额 {s['amount']}" if s['order_id'] else '') + '：客户还没点按钮，没有办理' for s in open_slips))
     if earlier:
         parts.append('他更早说过：' + ' / '.join(earlier))
-    parts.append('用他这句话在全部资料里查到的：\n' + (found or library_note or '没有'))
+    parts.append('用他这句话查到的资料：\n' + (found or library_note or '没有'))
     return '\n\n'.join(parts)
 
 

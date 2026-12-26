@@ -7,7 +7,7 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from src import telemetry
 from src.agents.desk import TOOLS, use
-from src.agents.team import FACTS, available
+from src.agents.team import FACTS, available, handbook
 from src.errors import ServiceError
 from src.llm import as_text, call_model, get_llm
 
@@ -33,8 +33,8 @@ def together(jobs):
 
 def consult(agent, task, desk, briefing):
     """请一位专家独立处理一个任务，返回 {text, ok, steps}。briefing 是主控手边已有的事实。"""
-    allowed, steps = available(agent.tools), []
-    messages = [SystemMessage(content=f'{agent.role}\n你的结论交给客服主管，由他答复客户。先写结论，再写依据，不寒暄，一般不超过300字。互不依赖的查询一次同时做。\n{FACTS}'),
+    allowed, steps = available(agent.tools, desk.library), []
+    messages = [SystemMessage(content=f'{agent.role}\n你的结论交给客服主管，由他答复客户。先写结论，再写依据，不寒暄，一般不超过300字。互不依赖的查询一次同时做。\n{FACTS}{handbook(desk.library)}'),
         HumanMessage(content=f'{briefing}\n\n交给你的任务：{task}')]
     try:
         for step in range(agent.steps):

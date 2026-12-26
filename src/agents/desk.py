@@ -71,7 +71,7 @@ class search_web(BaseModel):
 
 
 class draft_slip(BaseModel):
-    """出一张单子给客户点按钮。出单子不等于办成，客户点了按钮才会执行；不符合条件时会告诉你原因。"""
+    """客户已经说了要办，才出单子给他点按钮。他在问能不能、该怎么办、有哪些办法时还没有决定，先回答，不出单子。出单子不等于办成，客户点了按钮才会执行；不符合条件时会告诉你原因。"""
     kind: Literal['payment', 'refund', 'ticket'] = Field(description='payment 付款；refund 申请退款；ticket 登记人工工单')
     order_ids: list[int] = Field(default_factory=list, max_length=20, description='涉及的订单，每笔一张。订单号要和客户说的那件商品对得上。退款时客户没说是哪几笔就留空，会出一张让他自己勾选的单子；工单留空')
     reason: str = Field('', max_length=300, description='退款原因或工单要说明的事，用客户的意思概括')
@@ -177,3 +177,7 @@ def use(desk, call, allowed, agent):
         return {'text': '参数不对：' + '；'.join(f"{'.'.join(map(str, e['loc']))} {e['msg']}" for e in exc.errors()[:3]), 'ok': False}
     except (ValueError, ServiceError) as exc:
         return {'text': str(exc), 'ok': False}
+    except Exception:
+        # 一件工具出意外只少一部分内容，不该让整轮回答失败。
+        logger.exception('tool %s failed', name)
+        return {'text': '这一步没有成功，暂时查不到。', 'ok': False}

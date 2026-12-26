@@ -27,7 +27,7 @@ EXPERTS = {a.name: a for a in (
     Agent('researcher', '资料研究员', 'Researcher', '问题要从好几个角度查证，或平台资料和公开知识要一起看',
         '你是资料研究员。把交给你的问题拆开，从不同角度查平台资料，资料没有而公开知识能帮上忙的再联网，最后说清楚：能确定什么、依据是哪份资料、哪些确实查不到。平台资料和网上内容分开说。',
         ('search_library', 'browse_products', 'search_web')),
-    Agent('aftersales', '售后顾问', 'After-sales advisor', '商品有故障、损坏、不合适或迟迟没到，要结合订单和规则判断怎么处理最好',
+    Agent('aftersales', '售后顾问', 'After-sales advisor', '售后情况牵涉好几笔订单、好几条规则或相互矛盾的说法，要逐项查清才能判断',
         '你是售后顾问。结合这笔订单的真实状态、平台规则和这件商品的说明，判断客户有哪些选择、各要满足什么条件、最建议哪一个。涉及故障时先给一两步安全的自查方法；有触电、发热、漏液、异味等危险迹象时先让客户停用。需要保留的凭证写具体。',
         ('search_library', 'browse_products')),
     Agent('shopper', '选购顾问', 'Shopping advisor', '客户想挑东西、比较几款，或描述了一个用途想知道买什么',
@@ -41,5 +41,16 @@ def enabled(feature):
     return feature not in {v.strip() for v in os.environ.get('SUPPORT_DISABLE', '').split(',')}
 
 
-def available(names):
-    return tuple(n for n in names if n != 'search_web' or enabled('web'))
+def available(names, library):
+    """规则已经整本在手边时不再提供检索，商品按品类看就行。"""
+    idle = {n for n, off in (('search_web', not enabled('web')), ('search_library', library.rulebook())) if off}
+    return tuple(n for n in names if n not in idle)
+
+
+def handbook(library):
+    """所有 Agent 都带着的资料，每轮相同，模型服务可以复用缓存。"""
+    write = lambda sources: '\n'.join(f"[{s['id']}] {s['content']}" for s in sources)
+    common, rules, shelves = library.common(), library.rulebook(), library.categories('product')
+    return ''.join((f"\n\n在售品类只有：{'、'.join(shelves)}。" if shelves else '',
+        f'\n\n以下说明对平台全部资料都适用：\n{write(common)}' if common else '',
+        f'\n\n平台的全部规则都在这里，没有写到的就是没有规定：\n{write(rules)}' if rules else ''))

@@ -89,8 +89,15 @@ def library(shelf, tmp_path):
 
 
 @pytest.fixture
-def stocked(svc, library, monkeypatch):
-    """带资料库的服务。"""
+def shelved(svc, library, monkeypatch):
+    """带资料库的服务，规则少，整本在手边。"""
     monkeypatch.setattr('src.agents.desk.get_knowledge', lambda root: library)
     svc.knowledge = library
     return svc
+
+
+@pytest.fixture
+def stocked(shelved, monkeypatch):
+    """规则多到放不下，要靠检索。"""
+    monkeypatch.setattr('src.knowledge.RULEBOOK_TOKENS', 0)
+    return shelved

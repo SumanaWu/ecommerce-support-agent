@@ -52,6 +52,11 @@ def desk_of(state):
     return Desk(state['user_id'], state['session_id'], state['request_id'], state['root'])
 
 
+def known(state):
+    """这一轮能引用的资料：始终在手边的，加上查到的。"""
+    return {s['id']: s for s in desk_of(state).library.handbook()} | state['sources']
+
+
 def gather(state):
     """读出订单现状，并用客户原话预先查一遍资料，多数问题因此一次就能答完。"""
     notify(stage='read')
@@ -59,29 +64,29 @@ def gather(state):
     orders = tools.orders(state['user_id'])
     try:
         if state['message']:
-            found = desk.show(desk.find([state['message']], rules=20, shelves=3))
+            found = desk.show(desk.find([state['message']], 'product' if desk.library.rulebook() else 'all', rules=20, shelves=3))
         products = {o['item']: desk.library.product(o['item']) for o in orders}
     except (ValueError, ServiceError) as exc:
         note, products = str(exc), {}
     waiting = [s for s in slips.listed(state['user_id'], state['session_id']) if s['status'] == 'open']
     briefing = lead.facts(orders, products, waiting, state.get('earlier') or [], found, note)
     messages = [lead.system(desk.library), *(state.get('history') or []), lead.ask(state['message'], briefing, state.get('preferences', ''), state.get('event', ''))]
-    return {'briefing': briefing, 'messages': messages, 'sources': desk.sources | {c['id']: c for c in desk.library.common()}, 'steps': [], 'rounds': 0}
+    return {'briefing': briefing, 'messages': messages, 'sources': desk.sources, 'steps': [], 'rounds': 0}
 
 
 def think_step(state):
     last, extra = state['rounds'] >= lead.ROUNDS, []
     if state.get('suspects'):
-        extra = [SystemMessage(content=f"这份草稿还没有发给客户。其中这些金额、期限或日期在给你的事实里找不到：{'、'.join(state['suspects'])}。没有依据的去掉或改对，重新写出完整的回复，不要提到这次核对。")]
+        extra = [SystemMessage(content=f"这份草稿还没有发给客户。其中这些金额、期限或日期在订单、查到的资料和你标了编号的规则里都找不到：{'、'.join(state['suspects'])}。出自规则的补上编号，没有依据的去掉或改对，重新写出完整的回复，不要提到这次核对。")]
     elif last:
         extra = [SystemMessage(content=WRAP_UP)]
     notify(stage='think')
-    names = lead.own_tools()
+    names, sources = lead.own_tools(desk_of(state).library), known(state)
     spec = specs([n for n in names if n in TOOLS]) + ([lead.ASK] if lead.ASK.__name__ in names else [])
     shown = {'text': ''}
 
     def stream(text):
-        text = lead.visible(text, state['sources'])
+        text = lead.visible(text, sources)
         if text != shown['text']:
             shown['text'] = text
             notify(stage='write', text=text)
@@ -114,7 +119,7 @@ def act(state):
     else:
         name = call['name']
         notify(stage='act', id=call['id'], tool=name, status='running')
-        result = use(desk, call, lead.own_tools(), lead.NAME)
+        result = use(desk, call, lead.own_tools(desk.library), lead.NAME)
     notify(stage='act', id=call['id'], tool=name, status='done' if result['ok'] else 'failed')
     step = {'agent': lead.NAME, 'tool': name, 'input': call['args'], 'ok': result['ok'], 'output': result['text']}
     return {'messages': [ToolMessage(content=result['text'], tool_call_id=call['id'], name=call['name'])], 'sources': desk.sources, 'steps': [step, *result.get('steps', [])]}
@@ -133,17 +138,19 @@ def check(state):
     """草稿里的金额、期限和日期都要在给到主控的事实里找得到；找不到的请它改一次。"""
     if state.get('checked'):
         return {'suspects': []}
-    facts = [state['briefing'], state['message'], state.get('event', ''), *(str(m.content) for m in state.get('history') or []), *(s['output'] for s in state['steps'])]
-    return {'suspects': unsupported(plain(lead.split(state['draft'])[0], state['sources']), '\n'.join(facts)), 'checked': True}
+    draft, sources = lead.split(state['draft'])[0], known(state)
+    facts = [*(sources[i]['content'] for i in references(draft, sources)[1]), state['briefing'], state['message'], state.get('event', ''), *(str(m.content) for m in state.get('history') or []), *(s['output'] for s in state['steps'])]
+    return {'suspects': unsupported(plain(draft, sources), '\n'.join(facts)), 'checked': True}
 
 
 def finish(state):
     """正文、订单卡片、引用和建议分开交给界面。编号和订单号都要真实存在。"""
     text, wanted, suggestions = lead.split(state['draft'])
-    text, used = references(text, state['sources'])
+    sources = known(state)
+    text, used = references(text, sources)
     rows = {o['order_id']: o for o in tools.orders(state['user_id'])}
     return {'response': {'status': 'completed', 'reply': text, 'order_cards': [rows[i] for i in wanted if i in rows], 'suggestions': suggestions,
-        'sources': [state['sources'][i] for i in used], 'steps': state['steps']}}
+        'sources': [sources[i] for i in used], 'steps': state['steps']}}
 
 
 def build_workflow(checkpointer):
