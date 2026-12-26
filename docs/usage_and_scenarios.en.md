@@ -119,6 +119,14 @@ Press “Never mind”, or just say so. Nothing changes until you confirm.
 
 It is still in transit. An order can be refunded when it is paid, either placed or delivered, and has no refund yet.
 
+### Can I still return something after seven days?
+
+You can submit a request, but it is past the no-reason return period. The assistant says so: it has to wait for review and may not be approved.
+
+### What are recommendations based on?
+
+In this order: what you need now, the preferences you have set, what you bought recently, and last your profile. When you buy for someone else, your own situation is left out.
+
 ### Why doesn't it know where my parcel is?
 
 The system only records an order status. There is no parcel location or delivery estimate, so it says it doesn't know.
@@ -171,7 +179,7 @@ Use customer_a; order 1003 is unpaid.
 
 1. `pay the one I haven't paid` A payment slip for 1003, 34.50.
 2. `confirm` Nothing is paid; it points you to the button.
-3. Pick a payment method and press “Confirm payment” The slip is stamped.
+3. Pick a payment method and press “Confirm payment” The slip is stamped “Paid”.
 4. `pay 1003 again` It says the order is already paid. No new slip.
 5. `change the payment method to Alipay` It says this can't be done and doesn't pretend.
 
@@ -195,6 +203,15 @@ Any customer will do.
 3. `how much can the standing desk and the laptop stand hold?` 70 kg and 5 kg, each with a reference.
 4. `does the webcam do 4K?` No, it is 1080p at 30 fps.
 5. `how much is that webcam?` The documents have no prices, and it says so.
+
+### Personal recommendations
+
+Ask similar questions as different customers and the answers differ.
+
+1. As customer_c, ask `what size rice cooker should I get` It suggests a large one for a family of four and mentions the one already bought.
+2. As customer_b, ask `I need something to boil water, which one?` It considers the dormitory power limit first.
+3. As customer_e, ask `recommend a bag for going out` It leans towards a small, light one.
+4. As customer_d, ask `a school bag for my kid in high school` It goes by the child's needs, not the building site.
 
 ### Memory
 

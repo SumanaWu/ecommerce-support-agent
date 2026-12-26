@@ -2,13 +2,9 @@
 
 English · [中文](README.md)
 
-A multi-agent customer support app that runs locally. A lead agent talks to the customer and decides at every step what to look up, which specialist to ask and whether to draw up a slip; it can change its mind once it sees the results. A memory agent listens alongside for habits and changes in the customer’s life. There is no fixed plan, and intent is never guessed from keywords.
+A multi-agent customer support app that runs locally. A lead agent talks to the customer and decides at every step what to look up, which specialist to ask and whether to draw up a slip, with no fixed plan and no keyword matching; a memory agent listens alongside for habits and changes in the customer’s life. Payments, refunds and tickets start as a slip and **run only after the customer presses its button**; code and the database decide amounts, eligibility and ownership. The model is DeepSeek (`deepseek-flash` by default), and questions and documents can be in Chinese or English.
 
-Payments, refunds and support tickets are first drawn up as a slip and **run only after the customer presses its button**. Amounts, eligibility and ownership are decided by code and the database, not by the model.
-
-The model is DeepSeek (`deepseek-flash` by default). Customers write in Chinese or English, and so are the documents.
-
-**All customers, orders, payments and refunds are local samples. No real money or notifications are sent.**
+> All customers, orders, payments and refunds are local samples. No real money or notifications are sent.
 
 ## 1 Files and extension
 
@@ -41,7 +37,7 @@ tests/ eval/ scripts/   Offline tests, real-model evaluation, import and page wa
 knowledge/              Manifest, 200 policies and 200 products
 ```
 
-**To add a specialist,** add one entry to `EXPERTS` in `src/agents/team.py`: role, tools and when to ask. **To add a tool,** write its argument class and function in `src/agents/desk.py` and register one line. The lead agent's instructions, progress and interface names pick it up automatically.
+**To extend it:** for a specialist, add one entry to `EXPERTS` in `src/agents/team.py`: role, tools and when to ask; for a tool, write its argument class and function in `src/agents/desk.py` and register one line. The lead agent's instructions, progress and interface names pick it up automatically.
 
 Long-term rules for coding agents are in [AGENTS.md](AGENTS.md). See the [deep dive](docs/Ecommerce_Agent_Deep_Dive.en.docx) for implementation details, [improvements](IMPROVE.en.md) for past changes, and `LICENSE` and `NOTICE.md` for licensing.
 
@@ -245,35 +241,15 @@ Request models are at `/docs`.
 ## 9 Tests and evaluation
 
 ```bash
-python -m pytest -q                    # offline, no key needed
-python -m scripts.check_ui             # offline walkthrough of the four pages, payment and refund
-# Simulated customers: a model plays different people, a stronger model judges
-python eval/simulate.py people --count 32 --seed 7 --out /tmp/people.json
-python eval/simulate.py run --people /tmp/people.json --report /tmp/result.json --jobs 6
-# Fixed scenarios: pick a file with --scenarios; --memory runs only the memory labels
-python eval/run_quality.py --jobs 4 --scenarios eval/flow_scenarios.json --report /tmp/flow.json
-# Does advice fit the customer? Answered with and without the profile, judged blind
-python eval/advice.py --out /tmp/advice.json
+python -m pytest -q             # offline, no key needed
+python -m scripts.check_ui      # offline walkthrough of the four pages, payment and refund
 ```
 
-Commands under `eval/` call the real model and cost money; start Qdrant and import the documents first. Every customer and scenario uses its own temporary database and never touches `data/`.
-
-| Evaluation | What it covers |
-| --- | --- |
-| `simulate.py` | The main evidence, without model answers; `--code-root` compares two versions of the code |
-| `flow_scenarios.json` | 60 process cases on all 100 orders: asking without deciding, overdue returns, cancelled orders, repeat purchases, changes of mind, permissions |
-| `advice.py` | 10 shopping questions, with and without the profile |
-| `quality_scenarios.json` | 79 groups: references, negation, multiple requests, permissions, money, memory, documents, faults, long chats |
-| `broad_scenarios.json`, `unseen_scenarios.json` | 50 vague or off-document questions; 24 rephrased scenarios |
-| `memory_cases.json` | 64 labeled preferences |
-
-Processes are judged strictly by code: slips, database and memory. Open questions are judged by meaning when the wording differs. Scores and known issues are in the [verification record](eval/results/README.en.md).
+`eval/` calls the real model and costs money: `simulate.py` has a model play customers in free conversation, `run_quality.py` runs fixed scenarios, and `advice.py` compares recommendations with and without the profile. Usage is at the top of each script. Processes are judged strictly by code, open questions by meaning. Scores and known issues are in the [verification record](eval/results/README.en.md).
 
 ## 10 Deployment
 
-The current code suits local or controlled demos. A public service also needs login, HTTPS, backups and a logging policy.
-
-`compose.yaml` starts only Qdrant. The `Dockerfile` builds only the application; it neither starts Qdrant nor imports documents. An application container must share the initialized data directory and reach Qdrant over the Docker network (the complete container flow has not been verified):
+The current code suits local or controlled demos. A public service also needs login, HTTPS, backups and a logging policy. `compose.yaml` starts only Qdrant. The `Dockerfile` builds only the application; it neither starts Qdrant nor imports documents. An application container must share the initialized data directory and reach Qdrant over the Docker network (the complete container flow has not been verified):
 
 ```bash
 docker build -t ecommerce-support-agent .
@@ -290,6 +266,7 @@ The per-customer lock works within one process, so several instances first need 
 
 - **Identity and money:** add login; real payments need provider idempotency keys, callback verification and reconciliation.
 - **Retrieval:** policies repeat long passages, so their vectors are similar; try embedding only titles and rules first.
+- **Personal advice:** slightly better on 30 new questions, but within normal variation, so the gain is not proven.
 - **Evaluation:** both the customers and the judge are models, not real traffic; human review is still needed.
 - **Web content:** only search summaries are used, not full pages.
 - **Deployment:** the full container flow, native Windows and several instances are unverified.
