@@ -46,6 +46,7 @@ python -m scripts.ingest_knowledge --root ./knowledge   # 改了 knowledge/ 后�
 
 - 所有页面共用 `ui/theme.css` 里的颜色和风格，不在别处写死颜色。
 - 浅色、有高级感：鼠尾草绿为主，用户气泡用浅杏橘；主题是“包裹与小票”。
+- 质感像一叠纸：纸纹、投影、凹槽和按键厚度都用 `theme.css` 里的 `--grain`、`--rest`、`--lift`、`--sunk`、`--press`、`--cast`，不另写阴影；白纸上不加纹理，保证文字清楚。
 - 不用紫蓝渐变、发光玻璃、机器人头像、Emoji 图标，也不要卡片套卡片。
 - 有持续动效和交互，但必须支持“减少动态效果”、键盘操作和手机宽度。
 - Streamlit 原生控件做不好的，用 HTML / CSS / JS 组件实现。
