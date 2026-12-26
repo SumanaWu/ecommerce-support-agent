@@ -1,10 +1,8 @@
 """资料库：重复内容只出现一次，每条都能直接看到自己的规定，导入的其他资料同样适用。"""
 import json
 
+from src.digest import digest
 from tests.helpers import open_app, shown
-from tests.test_actions import business
-from tests.test_customer_refunds import svc
-from ui.components.library import digest
 
 
 def document(identifier, title, kind, category, *sections):

@@ -18,7 +18,7 @@ def test_styles_only_use_known_variables():
     for path in (ROOT / 'ui').rglob('*.css'):
         text = path.read_text()
         used, own = set(re.findall(r'var\(--([\w-]+)', text)), set(re.findall(r'--([\w-]+):', text))
-        known = own | set(re.findall(r'--([\w-]+):', (ROOT / 'ui/theme.css').read_text())) | {'i', 'run'}
+        known = own | set(re.findall(r'--([\w-]+):', (ROOT / 'ui/theme.css').read_text())) | {'i', 'run', 'a', 'b', 'at', 'n', 'done'}  # 由程序写在元素上
         assert used <= known, (path.name, used - known)
 
 
@@ -33,5 +33,5 @@ def contrast(a, b):
 
 def test_text_is_readable():
     pairs = [('ink', 'page'), ('ink', 'wash'), ('ink', 'apricot'), ('ink', 'peach'), ('ink', 'peach-deep'), ('muted', 'page'), ('muted', 'wash'), ('muted', 'paper'), ('leaf', 'paper'), ('leaf', 'page'),
-        ('leaf-deep', 'wash'), ('paper', 'leaf'), ('rust', 'apricot-soft'), ('rust', 'paper'), ('blue', 'paper'), ('blue', 'fog')]
+        ('leaf-deep', 'wash'), ('paper', 'leaf'), ('rust', 'apricot-soft'), ('rust', 'paper'), ('blue', 'paper'), ('blue', 'fog'), ('ink', 'fog'), ('ink', 'butter'), ('ink', 'rose'), ('leaf-deep', 'mist'), ('rust', 'apricot'), ('honey', 'butter'), ('berry', 'rose'), ('muted', 'mist'), ('muted', 'fog'), ('muted', 'butter')]
     assert {p: round(contrast(*p), 2) for p in pairs if contrast(*p) < 4.5} == {}

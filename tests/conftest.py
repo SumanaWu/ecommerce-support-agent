@@ -1,60 +1,96 @@
+import json
+
 import pytest
-from contextvars import ContextVar
-from src.runtime_context import active_customer
+from qdrant_client import QdrantClient
 
-stub_runner = ContextVar('stub_runner', default=None)
+from src import tools
+from src.backend.db import get_engine, get_session_factory
+from src.backend.seed import seed
+from src.knowledge import KnowledgeStore
+from src.service import SupportService
+from tests.team import Model, Team
 
-
-@pytest.fixture(autouse=True)
-def offline_planner(monkeypatch):
-    """Keep old scripted fixtures as planner inputs, executing the actual new graph."""
-    from src import orchestrator as workflow, dialogue
-    from src.service import SupportService
-    from tests.fake_model import DemoChatModel, plan_query
-    from src.planning import Plan
-    original_chat = SupportService.chat
-
-    def plan(message, history=None, profile=None):
-        runner = stub_runner.get()
-        if not runner:
-            return Plan.model_validate(plan_query(message, history)).model_dump(), {}
-        result = runner(message, history=history)
-        tasks = []
-        for entry in result.get('trace', []):
-            proposal = entry.get('result', {}).get('pending_action') if isinstance(entry.get('result'), dict) else None
-            operation = proposal['type'] + '.prepare' if proposal else {'get_order_details': 'order.details', 'get_order_status': 'order.status', 'track_shipment': 'order.shipment', 'get_payment_status': 'payment.status'}.get(entry.get('tool'), 'order.details')
-            oid = (proposal or entry.get('args', {})).get('order_id')
-            if oid:
-                tasks.append({'task_id': f't{len(tasks)+1}', 'operation': operation, 'targets': [oid],
-                    'source_text': message, 'intent': 'prepare' if proposal else 'query'})
-        output = Plan.model_validate({'action': 'PLAN', 'tasks': tasks}).model_dump() if tasks else plan_query(message, history)
-        return output, result.get('usage', {})
-
-    def chat(self, user_id, session_id, message, runner=None, request_id=None, listener=None):
-        # A scripted provider is test-only; production has one execution graph.
-        if runner is None:
-            import src.service as service_module
-            runner = getattr(service_module, 'run_orchestrator', None)
-            if runner is None:
-                import sys
-                runner = getattr(sys.modules.get('api'), 'run_orchestrator', None)
-        token = stub_runner.set(runner)
-        try:
-            return original_chat(self, user_id, session_id, message, request_id=request_id, listener=listener)
-        finally:
-            stub_runner.reset(token)
-
-    monkeypatch.setattr(workflow, 'make_plan', plan)
-    # 离线测试默认不提取记忆；对应行为在各自的测试里单独覆盖。
-    monkeypatch.setattr(workflow, 'extract_memory', lambda message: ([], {}))
-    monkeypatch.setattr(dialogue, 'get_llm', DemoChatModel)
-    monkeypatch.setattr(SupportService, 'chat', chat)
+RULES = {'退货期限': '签收后七日内可以申请无理由退货。', '配送时效': '普通配送参考三至五个工作日。', '发票': '订单完成后可以申请电子发票。'}
+GOODS = {'升降桌': 'Standing Desk', '键盘': 'Mechanical Keyboard'}
 
 
 @pytest.fixture(autouse=True)
-def customer_scope():
+def team(monkeypatch):
+    """离线测试不碰真实模型。"""
     import streamlit as st
     st.cache_resource.clear()
-    token = active_customer.set('customer_a')
-    yield
-    active_customer.reset(token)
+    monkeypatch.delenv('SUPPORT_DISABLE', raising=False)
+    team = Team()
+    for module in ('runner', 'memory_agent', 'title'):
+        monkeypatch.setattr(f'src.agents.{module}.get_llm', lambda: Model(team))
+    return team
+
+
+@pytest.fixture
+def business(tmp_path):
+    engine = get_engine('sqlite:///' + str(tmp_path / 'business.sqlite'))
+    tools.configure_db(engine)
+    with get_session_factory(engine)() as session:
+        seed(session)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def svc(business, tmp_path):
+    service = SupportService(tmp_path / 'memory.sqlite')
+    yield service
+    service.close()
+
+
+class Tokenizer:
+    def encode(self, text, **options):
+        return [ord(c) for c in text]
+
+    def decode(self, ids, **options):
+        return ''.join(chr(c) for c in ids)
+
+
+class Encoder:
+    """按字面重合度给向量，够用来分出先后。"""
+    tokenizer = Tokenizer()
+
+    def encode(self, texts, **options):
+        import numpy as np
+        rows = np.full((len(texts), 384), 1e-3)
+        for row, text in zip(rows, texts):
+            for char in text.split(': ', 1)[-1]:
+                row[ord(char) % 384] += 1
+        return rows / np.linalg.norm(rows, axis=1, keepdims=True)
+
+
+@pytest.fixture
+def shelf(tmp_path):
+    """写一份小资料，返回目录。"""
+    folder = tmp_path / 'corpus'
+    folder.mkdir()
+    documents, products = [], []
+    for n, (title, text) in enumerate(RULES.items(), 1):
+        (folder / f'p{n}.md').write_text(f'# {title}\n\n## 具体规定\n\n{text}')
+        documents.append({'id': f'POL-{n:03d}', 'file': f'p{n}.md', 'title': title, 'kind': 'policy', 'category': title, 'version': '1'})
+    for n, (name, alias) in enumerate(GOODS.items(), 1):
+        (folder / f's{n}.md').write_text(f'# {name}\n\n## 规格\n\n{name}承重{n}0千克。')
+        products.append({'id': f'P{n}', 'name': name, 'model': f'M{n}', 'aliases': [alias]})
+        documents.append({'id': f'SKU-{n:03d}', 'file': f's{n}.md', 'title': name, 'kind': 'product', 'category': name, 'version': '1', 'product_id': f'P{n}'})
+    (folder / 'manifest.json').write_text(json.dumps({'products': products, 'documents': documents}))
+    return folder
+
+
+@pytest.fixture
+def library(shelf, tmp_path):
+    store = KnowledgeStore(tmp_path / 'library', client=QdrantClient(':memory:'), model=Encoder())
+    store.ingest(shelf)
+    return store
+
+
+@pytest.fixture
+def stocked(svc, library, monkeypatch):
+    """带资料库的服务。"""
+    monkeypatch.setattr('src.agents.desk.get_knowledge', lambda root: library)
+    svc.knowledge = library
+    return svc

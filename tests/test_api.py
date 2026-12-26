@@ -1,86 +1,72 @@
+"""HTTP 接口与页面共用同一套服务和同一套边界。"""
+import pytest
 from fastapi.testclient import TestClient
 
 import api
-import pytest
-from src.service import SupportService
+from tests.helpers import HERE, ME, order
+from tests.team import slip
 
-@pytest.fixture(autouse=True)
-def isolated_sessions(monkeypatch, tmp_path):
-    monkeypatch.setattr(api, "service", SupportService(tmp_path / "memory.sqlite"))
-
-client = TestClient(api.app)
-
-FAKE_RESULT = {
-    "reply": "Your order 1001 has been delivered.",
-    "agent": "order",
-    "trace": [
-        {
-            "agent": "order",
-            "tool": "get_order_status",
-            "args": {"order_id": 1001},
-            "result": {"order_id": 1001, "status": "delivered"},
-        }
-    ],
-    "usage": {"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
-    "cached": False,
-}
+WHO = {'user_id': ME, 'session_id': HERE}
 
 
-def test_health():
-    response = client.get("/health")
-    assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+@pytest.fixture
+def http(svc, monkeypatch):
+    monkeypatch.setattr(api, 'service', svc)
+    return TestClient(api.app)
 
 
-def test_chat_returns_agent_reply_and_trace(monkeypatch):
-    monkeypatch.setattr(api, "run_orchestrator", lambda *_a, **_k: FAKE_RESULT, raising=False)
-
-    response = client.post("/chat", json={"message": "where is order 1001?"})
-
-    assert response.status_code == 200
-    body = response.json()
-    assert "Delivered" in body["reply"] and "已签收" not in body["reply"]
-    assert body["agent"] == "order"
-    assert body["trace"][0]["tool"] == "get_order_status"
-    assert body["usage"]["total_tokens"] == 15
-    assert "session_id" in body
+def test_chat_and_replay(http, team):
+    team.says('lead', '你好呀。')
+    assert http.get('/health').json() == {'status': 'ok'}
+    first = http.post('/chat', json={**WHO, 'message': '你好', 'request_id': 'r'}).json()
+    assert first['reply'] == '你好呀。' and http.get('/requests/r', params=WHO).json() == first
+    assert http.get('/requests/r', params={**WHO, 'user_id': 'customer_b'}).status_code == 409
+    assert http.post('/chat', json={**WHO, 'message': '别的', 'request_id': 'r'}).status_code == 409
+    assert http.post('/chat', json={'message': '你好'}).json()['session_id']
+    assert [s['title'] for s in http.get(f'/users/{ME}/sessions').json()][-1] == '你好'
 
 
-def test_chat_generates_new_session_id_when_omitted(monkeypatch):
-    monkeypatch.setattr(api, "run_orchestrator", lambda *_a, **_k: FAKE_RESULT, raising=False)
-
-    r1 = client.post("/chat", json={"message": "hello"})
-    r2 = client.post("/chat", json={"message": "hello again"})
-
-    assert r1.json()["session_id"] != r2.json()["session_id"]
+@pytest.mark.parametrize('body', [{'message': ''}, {'message': 'hi', 'mode': 'demo'}, {'message': 'hi', 'user_id': 'a b'}])
+def test_invalid_messages(http, body):
+    assert http.post('/chat', json=body).status_code in {400, 422}
 
 
-def test_chat_reuses_provided_session_id_and_carries_history(monkeypatch):
-    captured_history = []
-
-    def fake_orchestrator(user_message, history=None):
-        captured_history.append(list(history or []))
-        return FAKE_RESULT
-
-    monkeypatch.setattr(api, "run_orchestrator", fake_orchestrator, raising=False)
-
-    r1 = client.post("/chat", json={"message": "where is order 1001?", "session_id": "abc123"})
-    assert r1.json()["session_id"] == "abc123"
-
-    r2 = client.post("/chat", json={"message": "refund it", "session_id": "abc123"})
-    assert r2.json()["session_id"] == "abc123"
-
-    # second call's history should include the first turn (memory persisted across requests)
-    assert len(captured_history[0]) == 0
-    assert len(captured_history[1]) == 2
+def test_slips_are_the_only_way_to_change_money(http, team):
+    team.says('lead', ('备好了。', slip('payment', 1003)))
+    entry = http.post('/chat', json={**WHO, 'message': '付款'}).json()['slips'][0]
+    url = f"/slips/{entry['slip_id']}/decide"
+    assert http.post(url, json={**WHO, 'decision': 'confirm'}).status_code == 400
+    assert http.post(url, json={**WHO, 'user_id': 'customer_b', 'decision': 'confirm', 'method': 'card'}).status_code == 400
+    assert http.post(url, json={**WHO, 'decision': 'maybe'}).status_code == 422
+    assert http.post(url, json={**WHO, 'decision': 'confirm', 'order_ids': ['1003']}).status_code == 422
+    assert order(1003)['payment_status'] == 'pending'
+    body = {**WHO, 'decision': 'confirm', 'method': 'card', 'request_id': 'click'}
+    assert http.post(url, json=body).json()['slips'][0]['status'] == 'done' and http.post(url, json=body).status_code == 200
 
 
-def test_chat_rejects_empty_message():
-    response = client.post("/chat", json={"message": ""})
-    assert response.status_code == 422
+def test_failed_requests_can_be_retried(http, team):
+    team.says('lead', ValueError('坏'), ValueError('坏'), '好了。')
+    failed = http.post('/chat', json={**WHO, 'message': '你好', 'request_id': 'r'})
+    assert failed.status_code == 200 and failed.json()['status'] == 'failed'
+    assert http.post('/requests/r/retry', params=WHO).json()['reply'] == '好了。'
+    assert http.get('/requests/r/metrics', params=WHO).json()['totals']['outcome'] == 'completed'
+    assert http.get('/metrics/summary').json()['requests'] == 1 and http.get('/metrics/summary', params={'limit': 0}).status_code == 422
 
 
-def test_chat_rejects_removed_mode_field():
-    response = client.post('/chat', json={'message': 'hello', 'mode': 'demo'})
-    assert response.status_code == 422
+def test_memory_can_be_read_edited_and_undone(http, svc):
+    base = f'/users/{ME}'
+    assert http.put(base + '/memory/detail', json={'value': 'brief'}).json()['value'] == 'brief'
+    assert http.put(base + '/memory/detail', json={'value': 'huge'}).status_code == 400
+    event = http.get(base + '/memory').json()['events'][0]['id']
+    assert http.post(f'{base}/events/{event}/undo').json() == {}
+    svc.store.learn(ME, HERE, 'r', [{'scope': 'habit', 'key': 'tone', 'value': 'formal', 'quote': 'x'}], '2026-12-25T00:00:00+00:00')
+    note = http.get(base + '/memory').json()['short_term']['habits'][0]['id']
+    assert http.post(f'/users/customer_b/notes/{note}/keep').status_code == 400
+    assert http.post(f'{base}/notes/{note}/keep').json()['tone']['value'] == 'formal'
+    assert http.delete(base + '/memory/tone').json() == {'status': 'forgotten'} and http.get(base + '/memory').json()['long_term'] == {}
 
+
+def test_documents(http, svc, library):
+    svc.knowledge = library
+    assert http.get('/knowledge/documents', params={'kind': 'policy'}).json()['total'] == 3
+    assert http.get('/knowledge/documents/POL-001').json()['title'] == '退货期限'

@@ -1,0 +1,140 @@
+"""多 Agent 流程：主控按进展自己决定下一步，程序只管并行、复核、步数上限和故障。"""
+import threading
+
+import pytest
+
+from src import web
+from src.agents import lead
+from src.agents.team import EXPERTS
+from src.errors import ServiceError
+from tests.helpers import HERE, ME, order
+from tests.team import call, slip
+
+
+def ask(svc, text='你好', user=ME, **options):
+    return svc.chat(user, HERE, text, **options)
+
+
+def steps(turn):
+    return [(s['agent'], s['tool'], s['ok']) for s in turn['steps']]
+
+
+def test_simple_question_takes_one_call_with_fresh_orders_in_hand(svc, team):
+    team.says('lead', '键盘在路上。\n<orders>1002, 1009</orders>\n<next>1002 能退吗</next>')
+    turn = ask(svc, '键盘呢')
+    assert turn['reply'] == '键盘在路上。' and turn['suggestions'] == ['1002 能退吗']
+    assert [c['order_id'] for c in turn['order_cards']] == [1002], '别人的订单号不会变成卡片'
+    assert len(team.seen['lead']) == 1 and not turn['steps']
+    facts = team.prompts('lead')[0]
+    assert '1002｜' in facts and '已发货，运输中' in facts and '1009' not in facts and '键盘呢' in facts
+
+
+def test_lead_can_look_again_after_seeing_results(stocked, team):
+    team.says('lead', call('search_library', queries=['退货期限']), call('browse_products', categories=['升降桌']), '七天内可以退[POL-001]，桌子承重10千克[CAT-01]。编的[POL-999]')
+    turn = ask(stocked, '桌子能退吗')
+    assert steps(turn)[:2] == [('lead', 'search_library', True), ('lead', 'browse_products', True)]
+    assert [s['id'] for s in turn['sources']] == ['POL-001', 'CAT-01'] and 'POL-999' not in turn['reply']
+    assert '承重10千克' in team.prompts('lead')[2]
+
+
+def test_things_asked_together_run_together(svc, team, monkeypatch):
+    meet = threading.Barrier(2, timeout=5)
+
+    def search(query):
+        meet.wait()
+        return [{'id': 'WEB-' + query, 'kind': 'web', 'title': query, 'url': 'https://example.com', 'content': '晴'}]
+    monkeypatch.setattr(web, 'search_web', search)
+    team.says('lead', (call('search_web', query='AAAA'), call('search_web', query='BBBB')), '都是晴天[WEB-AAAA][WEB-BBBB]。')
+    assert len(ask(svc)['sources']) == 2
+
+
+def test_experts_work_on_their_own_and_report_back(stocked, team):
+    team.says('lead', (call('ask_colleague', name='aftersales', task='桌子晃，怎么办'), call('ask_colleague', name='shopper', task='比较两款桌子')), '先拧紧螺丝。')
+    team.says('aftersales', call('search_library', queries=['售后']), '建议先自查。').says('shopper', '两款一样。')
+    turn = ask(stocked, '桌子晃')
+    assert {('lead', 'aftersales', True), ('aftersales', 'search_library', True), ('lead', 'shopper', True)} <= set(steps(turn))
+    final = team.prompts('lead')[1]
+    assert '建议先自查。' in final and '两款一样。' in final
+    assert '1001｜' in team.prompts('shopper')[0]
+
+
+def test_every_expert_is_offered_to_the_lead_without_extra_wiring():
+    assert all(a.name in lead.ASK.__doc__ and a.use in lead.ASK.__doc__ for a in EXPERTS.values())
+
+
+def test_numbers_missing_from_the_facts_are_corrected_once(svc, team):
+    team.says('lead', '可以退 88.88，三十天内都行。', '可以退 79.99，三十天内都行。')
+    assert ask(svc)['reply'] == '可以退 79.99，三十天内都行。'
+    assert '88.88' in team.prompts('lead')[1] and len(team.seen['lead']) == 2
+
+
+def test_experts_and_web_can_be_switched_off(monkeypatch):
+    monkeypatch.setenv('SUPPORT_DISABLE', 'experts,web')
+    assert not {'ask_colleague', 'search_web'} & set(lead.own_tools())
+
+
+def test_a_slip_written_with_its_message_needs_no_second_thought(svc, team):
+    team.says('lead', slip('refund', 1001, reason='杂音', message='单子备好了，点一下就行。'))
+    turn = ask(svc, '耳机我要退')
+    assert turn['reply'].startswith('单子备好了') and len(team.seen['lead']) == 1
+    assert [(s['kind'], s['order_id'], s['status']) for s in turn['slips']] == [('refund', 1001, 'open')] and order(1001)['refundable']
+
+
+def test_a_refused_slip_goes_back_to_the_lead_with_the_reason(svc, team):
+    team.says('lead', ('单子备好了。', slip('refund', 1002)), '键盘还在路上，现在不能退。')
+    turn = ask(svc, '键盘我要退')
+    assert not turn['slips'] and turn['reply'] == '键盘还在路上，现在不能退。'
+    assert '仅已付款' in team.prompts('lead')[1]
+
+
+@pytest.mark.parametrize('attempt', [slip('refund', 1009), slip('payment', 1008), slip('payment'), call('draft_slip', kind='transfer'), call('delete_order', id=1), call('ask_colleague', name='boss', task='随便做点什么')])
+def test_models_mistakes_become_explanations_not_actions(svc, team, attempt):
+    team.says('lead', attempt, '这个办不了。')
+    turn = ask(svc)
+    assert turn['status'] == 'completed' and not turn['slips'] and not turn['steps'][0]['ok']
+
+
+def test_open_slips_are_known_and_can_be_withdrawn(svc, team):
+    mark = {}
+    team.says('lead', ('备好了。', slip('refund', 1001)), lambda messages: ('撤掉了。', call('withdraw_slip', slip_ids=[mark['id'][:6]])), '还有别的吗？')
+    mark['id'] = ask(svc, '退耳机')['slips'][0]['slip_id']
+    assert ask(svc, '算了不退了')['reply'] == '撤掉了。'
+    assert mark['id'][:6] in team.prompts('lead')[1]
+    assert svc.snapshot(ME, HERE)['turns'][0]['slips'][0]['status'] == 'cancelled'
+    ask(svc, '好')
+    assert '没有办理，已取消' in team.prompts('lead')[2]
+
+
+def test_endless_tool_use_is_stopped_with_an_answer(svc, team):
+    team.says('lead', *[call('app_help')] * lead.ROUNDS, '先说我知道的。')
+    assert ask(svc)['reply'] == '先说我知道的。' and len(team.seen['lead']) == lead.ROUNDS + 1
+
+
+def test_customer_words_with_order_numbers_never_leave_for_the_web(svc, team, monkeypatch):
+    monkeypatch.setattr(web, 'search_web', lambda query: pytest.fail('不该发出去'))
+    team.says('lead', (call('search_web', query='订单1002到哪了'), call('search_web', query='me@example.com')), '查不到。')
+    assert [s['ok'] for s in ask(svc)['steps'][:2]] == [False, False]
+
+
+def test_library_and_web_outages_are_told_to_the_lead(stocked, team, monkeypatch):
+    monkeypatch.setattr(stocked.knowledge, 'backend', lambda: (_ for _ in ()).throw(ConnectionError('refused 127.0.0.1:6333')))
+    monkeypatch.setattr(web, 'search_web', lambda query: (_ for _ in ()).throw(ServiceError('这次没能联网查到。', 'WEB_UNAVAILABLE')))
+    team.says('lead', (call('search_library', queries=['退货']), call('search_web', query='天气')), '资料库连不上，订单我能看到。')
+    turn = ask(stocked, '几天能退')
+    assert turn['status'] == 'completed' and '资料库暂时连不上' in team.prompts('lead')[0]
+    assert '没能联网' in team.prompts('lead')[1] and '6333' not in team.prompts('lead')[1]
+
+
+def test_unfinished_tags_and_numbers_stay_hidden_while_writing(svc, team):
+    team.says('lead', '桌子能放。\n<orders>1004</orders>')
+    events = []
+    ask(svc, listener=events.append)
+    texts = [e['text'] for e in events if e['stage'] == 'write']
+    assert texts and all('<' not in t and '1004' not in t for t in texts)
+    assert [e['stage'] for e in events][:2] == ['read', 'think']
+    assert lead.visible('可以退[POL-0', {'POL-001'}) == '可以退'
+
+
+def test_reply_tags_are_split_even_when_malformed():
+    assert lead.split('好。\n<orders>1001，1002') == ('好。', [1001, 1002], [])
+    assert lead.split('好。</next>\n<next>- 甲\n- 乙\n- 丙</next>') == ('好。', [], ['甲', '乙'])

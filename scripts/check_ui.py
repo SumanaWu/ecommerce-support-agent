@@ -1,4 +1,4 @@
-"""界面冒烟检查：离线走一遍四个页面和付款、退款、选单流程。不调用模型，使用临时数据目录。"""
+"""界面冒烟检查：离线走一遍四个页面和付款、退款、选单流程。模型照台词回答，数据放在临时目录。"""
 import os
 import sys
 from pathlib import Path
@@ -10,55 +10,37 @@ os.chdir(root)
 
 
 def main():
-    from streamlit.testing.v1 import AppTest
-    from src import dialogue, orchestrator
-    from src.planning import Plan
-    from tests.fake_model import DemoChatModel, plan_query
-    orchestrator.make_plan = lambda message, history=None, profile=None: (Plan.model_validate(plan_query(message, history)).model_dump(), {})
-    orchestrator.extract_memory = lambda message: ([], {})
-    dialogue.get_llm = DemoChatModel
-    app = AppTest.from_file(str(root / 'app.py'), default_timeout=60).run()
+    from src.agents import memory_agent, runner, title
+    from tests.helpers import button, language, open_app, press, say, shown, slips
+    from tests.team import Model, Team, slip
+    team = Team()
+    runner.get_llm = memory_agent.get_llm = title.get_llm = lambda: Model(team)
+    app = open_app()
 
-    def ok(step):
-        assert not app.exception, app.exception
+    def check(step, passed):
+        assert passed, f'没通过：{step}'
         print('通过：' + step)
 
-    def shown():
-        return '\n'.join(str(m.value) for m in app.markdown)
-
-    def say(text):
-        app.chat_input[0].set_value(text).run()
-
-    def press(label):
-        next(b for b in app.button if b.label == label).click().run()
-
-    ok('初始页面')
-    say('查询订单 1002 的物流')
-    assert 'data-order="1002"' in shown()
-    ok('物流运单')
-    say('帮我申请退款')
-    assert len(app.toggle) == 2 and app.chat_input[0].disabled
-    press('取消选单')
-    ok('退款选单')
-    say('帮我申请订单 1001 的退款')
-    assert app.chat_input[0].disabled
-    press('确认退款')
-    assert 'data-status="completed"' in shown() and not app.chat_input[0].disabled
-    ok('退款确认')
-    say('帮我支付订单 1003')
-    app.selectbox[0].select('paypal').run()
-    press('确认付款')
-    assert shown().count('data-status="completed"') == 2
-    ok('付款确认')
-    press('新建会话')
-    assert not app.chat_message
-    ok('新建会话')
+    check('首页示例', any((b.key or '').startswith('start_') for b in app.button))
+    team.says('lead', '在路上。\n<orders>1002</orders>')
+    check('物流运单', 'data-order="1002"' in shown(say(app, '1002 到哪了')))
+    team.says('lead', ('勾一下要退的。', slip('refund')))
+    say(app, '有几笔想退')
+    check('退款选单', len(app.toggle) == 2 and not app.chat_input[0].disabled)
+    app.toggle[0].set_value(True).run()
+    check('申请退款', slips(press(app, '申请退款'))[-1] == ('refund', 1001, 'done'))
+    team.says('lead', ('单子好了。', slip('payment', 1003)))
+    say(app, '付 1003')
+    check('未选付款方式不能付款', button(app, '确认付款').disabled)
+    next(p for p in app.get('button_group') if p.label == '付款方式').set_value('paypal').run()
+    check('确认付款', slips(press(app, '确认付款'))[-1] == ('payment', 1003, 'done'))
+    check('新建会话', not press(app, '新建会话').chat_message)
     app.sidebar.text_input[0].set_value('customer_b').run()
-    assert not app.chat_message
-    ok('切换客户')
-    for name, title in [('library', '资料库'), ('preferences', '我的偏好'), ('guide', '使用指南')]:
+    check('切换客户', not app.exception and not app.chat_message)
+    language(app, 'English')
+    for name in ('chat', 'library', 'preferences', 'guide'):
         app.switch_page(f'ui/pages/{name}.py').run()
-        ok(title)
+        check(f'英文页面 {name}', not app.exception)
 
 
 with TemporaryDirectory() as folder:

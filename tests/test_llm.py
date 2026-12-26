@@ -23,7 +23,7 @@ def test_online_model_uses_deepseek_configuration(monkeypatch):
     assert options['extra_body'] == {'thinking': {'type': 'disabled'}}
     assert options['use_responses_api'] is False
     assert options['max_retries'] == 0
-    assert options['timeout'] == 60
+    assert options['timeout'] == 40
 
 
 def test_online_model_requires_deepseek_key(monkeypatch):
