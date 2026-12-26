@@ -60,5 +60,4 @@ def draw(markup):
 
 
 def inject_styles():
-    draw_css = (HERE / 'style.css').read_text(encoding='utf-8')
-    st.html(f'<style>{draw_css}</style>')
+    st.html('<style>' + ''.join((HERE / name).read_text(encoding='utf-8') for name in ('theme.css', 'style.css')) + '</style>')

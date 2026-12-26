@@ -1,0 +1,11 @@
+/* 全站颜色与字体的唯一出处。页面和各组件都读取这些变量；.streamlit/config.toml 里的同名颜色由测试保证一致。 */
+:root {
+  --page: #F7F9F4; --paper: #FFFFFF; --mist: #EEF3EB; --line: #D7E1D6;
+  --ink: #26352F; --muted: #5B6B63;
+  --wash: #E4EDE2; --sage: #7FB09A; --leaf: #3F7A63; --leaf-deep: #2C5C49;
+  --apricot: #FFE3CC; --apricot-soft: #FFF2E6; --peach: #F8A876; --peach-deep: #F2935A; --rust: #A8481B;
+  --fog: #E1ECF4; --blue: #3E6C8C; --blue-line: #9DBDD3; --mark: #FFE8A3;
+  --title: "Yuanti SC", "YouYuan", "Hiragino Maru Gothic ProN", "PingFang SC", "Microsoft YaHei", ui-rounded, sans-serif;
+  --label: "DIN Alternate", "Bahnschrift", "Roboto Condensed", "Arial Narrow", ui-monospace, monospace;
+  --glide: cubic-bezier(.3, .7, .3, 1);
+}
