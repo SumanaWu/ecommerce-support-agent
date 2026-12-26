@@ -155,7 +155,7 @@ def run_scenarios(args, recorder, root, live):
             recorder.take()
             started, item = time.monotonic(), {'say': turn['say']}
             try:
-                first = service.chat(user, 'one', turn['say'], request_id=f'turn{number}')
+                first = service.chat(user, 'one', turn['say'], request_id=f'turn{number}', language=scenario.get('ui', '中文'))
                 item['seconds'] = round(time.monotonic() - started, 2)
                 final = finish(service, user, first, turn.get('do', {}))
                 item.update(reply=final['reply'], docs=sorted(documents(final)), steps=final.get('steps'),

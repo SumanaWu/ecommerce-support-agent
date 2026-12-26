@@ -17,6 +17,7 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from inspect import signature
 from uuid import uuid4
 
 HERE = Path(__file__).resolve().parent
@@ -87,12 +88,14 @@ def open_orders():
 class Counter:
     """把两代代码的服务接口统一成“说话”和“按按钮”。"""
 
-    def __init__(self, service, user):
+    def __init__(self, service, user, language):
         self.service, self.user, self.request = service, user, None
+        # 客户会用自己的语言打开界面；旧代码没有这个参数，只看客户说的话。
+        self.ui = {'language': '英语' if language == 'English' else '中文'} if 'language' in signature(service.chat).parameters else {}
 
     def talk(self, text):
         self.request = uuid4().hex
-        return self.view(self.service.chat(self.user, 'one', text, request_id=self.request))
+        return self.view(self.service.chat(self.user, 'one', text, request_id=self.request, **self.ui))
 
     def view(self, response):
         cards = []
@@ -118,7 +121,7 @@ class Counter:
         go, key = choice.get('decision') == 'confirm', uuid4().hex
         if hasattr(self.service, 'decide'):
             return self.view(self.service.decide(self.user, 'one', card['id'], 'confirm' if go else 'cancel', request_id=key,
-                order_ids=choice.get('order_ids') or None, method=choice.get('method') or None))
+                order_ids=choice.get('order_ids') or None, method=choice.get('method') or None, **self.ui))
         if card['type'] == 'choose_orders':
             ids = [int(i) for i in choice.get('order_ids') or []]
             result = self.service.select_orders(self.user, 'one', self.request, key, 'submit' if go and ids else 'cancel', ids, card['id'])
@@ -246,7 +249,7 @@ def worker(args):
             seed(db)
         service = SupportService(folder / 'memory.sqlite')
         service.knowledge.model = shared
-        desk = Counter(service, person['user'])
+        desk = Counter(service, person['user'], person['language'])
         desk.recorder = recorder
         before = state_of(tools)
         recorder.take()
