@@ -1,4 +1,4 @@
-# AGENT.md
+# AGENTS.md
 
 给在这个仓库里写代码的 Agent 看的长期约束。功能介绍见 [README](README.md)，这里只写规矩，不重复说明。
 
