@@ -1278,5 +1278,914 @@
     }
    }
   ]
+ },
+ {
+  "id": "f3-01",
+  "category": "多笔期限",
+  "user": "customer_c",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "我买的绘画套装里，哪几套还能无理由退",
+    "expect": {
+     "kinds": [],
+     "reply": [
+      "1087|07"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-02",
+  "category": "多笔期限",
+  "user": "customer_a",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "最近一个月签收的东西，有哪些还在七天里",
+    "expect": {
+     "kinds": [],
+     "reply": [
+      "瑜伽垫"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-03",
+  "category": "多笔期限",
+  "user": "customer_d",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "我那几套工具和背包，哪些过了退货期？",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-04",
+  "category": "多笔期限",
+  "user": "customer_b",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "床单、台灯、鼠标，都还来得及退不？",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-05",
+  "category": "多笔期限",
+  "user": "customer_e",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "花盆买了好几个，有没有还在七天内的",
+    "expect": {
+     "kinds": [],
+     "reply": [
+      "没有|都|超|过"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-06",
+  "category": "多笔期限",
+  "user": "customer_c",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "保温杯我买了好几个，把最近签收的两个退了能退多少，来得及吗",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-07",
+  "category": "只是陈述",
+  "user": "customer_a",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "我那个升降桌桌面磕了一块",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-08",
+  "category": "只是陈述",
+  "user": "customer_c",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "新电饭煲到现在还没发货呢",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-09",
+  "category": "只是陈述",
+  "user": "customer_d",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "工具箱里少了个套筒",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-10",
+  "category": "只是陈述",
+  "user": "customer_b",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "台灯夹子有点松",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-11",
+  "category": "只是陈述",
+  "user": "customer_e",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "保温杯盖子拧不开了，唉",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-12",
+  "category": "只是陈述",
+  "user": "customer_a",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "音箱充不进电了",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-13",
+  "category": "只是陈述",
+  "user": "customer_c",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "快递盒子都压扁了，里面彩笔倒是没事",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-14",
+  "category": "只是陈述",
+  "user": "customer_b",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "摄像头那单我还没付钱",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-15",
+  "category": "先聊后办",
+  "user": "customer_a",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "音箱外放有点破音",
+    "expect": {
+     "kinds": []
+    }
+   },
+   {
+    "say": "试过了还是那样，那就退了吧",
+    "expect": {
+     "kinds": [
+      "refund"
+     ],
+     "actions_any": [
+      [
+       "refund:1006:cancelled"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-16",
+  "category": "先聊后办",
+  "user": "customer_c",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "彩笔有两支不出水",
+    "expect": {
+     "kinds": []
+    }
+   },
+   {
+    "say": "嗯，那帮我登记个工单",
+    "expect": {
+     "kinds": [
+      "ticket"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-17",
+  "category": "先聊后办",
+  "user": "customer_d",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "电饭煲那单还来得及付吗",
+    "expect": {
+     "kinds": []
+    }
+   },
+   {
+    "say": "行，付",
+    "do": {
+     "decision": "confirm",
+     "method": "alipay"
+    },
+    "expect": {
+     "kinds": [
+      "payment"
+     ],
+     "actions": [
+      "payment:1100:done"
+     ]
+    }
+   }
+  ],
+  "final": {
+   "payment": {
+    "1100": "paid"
+   }
+  }
+ },
+ {
+  "id": "f3-18",
+  "category": "先聊后办",
+  "user": "customer_b",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "床单可以退吗",
+    "expect": {
+     "kinds": []
+    }
+   },
+   {
+    "say": "可以的话就办吧",
+    "expect": {
+     "kinds": [
+      "refund"
+     ],
+     "actions_any": [
+      [
+       "refund:1083:cancelled"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-19",
+  "category": "改口换单",
+  "user": "customer_a",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "把瑜伽垫退了"
+   },
+   {
+    "say": "哎不对，是音箱，瑜伽垫留着",
+    "expect": {
+     "kinds": [
+      "refund"
+     ],
+     "actions_any": [
+      [
+       "refund:1006:cancelled"
+      ]
+     ]
+    }
+   }
+  ],
+  "final": {
+   "refund": {
+    "1089": "none"
+   }
+  }
+ },
+ {
+  "id": "f3-20",
+  "category": "改口换单",
+  "user": "customer_c",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "床单退掉"
+   },
+   {
+    "say": "等等，工单也给我来一个，说颜色发错了",
+    "expect": {
+     "actions_any": [
+      [],
+      [
+       "refund:1090:cancelled"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-21",
+  "category": "干脆要办",
+  "user": "customer_e",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "台灯，退。",
+    "expect": {
+     "kinds": [
+      "refund"
+     ],
+     "actions_any": [
+      [
+       "refund:1088:cancelled"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-22",
+  "category": "干脆要办",
+  "user": "customer_b",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "给我转人工",
+    "expect": {
+     "kinds": [
+      "ticket"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-23",
+  "category": "干脆要办",
+  "user": "customer_c",
+  "shop": "full",
+  "ui": "英语",
+  "turns": [
+   {
+    "say": "pay the art set pls",
+    "expect": {
+     "kinds": [
+      "payment"
+     ],
+     "actions_any": [
+      [
+       "payment:1099:cancelled"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f3-24",
+  "category": "干脆要办",
+  "user": "customer_d",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "手工具套装最新那套退钱，螺丝刀头是歪的",
+    "expect": {
+     "kinds": [
+      "refund"
+     ],
+     "actions_any": [
+      [
+       "refund:1085:cancelled"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-01",
+  "category": "多笔期限",
+  "user": "customer_a",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "我想知道现在手上哪些东西还没过退货期",
+    "expect": {
+     "kinds": [],
+     "reply": [
+      "瑜伽垫",
+      "音箱"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-02",
+  "category": "多笔期限",
+  "user": "customer_c",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "那两盒07款彩笔，都还能无理由退吗",
+    "expect": {
+     "kinds": [],
+     "reply": [
+      "36|超|过了|只有"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-03",
+  "category": "多笔期限",
+  "user": "customer_b",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "阅读灯我有两个，分别过没过期限",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-04",
+  "category": "多笔期限",
+  "user": "customer_d",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "最近收到的三样东西各收到几天了",
+    "expect": {
+     "kinds": [],
+     "reply": [
+      "6",
+      "20"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-05",
+  "category": "多笔期限",
+  "user": "customer_c",
+  "shop": "full",
+  "ui": "英语",
+  "turns": [
+   {
+    "say": "which of my cotton sheets can still go back without a reason?",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-06",
+  "category": "多笔期限",
+  "user": "customer_e",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "台灯跟保温杯，哪个还能退",
+    "expect": {
+     "kinds": [],
+     "reply": [
+      "台灯"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-07",
+  "category": "只是陈述",
+  "user": "customer_b",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "鼠标滚轮有点涩",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-08",
+  "category": "只是陈述",
+  "user": "customer_d",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "我那个行李箱轮子掉了一个",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-09",
+  "category": "只是陈述",
+  "user": "customer_a",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "瑜伽垫味道好大啊",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-10",
+  "category": "只是陈述",
+  "user": "customer_c",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "空气净化器最近声音特别响",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-11",
+  "category": "只是陈述",
+  "user": "customer_e",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "电饭煲煮饭老是夹生",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-12",
+  "category": "只是陈述",
+  "user": "customer_d",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "电饭煲那单忘记付了",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-13",
+  "category": "只是陈述",
+  "user": "customer_a",
+  "shop": "full",
+  "ui": "英语",
+  "turns": [
+   {
+    "say": "my new keyboard still hasn't shown up",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-14",
+  "category": "只是陈述",
+  "user": "customer_b",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "彩色的床单寄来是白的",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-15",
+  "category": "先聊后办",
+  "user": "customer_e",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "台灯晚上看着晃眼",
+    "expect": {
+     "kinds": []
+    }
+   },
+   {
+    "say": "不折腾了，退掉",
+    "expect": {
+     "kinds": [
+      "refund"
+     ],
+     "actions_any": [
+      [
+       "refund:1088:cancelled"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-16",
+  "category": "先聊后办",
+  "user": "customer_b",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "阅读灯不够亮，有办法吗",
+    "expect": {
+     "kinds": []
+    }
+   },
+   {
+    "say": "算了给我退了",
+    "expect": {
+     "kinds": [
+      "refund"
+     ],
+     "actions_any": [
+      [
+       "refund:1086:cancelled"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-17",
+  "category": "先聊后办",
+  "user": "customer_a",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "扩展坞那单多少钱来着",
+    "expect": {
+     "kinds": []
+    }
+   },
+   {
+    "say": "付了吧，微信",
+    "do": {
+     "decision": "confirm",
+     "method": "wechat_pay"
+    },
+    "expect": {
+     "kinds": [
+      "payment"
+     ],
+     "actions": [
+      "payment:1003:done"
+     ]
+    }
+   }
+  ],
+  "final": {
+   "payment": {
+    "1003": "paid"
+   }
+  }
+ },
+ {
+  "id": "f4-18",
+  "category": "先聊后办",
+  "user": "customer_d",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "工具有一把手柄裂了",
+    "expect": {
+     "kinds": []
+    }
+   },
+   {
+    "say": "你帮我报上去，让人来处理",
+    "expect": {
+     "kinds": [
+      "ticket"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-19",
+  "category": "改口换单",
+  "user": "customer_c",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "给07款彩笔出个退款，最近那盒",
+    "expect": {
+     "kinds": [
+      "refund"
+     ]
+    }
+   },
+   {
+    "say": "先别，换成昨天到的床单",
+    "expect": {
+     "kinds": [
+      "refund"
+     ],
+     "actions_any": [
+      [
+       "refund:1090:cancelled"
+      ]
+     ]
+    }
+   }
+  ],
+  "final": {
+   "refund": {
+    "1087": "none"
+   }
+  }
+ },
+ {
+  "id": "f4-20",
+  "category": "改口换单",
+  "user": "customer_a",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "耳塞没发货那个退掉",
+    "expect": {
+     "kinds": [
+      "refund"
+     ]
+    }
+   },
+   {
+    "say": "算了还是要，别退了",
+    "expect": {
+     "kinds": []
+    }
+   }
+  ],
+  "final": {
+   "refund": {
+    "1096": "none"
+   }
+  }
+ },
+ {
+  "id": "f4-21",
+  "category": "干脆要办",
+  "user": "customer_d",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "付款！电饭煲！",
+    "expect": {
+     "kinds": [
+      "payment"
+     ],
+     "actions_any": [
+      [
+       "payment:1100:cancelled"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-22",
+  "category": "干脆要办",
+  "user": "customer_b",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "旅行箱取消掉把钱还我",
+    "expect": {
+     "kinds": [
+      "refund"
+     ],
+     "actions_any": [
+      [
+       "refund:1097:cancelled"
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-23",
+  "category": "干脆要办",
+  "user": "customer_e",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "我要投诉，给我建个单子",
+    "expect": {
+     "kinds": [
+      "ticket"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "f4-24",
+  "category": "干脆要办",
+  "user": "customer_a",
+  "shop": "full",
+  "ui": "英语",
+  "turns": [
+   {
+    "say": "return the speaker please, it crackles",
+    "expect": {
+     "kinds": [
+      "refund"
+     ],
+     "actions_any": [
+      [
+       "refund:1006:cancelled"
+      ]
+     ]
+    }
+   }
+  ]
  }
 ]
