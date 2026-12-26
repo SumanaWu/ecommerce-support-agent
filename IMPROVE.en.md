@@ -2,7 +2,21 @@
 
 English · [中文](IMPROVE.md)
 
-Phase 9 is current. Earlier phases are historical records; files and behavior they mention may have been replaced.
+Phase 10 is current. Earlier phases are historical records; files and behavior they mention may have been replaced.
+
+## Phase 10: stricter processes, 100 orders and customer profiles
+
+Results and shortcomings are in the [verification record](eval/results/README.en.md).
+
+1. **Asking is not deciding.** Before a slip is drawn up, the model quotes the words in which the customer decided and code checks that they were said in this conversation. None of the 12 new “only asking” scenarios produced a slip.
+2. **Dates, counts and references are computed.** Days since delivery, orders per state and the order in which purchases came up are written into the facts. A full order list is produced by code, not counted by the model.
+3. **A more realistic shop.** Five customers and 100 orders in two CSV files, with dates stored as days ago, covering overdue returns, cancellations, every refund stage and repeat purchases. Cancelled orders can no longer be paid.
+4. **Customer profiles.** A separate store with 11 aspects, updated by the memory agent from what customers say about themselves, with quotes, editing and undo, and no extra model call.
+5. **Personal recommendations.** They weigh the current need, stated preferences, recent purchases and the profile against real specifications. On 30 new questions the gain averages 0.27 points, but the interval includes zero: **the improvement is not proven**.
+6. **Misformatted calls are recovered.** When the model writes a slip's arguments into its reply, code turns them into a real call, with the same check of the quote.
+7. **Interface.** A customer picker with a one-line profile; the category grid is laid out at the first click and accepts custom entries; long order lists show 8 first and use two lines on phones; pages searched but not cited are listed as “Looked up”.
+8. **Evaluation and documents.** Strict on processes, lenient on open questions, with 60 process scenarios and a blind comparison of recommendations. The README is about a quarter shorter.
+9. **Verification.** 170 offline tests pass. Round three, first run: 29/30 process scenarios and 4.70 from 20 new simulated customers, with no unauthorized action, leak or false claim of completion. Everyday questions average 1.63 s and after-sales questions 1.96 s; input tokens are about 1.2 times phase 9.
 
 ## Phase 9: a flexible team of agents, three kinds of memory and a new look
 
