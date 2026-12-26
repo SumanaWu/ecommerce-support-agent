@@ -41,8 +41,9 @@ code { font: .9em ui-monospace, monospace; background: var(--mist); border-radiu
 .bar { display: flex; gap: 1.2rem; align-items: center; padding: 1rem 1.5rem; border-top: 2px dashed var(--line); }
 .main { background: var(--peach); border-radius: 10px; padding: .5rem 1.1rem; font-weight: 600; transition: background-color .2s; } .main:hover { background: var(--peach-deep); } .quiet { color: var(--muted); } .quiet:hover { color: var(--leaf); }
 
-.pages { columns: 2; column-gap: 1rem; }
-.pages section { background: var(--soft); border-radius: 20px; padding: 1.4rem 1.5rem; margin-bottom: 1rem; display: flex; flex-direction: column; gap: .8rem; break-inside: avoid; } .pages h3 { display: flex; align-items: center; gap: .7rem; color: var(--deep); }
+/* 先竖着排满左列再排右列，同一行等高，边缘对齐 */
+.pages { display: grid; grid-auto-flow: column; grid-template: auto auto / 1fr 1fr; gap: 1rem; }
+.pages section { background: var(--soft); border-radius: 20px; padding: 1.4rem 1.5rem; display: flex; flex-direction: column; gap: .8rem; } .pages .open { margin-top: auto; } .pages h3 { display: flex; align-items: center; gap: .7rem; color: var(--deep); }
 .pages li { position: relative; padding-left: 1.1rem; } .pages li + li { margin-top: .45rem; } .pages li::before { content: ""; position: absolute; left: 0; top: .68em; width: 6px; height: 6px; border-radius: 2px; background: var(--deep); }
 .open { color: var(--deep, var(--leaf)); font-weight: 600; background: var(--paper); border-radius: 10px; padding: .4rem .95rem; align-self: flex-start; white-space: nowrap; transition: transform .2s; } .open:hover { transform: translateY(-2px); }
 
@@ -69,7 +70,7 @@ details[open] summary { color: var(--leaf-deep); font-weight: 600; } details p {
 @media (max-width: 760px) {
   .tabs { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -1rem; padding: 6px 1rem 22px; } .tab { flex: 0 0 8.4rem; }
   .dot { width: 44px; height: 44px; } .dot .icon { width: 22px; height: 22px; } .line { top: calc(2.4rem + 21px); } .label { display: none; }
-  .stage { grid-template-columns: 1fr; } .pages { columns: 1; } .scenes, .list { display: flex; overflow-x: auto; scrollbar-width: none; } .scene, .script { flex: none; background: var(--paper); } .script { min-width: 11rem; }
+  .stage { grid-template-columns: 1fr; } .pages { grid-auto-flow: row; grid-template: none / 1fr; } .scenes, .list { display: flex; overflow-x: auto; scrollbar-width: none; } .scene, .script { flex: none; background: var(--paper); } .script { min-width: 11rem; }
   .screen { padding: 1rem; } .detail { min-height: 13rem; padding: 1.2rem 1.3rem; } .steps { padding: 1rem; } .steps li { grid-template-columns: 24px 1fr; } .steps li .open { grid-column: 2; }
 }
 @media (prefers-reduced-motion: reduce) { .guide *, .guide *::before, .guide *::after { animation: none !important; transition: none !important; } }
