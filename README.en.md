@@ -13,28 +13,31 @@ app.py / api.py         Streamlit and FastAPI entry points, both using SupportSe
 ui/
   theme.css             Every color in the app is defined here
   style.css cards.py    Waybills, slips, bubbles: styles and content
-  pages/                Chat, preferences, library, guide
-  components/           HTML/JS components for library, preferences and guide
+  pages/                Chat, preferences, library, guide, back office
+  components/           HTML/JS components for library, preferences, guide and back office
+  citations.py art.py   Citation numbers and sources; hand-drawn icons and the conveyor belt
   i18n.py               Interface text in both languages
 src/
   service.py            Deduplication, per-customer locks, button decisions, learning, titles
-  orchestrator.py       Graph: read facts → think ⇄ act in parallel → check → finish
+  orchestrator.py       Graph: read facts → think (the clerk listens alongside) ⇄ act in parallel → check → finish
   agents/
     lead.py             Lead agent: its role and the facts sent with each message
+    clerk.py            Clerk: reads only the chat and judges whether the customer wants it done
     team.py             The list of specialists; add one here
     desk.py             The tool registry; add one here
     runner.py           How every agent runs
     memory_agent.py     Finds preferences and personal facts in the customer's own words
     title.py            Titles conversations
   customers.py          Customer profiles; shopping habits computed from orders
-  slips.py tools.py     Slips and transactions; ownership, amounts, refund eligibility
+  slips.py tools.py     Slips and transactions; ownership, amounts, refund eligibility, return period
   preferences.py storage.py    Preference formats; storage of the three kinds of memory
   knowledge.py digest.py web.py    Import and retrieval, removing boilerplate, web search
   verify.py context.py  Checks amounts and periods; history length and citations
   telemetry.py llm.py errors.py    Metrics, model calls and error types
-  backend/              Tables, sample orders and sample profiles
-tests/ eval/ scripts/   Offline tests, real-model evaluation, import and page walkthrough
+  backend/              Tables; samples/ holds the sample orders and profiles as two CSV files
 knowledge/              Manifest, 200 policies and 200 products
+tests/ eval/ scripts/   Offline tests; real-model evaluation and scores; import and page walkthrough
+docs/                   User guide and deep dive
 ```
 
 **To extend it:** for a specialist, add one entry to `EXPERTS` in `src/agents/team.py`: role, tools and when to ask; for a tool, write its argument class and function in `src/agents/desk.py` and register one line. The lead agent's instructions, progress and interface names pick it up automatically.
@@ -53,7 +56,7 @@ Long-term rules for coding agents are in [AGENTS.md](AGENTS.md). See the [deep d
 | **Beyond the documents** | Web search or general knowledge when needed, described as not coming from the store | Not a promise by the store |
 | **Memory and profile** | Short-term, long-term and context memory, plus a profile that updates from the chat; all visible, editable and reversible | Affects wording and suggestions only, never actions |
 | **Checks** | Amounts, periods and dates missing from the evidence are sent back for one rewrite | Does not prove every sentence |
-| **Metrics** | Duration, tokens and outcome for every agent, model call and tool | No conversation content; no external monitoring |
+| **Metrics** | Duration, tokens and outcome for every agent, model call and tool; the back office page shows the current step and limits live | No conversation content; no external monitoring |
 
 Orders, conversations and preferences are kept apart per customer, but the customer ID can be switched freely: **there is no login**. Do not use this project for real customers' orders.
 
@@ -135,6 +138,8 @@ flowchart TD
     U[Customer message] --> G[Facts: all orders, waiting slips, profile and habits, all rules, products found with the original words]
     U -.at the same time.-> M[Memory agent]
     G --> L[Lead agent]
+    G -.at the same time.-> K[Clerk: does the customer really want it done?]
+    K -.if not, no slip.-> T
     L <-->|in parallel, repeatedly| T[Tools: search, browse, web, draft slip, withdraw slip]
     L <-->|on demand, several at once| E[Specialists: researcher, after-sales, shopping]
     E <--> T
@@ -147,9 +152,9 @@ flowchart TD
     O -.afterwards.-> N[Conversation title updated in the background]
 ```
 
-- **Facts first, usually one call.** The lead has the orders, all rules and the relevant products before it speaks, so most questions need a single model call.
+- **Facts first, usually one call.** The lead has the orders, all rules and the relevant products before it speaks, so it answers most questions in one pass.
 - **Free to change course.** It thinks at most four times, each time using several tools or specialists at once, and must answer at the last.
-- **Slips are the only way to act.** The model can only draw one up, and must quote the words in which the customer decided; code checks the quote first. When the button is pressed, ownership, amount and eligibility are checked again in the same transaction; pressing twice returns the existing result. A refund needs the customer's own paid order with a balance, no existing refund, and a status of placed or delivered.
+- **Slips are the only way to act.** The model can only draw one up, and two checks come first: it must quote the words in which the customer decided, which code verifies, and the clerk, working alongside the lead, judges separately whether the customer wants it done or is only asking or describing. When the button is pressed, ownership, amount and eligibility are checked again in the same transaction; pressing twice returns the existing result. A refund needs the customer's own paid order with a balance, no existing refund, and a status of placed or delivered.
 - **Partial failure.** If the library or web is down, the answer uses the remaining facts and says what is missing. If the model is unavailable, the customer still sees their orders and can retry from the last step, give up, or just send a new message.
 - **Limits.** At most 16 model calls per turn and none started after 90 seconds. One customer's requests run in order; different customers do not wait for each other.
 
@@ -242,7 +247,7 @@ Request models are at `/docs`.
 
 ```bash
 python -m pytest -q             # offline, no key needed
-python -m scripts.check_ui      # offline walkthrough of the four pages, payment and refund
+python -m scripts.check_ui      # offline walkthrough of every page, payment and refund
 ```
 
 `eval/` calls the real model and costs money: `simulate.py` has a model play customers in free conversation, `run_quality.py` runs fixed scenarios, and `advice.py` compares recommendations with and without the profile. Usage is at the top of each script. Processes are judged strictly by code, open questions by meaning. Scores and known issues are in the [verification record](eval/results/README.en.md).

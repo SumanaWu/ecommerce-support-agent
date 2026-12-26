@@ -22,7 +22,7 @@ The support lead chooses what to do: answer now, look up more, search the web, o
 
 ### A slip is prepared
 
-Payments, refunds and tickets always start as a slip. Nothing runs until you press its button. Typing “confirm” does not count.
+Payments, refunds and tickets always start as a slip. Asking about something or describing a problem does not create one; saying you want it done does. Nothing runs until you press its button. Typing “confirm” does not count.
 
 ### Checked, then sent
 
@@ -74,7 +74,7 @@ Pick a scene to watch it play, then send its first line yourself.
 - You: how long do wireless headphones usually last?
 - Assistant: Our documents don't say. In general the battery fades noticeably after two or three years. That is common public knowledge, not a promise from this store. ①
 
-## The four pages
+## The five pages
 
 ### Chat
 
@@ -89,7 +89,6 @@ Pick a scene to watch it play, then send its first line yourself.
 - The top box holds settings: length, language, tone, layout, budget, and a custom style of up to 150 characters.
 - Replies use the interface language by default. Choose one here, or say “answer in English” in the chat, and it stays that way.
 - Below is memory: a habit seen three times becomes long-term, or press “Remember now”.
-- Your profile is only used when recommending products. It updates when you mention a change in the chat, and you can click an entry to edit it.
 - Every entry can be edited or forgotten, and recent changes can be undone.
 
 ### Library
@@ -100,6 +99,12 @@ Pick a scene to watch it play, then send its first line yourself.
 ### Guide
 
 - This page. Every example and script line can be sent to the chat with one click.
+
+### Back office
+
+- The profile is only used when recommending products. It updates when the customer mentions a change in the chat; click an entry to edit it, and changes can be undone.
+- The live flow updates every second. Chat in another tab and watch which step it has reached and who is working. Click a step to see what it does.
+- Limits show the caps on thinking, model calls and time, and how much the latest turn used. Recent usage is broken down by agent.
 
 ## Common questions
 
