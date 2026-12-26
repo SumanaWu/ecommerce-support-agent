@@ -81,7 +81,7 @@ Pick a scene to watch it play, then send its first line yourself.
 - Just type. An empty chat shows examples grouped by ability; one click sends them.
 - Orders appear as waybills. Payments, refunds and tickets appear as slips that need your button.
 - While a slip waits, you can keep chatting or ask to withdraw it.
-- Under each reply are its references and how it was handled: who did what, and how long it took.
+- Above each reply is the chain of steps behind it; it grows while the reply is being prepared and stays afterwards. Below are the references and how it was handled: who did what, and how long it took.
 - Recent conversations on the left are titled automatically from the last 10 rounds.
 
 ### Preferences
