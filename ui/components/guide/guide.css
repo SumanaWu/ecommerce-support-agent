@@ -67,7 +67,7 @@ details[open] summary { color: var(--leaf-deep); font-weight: 600; } details p {
 .main { box-shadow: var(--press); } .main:active { box-shadow: var(--pressed); } input[type=search], .meter { box-shadow: var(--sunk); }
 
 @media (max-width: 760px) {
-  .tabs { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -1rem; padding: 6px 1rem 0; } .tab { flex: 0 0 8.4rem; }
+  .tabs { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -1rem; padding: 6px 1rem 22px; } .tab { flex: 0 0 8.4rem; }
   .dot { width: 44px; height: 44px; } .dot .icon { width: 22px; height: 22px; } .line { top: calc(2.4rem + 21px); } .label { display: none; }
   .stage { grid-template-columns: 1fr; } .pages { columns: 1; } .scenes, .list { display: flex; overflow-x: auto; scrollbar-width: none; } .scene, .script { flex: none; background: var(--paper); } .script { min-width: 11rem; }
   .screen { padding: 1rem; } .detail { min-height: 13rem; padding: 1.2rem 1.3rem; } .steps { padding: 1rem; } .steps li { grid-template-columns: 24px 1fr; } .steps li .open { grid-column: 2; }
