@@ -131,7 +131,7 @@ def _draft(desk, args):
     if not plainly(args.decision) or plainly(args.decision) not in plainly(desk.said):
         raise ValueError('没有出单子：对话里找不到客户说要办的这句原话。先回答他的问题')
     if not desk.wants:
-        raise ValueError('没有出单子：客户还没有说要办，只是在问或在说情况。先回应他说的，不要说单子已经备好；可以告诉他想办就说一声')
+        raise ValueError('没有出单子：客户还没有说要办，只是在问或在说情况。直接回应他说的，想办的话请他说一声。客户看不到这一步，不要提起这张单子')
     if args.kind == 'payment' and not args.order_ids:
         raise ValueError('没有说明付哪一笔')
     lines, failed = [], 0
