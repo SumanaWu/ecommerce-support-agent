@@ -6,10 +6,10 @@
 [data-testid="stTopNavLink"]:hover { background: var(--mist); }
 [data-testid="stTopNavLink"][aria-current="page"] { background: var(--wash); }
 [data-testid="stTopNavLink"][aria-current="page"] * { color: var(--leaf-deep); font-weight: 600; }
-/* 中英文切换：右上角只放一个“文A”符号，移上去才有浅底 */
+/* 中英文切换：右上角一个浅底的“文A”符号，移上去再深一点 */
 [data-testid="stLayoutWrapper"]:has(> .st-key-ui_language), .st-key-ui_language { position: fixed; top: .6rem; right: 1.1rem; width: auto; z-index: 999991; }
-.st-key-ui_language button { width: 2.5rem; height: 2.5rem; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: transparent; color: var(--muted); box-shadow: none; }
-.st-key-ui_language button:hover { background: var(--mist); color: var(--leaf-deep); } .st-key-ui_language button [data-testid="stMarkdownContainer"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.st-key-ui_language button { width: 2.5rem; height: 2.5rem; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: var(--mist); color: var(--leaf-deep); box-shadow: none; }
+.st-key-ui_language button:hover { background: var(--wash); color: var(--leaf-deep); } .st-key-ui_language button [data-testid="stMarkdownContainer"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 h1, h2, h3, h4 { font-family: var(--title) !important; letter-spacing: 0; }
 .stMarkdown h1 { font-size: 1.9rem; padding: .2rem 0 .3rem; }
 .stMarkdown h2, [data-testid="stHeading"] h2 { font-size: 1.35rem; padding: 1.3rem 0 .4rem; }
