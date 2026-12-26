@@ -1,51 +1,64 @@
-"""应用服务：请求幂等、会话边界、图执行与恢复、偏好写入和观测。"""
+"""应用服务：请求去重、会话边界、流程执行、按钮办理、记忆学习和观测。"""
+from collections import defaultdict
+from contextvars import copy_context
 import json
 import logging
 import os
+from pathlib import Path
 import re
 import sqlite3
 import threading
 import weakref
-from collections import defaultdict
-from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as Waiting
+from datetime import timezone
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from langgraph.checkpoint.sqlite import SqliteSaver
-from langgraph.types import Command
 from sqlalchemy import func, select
 
-from src import telemetry, tools
-from src.backend.db import RequestRecord
-from src.errors import ServiceError, classify
-from src.dialogue import response_language
-from src.memory import MEMORY_OBSERVATIONS_REQUIRED, history_messages
-from src.preferences import honest, outcomes
-from src.payment_methods import PAYMENT_METHODS
+from src import slips, telemetry, tools
+from src.agents import lead, title
+from src.agents.team import enabled
+from src.backend.db import Turn
+from src.context import history_messages, plain
+from src.errors import classify
+from src.llm import get_llm
+from src.preferences import moment
 from src.storage import SupportStore
 
 logger = logging.getLogger('support_agent.service')
-WAITING = {'processing', 'awaiting_selection', 'awaiting_payment_method', 'awaiting_confirmation'}
+SAID = ('chat', 'follow')
+MEMORY_WAIT = .5  # 回复已经写好时，最多再等记忆 Agent 这么久
+STATES = {'open': '客户还没点按钮，没有办理', 'done': '客户点了确认，已办理', 'cancelled': '没有办理，已取消', 'rejected': '没有办成'}
 
 
 class ConflictError(ValueError):
     pass
 
 
+def outcome(slip):
+    """一张单子后来怎样了，写给模型看。编号客户在小票上看得到，问起来要答得出。"""
+    result = slip['result']
+    return slips.KINDS[slip['kind']] + (f" 订单 {slip['order_id']}" if slip['order_id'] else '') + '：' + STATES[slip['status']] + (f"，编号 {result['ticket_id']}" if result.get('ticket_id') else '') + (f"，{result['reason']}" if result.get('reason') else '')
+
+
 class SupportService:
     def __init__(self, path=None):
         path = Path(path or Path(os.environ.get('SUPPORT_DATA_DIR', str(Path(__file__).resolve().parents[1] / 'data'))) / 'memory.sqlite')
-        self.store = SupportStore(path)
+        self.store, self.root = SupportStore(path), str(path.parent)
         import fcntl
         self.knowledge_lock = (path.parent / 'knowledge.lock').open('a')
         fcntl.flock(self.knowledge_lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
         from src.knowledge import get_knowledge
-        self.knowledge = get_knowledge(str(path.parent))
+        self.knowledge = get_knowledge(self.root)
         self.locks, self.lock_guard = defaultdict(threading.RLock), threading.Lock()
-        self.stopped = threading.Event()
-        self.connection = sqlite3.connect(path.parent / 'checkpoints.sqlite', check_same_thread=False)
+        self.stopped, self.learners = threading.Event(), ThreadPoolExecutor(4, thread_name_prefix='background')
+        self.naming = set()  # 正在起标题的会话，侧栏据此知道要不要再刷新
+        self.connection = sqlite3.connect(path.parent / 'runs.sqlite', check_same_thread=False)
         self._close = weakref.finalize(self, self.connection.close)
         from src.orchestrator import build_workflow
-        self.graph = build_workflow(SqliteSaver(self.connection))
+        self.saver = SqliteSaver(self.connection)
+        self.graph = build_workflow(self.saver)
 
     def lock_for(self, user_id):
         """同一客户串行，不同客户互不等待。"""
@@ -53,23 +66,26 @@ class SupportService:
             return self.locks[user_id]
 
     def start_background(self, interval=30):
-        """应用入口调用：预热检索模型，并定期补写失败的偏好。"""
+        """应用入口调用：预热模型客户端和检索模型，并定期补学失败的记忆。"""
         def work():
             try:
+                get_llm()
                 self.knowledge.encoder()
+                self.knowledge.outline()
             except Exception as exc:
-                logger.warning('encoder warmup skipped: %s', type(exc).__name__)
+                logger.warning('warmup skipped: %s', type(exc).__name__)
             while not self.stopped.is_set():
                 try:
-                    self.flush_memory()
+                    self.catch_up()
                 except Exception:
-                    logger.exception('memory flush failed')
+                    logger.exception('memory catch-up failed')
                 self.stopped.wait(interval)
         threading.Thread(target=work, name='support-background', daemon=True).start()
         return self
 
     def close(self):
         self.stopped.set()
+        self.learners.shutdown(wait=True)
         self._close()
         self.knowledge_lock.close()
 
@@ -77,195 +93,73 @@ class SupportService:
         if any(not isinstance(v, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', v) for v in values):
             raise ValueError('编号只允许1至64位字母、数字、下划线、短横线')
 
-    def _scoped_response(self, user_id, response):
-        records = list(response.get('actions') or []) + list((response.get('selection') or {}).get('candidates', []))
-        records += (response.get('payment_selection') or {}).get('orders', [])
-        records += [e['result'] for e in response.get('trace') or [] if isinstance(e.get('result'), dict) and not e['result'].get('error')]
-        records += [i for i in response.get('order_results') or [] if i.get('amount') is not None]
-        with tools._session() as session:
-            if any(r.get('order_id') and not tools.owned_order(session, r['order_id'], user_id) for r in records):
-                return {**response, 'status': 'failed', 'reply': '订单不存在或无权访问',
-                        'trace': [], 'actions': [], 'current_action': None, 'selection': None,
-                        'payment_selection': None, 'pending_inputs': [], 'tasks': [], 'order_results': [], 'order_cards': [], 'body': '', 'recent_order_ids': []}
-        return response
+    # 读取 -----------------------------------------------------------------
+    def orders(self, user_id):
+        """客户本人全部订单的当前状态，并对上资料库里的商品名和品类。"""
+        self.validate(user_id)
+        return {o['order_id']: {**o, 'product': self.knowledge.product(o['item'])} for o in tools.orders(user_id)}
+
+    def catalog(self):
+        return self.knowledge.categories('product')
 
     def _load(self, user_id, request_id):
         with tools._session() as s:
-            row = s.get(RequestRecord, (user_id, request_id))
-            if row is None:
-                return None
-            return {'input': json.loads(row.input_data), 'response': self._scoped_response(user_id, json.loads(row.response)) if row.response else None,
-                    'session_id': row.session_id}
+            row = s.get(Turn, (user_id, request_id))
+            return row and {'message': row.message, 'session_id': row.session_id, 'kind': row.kind, 'created_at': row.created_at, 'memory': json.loads(row.memory) if row.memory else [],
+                'response': json.loads(row.response) if row.response else None}
 
     def _save(self, user_id, request_id, response):
         with tools._session() as s, s.begin():
-            row = s.get(RequestRecord, (user_id, request_id))
-            row.response = json.dumps(response, ensure_ascii=False)
-            row.tokens = (response.get('usage') or {}).get('total_tokens') or 0
+            slips._begin(s)
+            row = s.get(Turn, (user_id, request_id))
+            row.response, row.tokens = json.dumps(response, ensure_ascii=False), response.get('tokens') or 0
 
-    def snapshot(self, user_id, session_id):
+    def _present(self, user_id, session_id, rows):
+        """单子的状态以业务库为准，每次读取时现查。"""
+        mine = defaultdict(list)
+        for slip in slips.listed(user_id, session_id, [r['request_id'] for r in rows]):
+            mine[slip['request_id']].append(slip)
+        return [{**r, 'slips': mine[r['request_id']]} for r in rows]
+
+    def snapshot(self, user_id, session_id, limit=50):
         self.validate(user_id, session_id)
         with tools._session() as s:
-            rows = s.scalars(select(RequestRecord).where(RequestRecord.user_id == user_id,
-                RequestRecord.session_id == session_id, RequestRecord.kind == 'chat')
-                .order_by(RequestRecord.created_at.desc()).limit(50)).all()
-            total = s.scalar(select(func.sum(RequestRecord.tokens)).where(RequestRecord.user_id == user_id,
-                RequestRecord.session_id == session_id, RequestRecord.kind == 'chat')) or 0
-            recent = self.store.load_session(user_id, session_id).get('recent_order_ids', [])
-            turns = []
-            for row in reversed(rows):
-                source = json.loads(row.input_data)
-                result = self._scoped_response(user_id, json.loads(row.response)) if row.response else {'reply': '正在处理', 'agent': '', 'status': 'processing'}
-                turn = {'user': source['message'], 'request_id': row.request_id, **result}
-                turns.append(turn)
-                ids = result.get('recent_order_ids')
-                if ids is not None:
-                    recent = ids
-        self.store.save_session(user_id, session_id, {'recent_order_ids': recent})
-        return {'turns': turns, 'recent_order_ids': recent, 'last_order_id': recent[0] if len(recent) == 1 else None, 'total_tokens': total}
-
-    def orders(self, user_id):
-        """客户本人全部订单的当前信息，供界面显示商品名和常用问题。"""
-        self.validate(user_id)
-        with tools._session() as s:
-            rows = s.execute(select(tools.Order, tools.Payment).outerjoin(tools.Payment, tools.Payment.order_id == tools.Order.order_id).where(
-                tools.Order.customer_id == user_id).order_by(tools.Order.order_id)).all()
-            return {o.order_id: {'item': o.item, 'order_date': o.order_date.isoformat(), 'order_status': o.status, 'amount': o.amount,
-                'payment_status': p.status if p else None} for o, p in rows}
+            where = (Turn.user_id == user_id, Turn.session_id == session_id, Turn.kind.in_(SAID))
+            rows = s.scalars(select(Turn).where(*where).order_by(Turn.created_at.desc()).limit(limit)).all()
+            total = s.scalar(select(func.sum(Turn.tokens)).where(*where)) or 0
+            turns = [{'user': r.message, 'kind': r.kind, 'request_id': r.request_id, 'created_at': r.created_at.isoformat(), 'memory': json.loads(r.memory) if r.memory else [], **(json.loads(r.response) if r.response else {'status': 'processing', 'reply': ''})} for r in reversed(rows)]
+        return {'turns': self._present(user_id, session_id, turns), 'total_tokens': total}
 
     def sessions(self, user_id, limit=20):
-        """最近会话：标题取首条消息，按最后活动排序。"""
+        """最近会话，按最后活动排序。标题由模型概括，还没概括好时先用首条消息。"""
         self.validate(user_id)
+        titles = self.store.titles(user_id)
         with tools._session() as s:
-            chats = s.query(RequestRecord.session_id, func.count().label('turns'), func.min(RequestRecord.created_at).label('first'), func.max(RequestRecord.created_at).label('last')).filter(
-                RequestRecord.user_id == user_id, RequestRecord.kind == 'chat').group_by(RequestRecord.session_id).order_by(func.max(RequestRecord.created_at).desc()).limit(limit).all()
-            rows = []
-            for session_id, turns, first, last in chats:
-                record = s.scalars(select(RequestRecord).where(RequestRecord.user_id == user_id, RequestRecord.session_id == session_id,
-                    RequestRecord.kind == 'chat', RequestRecord.created_at == first)).first()
-                rows.append({'session_id': session_id, 'title': json.loads(record.input_data)['message'][:40], 'turns': turns, 'updated_at': last.isoformat()})
-        return rows
+            chats = s.query(Turn.session_id, func.count().label('turns'), func.min(Turn.created_at).label('first'), func.max(Turn.created_at).label('last')).filter(
+                Turn.user_id == user_id, Turn.kind == 'chat').group_by(Turn.session_id).order_by(func.max(Turn.created_at).desc()).limit(limit).all()
+            return [{'session_id': i, 'title': titles.get(i) or s.scalar(select(Turn.message).where(Turn.user_id == user_id, Turn.session_id == i, Turn.kind == 'chat', Turn.created_at == first))[:40],
+                'turns': turns, 'updated_at': last.isoformat()} for i, turns, first, last in chats]
 
-    def _context(self, payload):
-        """供规划理解指代的结构化事实：近期订单、已办事项、六轮以前的诉求和在售品类。"""
-        done = [t for t in payload['turns'] if t['status'] == 'completed']
-        orders, actions = [], []
-        for turn in done:
-            for oid in turn.get('recent_order_ids') or []:
-                orders = [o for o in orders if o != oid] + [oid]
-            actions += [{k: a[k] for k in ('order_id', 'type', 'status')} for a in turn.get('actions') or [] if a['status'] != 'pending']
-        return {'recent_orders': orders[-8:], 'actions': actions[-6:], 'earlier': [t['user'][:60] for t in done[:-6]][-10:], 'catalog': self.catalog()}
+    def get_request(self, user_id, session_id, request_id):
+        self.validate(user_id, session_id, request_id)
+        record = self._load(user_id, request_id)
+        if not record or record['session_id'] != session_id or record['kind'] not in SAID:
+            raise ConflictError('请求不存在')
+        response = record['response'] or {'status': 'processing', 'reply': ''}
+        return self._present(user_id, session_id, [{**response, 'memory': record['memory'], 'request_id': request_id, 'session_id': session_id, 'user_id': user_id}])[0]
 
-    def catalog(self):
-        """在售品类，供规划对应客户的说法和界面生成示例；资料库读不到时照常规划。"""
-        from src.knowledge import get_knowledge
-        try:
-            return get_knowledge(str(Path(self.store.path).parent)).categories('product')
-        except Exception as exc:
-            logger.warning('catalog unavailable: %s', type(exc).__name__)
-            return []
+    def context(self, user_id, session_id):
+        """上下文记忆：助手在这次会话里还记得什么。"""
+        turns, since = self.snapshot(user_id, session_id)['turns'], self.store.cleared_at(user_id, session_id)
+        done = [t for t in turns if t['status'] == 'completed' and (not since or moment(t['created_at']) > since)]
+        plainly = [{'user': t['user'] or '（系统通知：客户点了按钮）', 'reply': plain(t['reply'], [s['id'] for s in t.get('sources') or []]),
+            'after': '；'.join('当时出的' + outcome(s) for s in t['slips'])} for t in done]
+        history, earlier = history_messages(plainly)
+        return {'history': history, 'earlier': earlier, 'turns': len(done), 'recent': len(history) // 2,
+            'orders': list(dict.fromkeys(i for t in reversed(done) for i in [*(s['order_id'] for s in t['slips'] if s['order_id']), *(c['order_id'] for c in t.get('order_cards') or [])])),
+            'slips': [s for t in done for s in t['slips'] if s['kind'] != 'choose']}
 
-    def _config(self, user_id, session_id, request_id):
-        return {'configurable': {'thread_id': uuid5(NAMESPACE_URL, json.dumps([user_id, session_id, request_id])).hex}, 'recursion_limit': 1000}
-
-    def _invoke(self, value, config):
-        for attempt in range(2):
-            try:
-                return self.graph.invoke(value, config, durability='sync')
-            except Exception as exc:
-                logger.warning('graph interrupted: %s', type(exc).__name__, exc_info=not isinstance(exc, ServiceError))
-                state = self.graph.get_state(config)
-                if 'plan' not in state.values:
-                    code, _, message = classify(exc)
-                    raise ServiceError(message, code) from exc
-                if attempt:
-                    raise RuntimeError('处理暂未完成，请继续原请求。') from exc
-                interruptions = [i for task in state.tasks for i in task.interrupts]
-                if state.values and not interruptions:
-                    value = None
-
-    def _graph_result(self, user_id, session_id, request_id, result):
-        response = {**result['response'], 'user_id': user_id,
-                    'session_id': session_id, 'request_id': request_id}
-        inputs = response['pending_inputs']
-        orders = next((i for i in inputs if i['type'] == 'orders'), None)
-        method = next((i for i in inputs if i['type'] == 'method'), None)
-        response['selection'] = {**orders, 'recent_order_ids': self.store.load_session(user_id, session_id).get('recent_order_ids', [])} if orders else None
-        response['payment_selection'] = method
-        ids = list(dict.fromkeys(i for t in response['tasks'] for i in [*(f['order_id'] for f in t.get('facts', []) if f.get('order_id') and not f.get('error')), *t.get('orders', [])]))
-        if ids:
-            response['recent_order_ids'] = ids
-        self._save(user_id, request_id, response)
-        if response['status'] == 'completed':
-            memory = result.get('memory') or {}
-            response['memory'] = {'status': 'pending', 'candidates': memory.get('candidates', []), **({'retry': True} if memory.get('retry') else {})}
-            self._save(user_id, request_id, response)
-            self._apply_memory(user_id, request_id, response)
-        return response
-
-    def _apply_memory(self, user_id, request_id, response):
-        """写入偏好；失败登记补写，已完成的业务回复不受影响。"""
-        item = response.get('memory', {})
-        if item.get('status') != 'pending':
-            return
-        created = self._created(user_id, request_id)
-        try:
-            if item.pop('retry', False):
-                self.store.queue_memory(user_id, request_id, None, created, 'extract')
-                item['status'] = 'queued'
-            else:
-                self.store.apply_memories(user_id, request_id, item['candidates'], created)
-                item['status'] = 'applied'
-            self._tell_memory(user_id, request_id, response)
-            self._save(user_id, request_id, response)
-        except Exception as exc:
-            logger.exception('Memory write postponed: %s', request_id)
-            try:
-                self.store.queue_memory(user_id, request_id, item['candidates'], created, type(exc).__name__)
-            except Exception:
-                logger.exception('Memory queue unavailable')
-
-    def _tell_memory(self, user_id, request_id, response):
-        """偏好是否生效以数据库为准。没有业务任务的回复直接写明，其余放在 memory.notes。"""
-        item = response['memory']
-        english = response_language(self._load(user_id, request_id)['input']['message'], self.store.profile(user_id)) == 'en'
-        if item['status'] == 'queued':
-            item['notes'] = ['The preference will be recorded shortly.' if english else '偏好稍后补记，结果可在“我的偏好”查看。']
-        else:
-            item['notes'] = outcomes(item['candidates'], self.store.memories(user_id), MEMORY_OBSERVATIONS_REQUIRED, english)
-        if not response.get('tasks'):
-            for field in ('reply', 'body'):
-                if response.get(field):
-                    response[field] = honest(response[field], item['notes'], english)
-
-    def _created(self, user_id, request_id):
-        with tools._session() as db:
-            moment = db.get(RequestRecord, (user_id, request_id)).created_at
-        # SQLite 取回的时间不带时区；统一成 UTC，才能与页面修改的时间比较先后。
-        from datetime import timezone
-        return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).isoformat()
-
-    def flush_memory(self):
-        """执行到期的补写。证据按请求编号去重，重复执行不会重复计数。"""
-        from src.agents.memory_agent import extract
-        done = 0
-        for job in self.store.due_memory_jobs():
-            user_id, request_id = job['user_id'], job['request_id']
-            try:
-                with self.lock_for(user_id):
-                    record = self._load(user_id, request_id)
-                    candidates = job['candidates'] if job['candidates'] is not None else extract(record['input']['message'])[0]
-                    self.store.apply_memories(user_id, request_id, candidates, job['created_at'])
-                    if record['response']:
-                        response = {**record['response'], 'memory': {'status': 'applied', 'candidates': candidates}}
-                        self._tell_memory(user_id, request_id, response)
-                        self._save(user_id, request_id, response)
-                    self.store.finish_memory_job(job)
-                done += 1
-            except Exception as exc:
-                self.store.finish_memory_job(job, type(exc).__name__)
-        return done
-
+    # 对话 -----------------------------------------------------------------
     def chat(self, user_id, session_id, message, request_id=None, listener=None):
         request_id = request_id or uuid4().hex
         session_id = session_id or (self._load(user_id, request_id) or {}).get('session_id') or uuid4().hex
@@ -274,159 +168,144 @@ class SupportService:
             raise ValueError('消息需为1至2000个字符')
         with self.lock_for(user_id):
             old = self._load(user_id, request_id)
-            source = {'message': message, 'session_id': session_id}
             if old:
-                if old['input'] != source:
+                if (old['message'], old['session_id'], old['kind']) != (message, session_id, 'chat'):
                     raise ConflictError('请求编号已用于其他内容')
-                if old['response'] and old['response']['status'] != 'processing' and not old['response'].get('retryable'):
-                    self._apply_memory(user_id, request_id, old['response'])
-                    return old['response']
+                if old['response'] and not old['response'].get('retryable'):
+                    return self.get_request(user_id, session_id, request_id)
             else:
-                if any(t['status'] in WAITING for t in self.snapshot(user_id, session_id)['turns']):
-                    raise ConflictError('请先完成当前操作的确认或取消')
-                with tools._session() as db, db.begin():
-                    db.add(RequestRecord(user_id=user_id, request_id=request_id, session_id=session_id,
-                        kind='chat', input_data=json.dumps(source)))
-            config = self._config(user_id, session_id, request_id)
-            state = self.graph.get_state(config)
-            payload = self.snapshot(user_id, session_id)
-            recent = [t for t in payload['turns'] if t['status'] == 'completed'][-6:]
-            run = telemetry.Run(user_id, request_id, 'chat', listener)
-            token, outcome = telemetry.active_run.set(run), 'failed'
-            try:
-                value = None if state.values else {'user_id': user_id, 'session_id': session_id,
-                    'request_id': request_id, 'message': message, 'history': history_messages(recent), 'context': self._context(payload),
-                    'profile': self.store.profile(user_id), 'knowledge_root': str(Path(self.store.path).parent)}
-                pending = None
-                interruptions = [i for task in state.tasks for i in task.interrupts]
-                if interruptions:
-                    with tools._session() as db:
-                        records = db.scalars(select(RequestRecord).where(RequestRecord.user_id == user_id,
-                            RequestRecord.session_id == session_id, RequestRecord.kind == 'decision', RequestRecord.response.is_(None))).all()
-                        for row in records:
-                            event = json.loads(row.input_data)
-                            if event.pop('chat_request_id') != request_id:
-                                continue
-                            if event['type'] != 'decision' and not event.get('input_id'):
-                                candidates = [i for i in interruptions[0].value['pending_inputs'] if i['type'] == event['type']]
-                                if len(candidates) != 1:
-                                    continue
-                                event['input_id'] = candidates[0]['input_id']
-                            pending, value = row.request_id, Command(resume=event)
-                            break
-                result = self._invoke(value, config)
-                response = self._graph_result(user_id, session_id, request_id, result)
-                if pending:
-                    self._save(user_id, pending, response)
-                outcome = response['status']
-                return response
-            except Exception as exc:
-                if 'plan' in self.graph.get_state(config).values:
-                    # 已进入办理：保持占用，避免用户另发请求造成重复执行。
-                    outcome = 'processing'
-                    self._save(user_id, request_id, {'status': 'processing',
-                        'reply': '本次处理尚未完成，请继续处理原请求。', 'agent': 'assistant', 'trace': [], 'usage': {}})
-                else:
-                    # 还没有任何业务动作：允许原样重试，也允许直接发新消息。
-                    code, _, reason = classify(exc)
-                    self._save(user_id, request_id, {'status': 'failed', 'retryable': True, 'reason_code': code, 'reply': reason,
-                        'agent': 'assistant', 'trace': [], 'usage': {}, 'request_id': request_id})
-                raise
-            finally:
-                telemetry.active_run.reset(token)
-                telemetry.save(run, outcome, tools._session)
+                self._open(user_id, session_id, request_id, 'chat', message)
+            learning = self._learn_soon(user_id, session_id, request_id, message)
+            self._answer(user_id, session_id, request_id, message=message, listener=listener)
+            self.naming.add((user_id, session_id))
+            self.learners.submit(self._name_session, user_id, session_id, request_id)
+            if learning:
+                try:
+                    learning.result(MEMORY_WAIT)
+                except Waiting:
+                    pass  # 学完会自己记到这条回复上
+            return self.get_request(user_id, session_id, request_id)
+
+    def _name_session(self, user_id, session_id, request_id):
+        """回复之后在后台更新会话标题。没起成就留着原来的，下一轮再试。"""
+        run = telemetry.Run(user_id, request_id, title.NAME)
+        token = telemetry.active_run.set(run)
+        try:
+            turns = [t for t in self.snapshot(user_id, session_id, title.TURNS)['turns'] if t['status'] == 'completed' and t['user']]
+            if turns and (name := title.summarize(turns, self.store.titles(user_id).get(session_id, ''))):
+                self.store.set_title(user_id, session_id, name)
+        except Exception as exc:
+            logger.warning('title skipped: %s', type(exc).__name__)
+        finally:
+            self.naming.discard((user_id, session_id))
+            telemetry.active_run.reset(token)
+            telemetry.save(run, title.NAME, tools._session)
+
+    def _open(self, user_id, session_id, request_id, kind, message):
+        with tools._session() as db, db.begin():
+            db.add(Turn(user_id=user_id, request_id=request_id, session_id=session_id, kind=kind, message=message))
+
+    def _answer(self, user_id, session_id, request_id, message='', event='', listener=None):
+        """跑一遍流程并保存回复。中途失败时保留进度：重试会从断点继续，也可以直接发新消息。"""
+        config = {'configurable': {'thread_id': uuid5(NAMESPACE_URL, json.dumps([user_id, session_id, request_id])).hex}, 'recursion_limit': 60}
+        run = telemetry.Run(user_id, request_id, 'chat', listener)
+        token, outcome = telemetry.active_run.set(run), 'failed'
+        try:
+            value = None
+            if not self.graph.get_state(config).values:
+                known = self.context(user_id, session_id)
+                value = {'user_id': user_id, 'session_id': session_id, 'request_id': request_id, 'root': self.root, 'message': message, 'event': event,
+                    'history': known['history'], 'earlier': known['earlier'], 'preferences': lead.wishes(self.store.settings(user_id), self.store.session_wishes(user_id, session_id))}
+            response = self.graph.invoke(value, config, durability='sync')['response']
+            outcome = 'completed'
+            self._save(user_id, request_id, {**response, 'tokens': run.tokens()})
+            self.saver.delete_thread(config['configurable']['thread_id'])
+        except Exception as exc:
+            code, _, reason = classify(exc)
+            logger.warning('turn failed: %s', code, exc_info=exc)
+            self._save(user_id, request_id, {'status': 'failed', 'retryable': True, 'reason_code': code, 'reply': reason, 'tokens': run.tokens(),
+                'order_cards': tools.orders(user_id)})
+        finally:
+            telemetry.active_run.reset(token)
+            telemetry.save(run, outcome, tools._session)
+
+    def retry(self, user_id, session_id, request_id, listener=None):
+        """从断点继续一条没有完成的请求。"""
+        with self.lock_for(user_id):
+            response = self.get_request(user_id, session_id, request_id)
+            if response['status'] == 'processing' or response.get('retryable'):
+                self._answer(user_id, session_id, request_id, self._load(user_id, request_id)['message'], listener=listener)
+            return self.get_request(user_id, session_id, request_id)
 
     def abandon(self, user_id, session_id, request_id):
-        """放弃一条规划失败的消息；还没有任何业务动作，因此只关闭重试入口。"""
+        """不再重试一条失败的消息，并撤掉它已经备好的单子。"""
         with self.lock_for(user_id):
             response = self.get_request(user_id, session_id, request_id)
             if not response.get('retryable'):
                 raise ConflictError('这条请求不能放弃')
-            response = {**response, 'retryable': False, 'abandoned': True}
-            self._save(user_id, request_id, response)
-        return response
+            slips.withdraw(user_id, session_id, [s['slip_id'] for s in response['slips']])
+            self._save(user_id, request_id, {**self._load(user_id, request_id)['response'], 'retryable': False, 'abandoned': True})
+            return self.get_request(user_id, session_id, request_id)
 
-    def _submit(self, user_id, session_id, chat_request_id, request_id, event, listener=None):
-        self.validate(user_id, session_id, chat_request_id, request_id)
-        if event['decision'] not in ({'confirm', 'cancel'} if event['type'] == 'decision' else {'submit', 'cancel'}):
-            raise ValueError('无效决定')
+    def decide(self, user_id, session_id, slip_id, decision, request_id=None, order_ids=None, method=None, listener=None):
+        """客户点了单子上的按钮。同一个 request_id 重复提交只返回同样的结果。"""
+        request_id = request_id or uuid4().hex
+        self.validate(user_id, session_id, request_id, slip_id)
+        chosen = json.dumps([slip_id, decision, sorted(order_ids or []), method])
         with self.lock_for(user_id):
-            base = self.get_request(user_id, session_id, chat_request_id)
             old = self._load(user_id, request_id)
-            source = {'chat_request_id': chat_request_id, **event}
-            if old:
-                if old['input'] != source or old['session_id'] != session_id:
-                    raise ConflictError('请求编号已用于其他内容')
-                if old['response']:
-                    return old['response']
-            if event['type'] == 'decision':
-                current = base.get('current_action')
-                if not current or current['action_id'] != event['action_id']:
-                    if any(a['action_id'] == event['action_id'] and a['status'] != 'pending' for a in base.get('actions', [])):
-                        return base
-                    raise ConflictError('确认操作已变化')
-            else:
-                candidates = [i for i in base.get('pending_inputs', []) if i['type'] == event['type'] and (not event.get('input_id') or i['input_id'] == event['input_id'])]
-                if len(candidates) != 1:
-                    raise ConflictError('请选择明确的输入项')
-                event = {**event, 'input_id': candidates[0]['input_id']}
-                if event['type'] == 'method' and event['decision'] == 'submit' and event.get('method') not in PAYMENT_METHODS:
-                    raise ValueError('请选择列表中的支付方式')
-                if event['type'] == 'orders' and event['decision'] == 'submit':
-                    ids = event['order_ids']
-                    if not ids:
-                        raise ValueError('请至少选择一笔订单')
-                    if not set(ids) <= {i['order_id'] for i in candidates[0]['candidates']}:
-                        raise ConflictError('所选订单不在候选集合中')
+            if old and (old['message'], old['session_id'], old['kind']) != (chosen, session_id, 'decision'):
+                raise ConflictError('请求编号已用于其他内容')
+            slip = slips.decide(user_id, session_id, slip_id, decision, order_ids, method)
             if not old:
-                with tools._session() as db, db.begin():
-                    db.add(RequestRecord(user_id=user_id, request_id=request_id, session_id=session_id,
-                        kind='decision', input_data=json.dumps(source)))
-            config = self._config(user_id, session_id, chat_request_id)
-            state = self.graph.get_state(config)
-            interruptions = [i for task in state.tasks for i in task.interrupts]
-            if old and interruptions:
-                waiting = interruptions[0].value
-                consumed = ((event['type'] == 'decision' and (waiting.get('current_action') or {}).get('action_id') != event['action_id'])
-                    or (event['type'] != 'decision' and not any(i['input_id'] == event['input_id'] for i in waiting.get('pending_inputs', []))))
-                if consumed:
-                    response = self._graph_result(user_id, session_id, chat_request_id, state.values)
-                    self._save(user_id, request_id, response)
-                    return response
-            run = telemetry.Run(user_id, chat_request_id, 'decision', listener)
-            token, outcome = telemetry.active_run.set(run), 'processing'
-            try:
-                result = self._invoke(Command(resume=event), config)
-                outcome = result['response']['status']
-            except RuntimeError:
-                self._save(user_id, chat_request_id, {**base, 'status': 'processing'})
-                raise
-            finally:
-                telemetry.active_run.reset(token)
-                telemetry.save(run, outcome, tools._session)
-            response = self._graph_result(user_id, session_id, chat_request_id, result)
-            self._save(user_id, request_id, response)
-            return response
+                self._open(user_id, session_id, request_id, 'decision', chosen)
+            group = slips.listed(user_id, session_id, [slip['request_id']])
+            follow = uuid5(NAMESPACE_URL, json.dumps([user_id, slip['request_id'], 'follow'])).hex
+            # 还有事要接着做，而且这一批单子都有了结果，才再请主控说一次。
+            if slip['then'] and any(s['status'] == 'done' for s in group) and all(s['status'] != 'open' for s in group):
+                if not self._load(user_id, follow):
+                    self._open(user_id, session_id, follow, 'follow', '')
+                    done = '；'.join(outcome(s) for s in group if s['kind'] != 'choose')
+                    self._answer(user_id, session_id, follow, event=f"客户刚点了按钮，结果：{done}。他之前交代办成之后要接着做：{slip['then']}。现在接着做，不用重复办理结果。", listener=listener)
+                return self.get_request(user_id, session_id, follow) | {'slips': group}
+            return {'status': 'completed', 'reply': '', 'request_id': slip['request_id'], 'session_id': session_id, 'user_id': user_id, 'slips': group}
 
-    def get_request(self, user_id, session_id, request_id):
-        self.validate(user_id, session_id, request_id)
+    # 记忆 -----------------------------------------------------------------
+    def _learn_soon(self, user_id, session_id, request_id, message):
+        """与主控同时进行，不占回复时间。"""
+        if not enabled('memory'):
+            return None
+        return self.learners.submit(copy_context().run, self._learn, user_id, session_id, request_id)
+
+    def _learn(self, user_id, session_id, request_id):
+        from src.agents.memory_agent import extract
         record = self._load(user_id, request_id)
-        if not record or record['session_id'] != session_id or 'message' not in record['input']:
-            raise ConflictError('请求不存在')
-        return record['response'] or {'status': 'processing', 'request_id': request_id}
+        at = record['created_at'].replace(tzinfo=record['created_at'].tzinfo or timezone.utc).isoformat()
+        run = telemetry.Run(user_id, request_id, 'memory')
+        token = telemetry.active_run.set(run)
+        try:
+            before = next((t['reply'] for t in reversed(self.snapshot(user_id, session_id, 3)['turns']) if t['request_id'] != request_id and t.get('reply')), '')
+            known = {'long_term': {k: v['value'] for k, v in self.store.settings(user_id).items()}, 'watching': [{'key': h['key'], 'value': h['value']} for h in self.store.habits(user_id)]}
+            notes = self.store.learn(user_id, session_id, request_id, extract(record['message'], before, known, self.catalog()), at)
+            self.store.learned(user_id, request_id)
+        except Exception as exc:
+            logger.warning('learning postponed: %s', type(exc).__name__, exc_info=exc)
+            self.store.postpone(user_id, request_id, type(exc).__name__)
+            return False
+        finally:
+            telemetry.active_run.reset(token)
+            telemetry.save(run, 'memory', tools._session)
+        if notes:
+            with tools._session() as s, s.begin():
+                slips._begin(s)
+                s.get(Turn, (user_id, request_id)).memory = json.dumps(notes, ensure_ascii=False)
+        return True
 
-    def resume(self, user_id, session_id, chat_request_id, request_id, action_id, decision):
-        return self._submit(user_id, session_id, chat_request_id, request_id,
-            {'type': 'decision', 'action_id': action_id, 'decision': decision})
+    def catch_up(self):
+        """补学之前没学成的请求。同一请求只记一次，重复执行不会多算。"""
+        return sum(self._learn(j['user_id'], self._load(j['user_id'], j['request_id'])['session_id'], j['request_id']) for j in self.store.due())
 
-    def select_orders(self, user_id, session_id, chat_request_id, request_id, decision, order_ids, input_id=None):
-        return self._submit(user_id, session_id, chat_request_id, request_id,
-            {'type': 'orders', 'decision': decision, 'order_ids': order_ids, 'input_id': input_id})
-
-    def select_payment_method(self, user_id, session_id, chat_request_id, request_id, decision, method=None, input_id=None):
-        return self._submit(user_id, session_id, chat_request_id, request_id,
-            {'type': 'method', 'decision': decision, 'method': method, 'input_id': input_id})
-
+    # 观测 -----------------------------------------------------------------
     def request_metrics(self, user_id, session_id, request_id):
         self.get_request(user_id, session_id, request_id)
         return telemetry.request_metrics(tools._session, user_id, request_id)

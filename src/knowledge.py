@@ -10,6 +10,11 @@ import unicodedata
 import uuid
 from pathlib import Path
 
+from src.digest import digest
+
+
+SHELF_CHARS = 2400
+
 
 def normalized(text):
     return ' '.join(unicodedata.normalize('NFKC', text).casefold().split())
@@ -22,6 +27,7 @@ class KnowledgeStore:
         self.path = self.root / 'knowledge.sqlite'
         self.client, self.model = client, model
         self.model_lock = threading.RLock()
+        self._outline = (None, {'kinds': [], 'texts': []})
         with self.connect() as db:
             db.executescript('''
             CREATE TABLE IF NOT EXISTS documents (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
@@ -71,26 +77,71 @@ class KnowledgeStore:
             rows = db.execute("SELECT DISTINCT json_extract(payload,'$.category') FROM documents WHERE (? = '' OR json_extract(payload,'$.kind') = ?) ORDER BY 1", (kind, kind)).fetchall()
         return [row[0] for row in rows if row[0]]
 
-    def category_for(self, text):
-        """名称互相包含时对到资料库的品类（“支架”对“笔记本支架”）；对不上或不唯一时返回空。意思上的对应由规划模型判断。"""
-        text = text.strip()
-        found = [n for n in self.categories('product') if n in text or len(text) > 1 and text in n]
-        return found[0] if len(found) == 1 else ''
-
     def catalog(self, kind='', category=''):
         """一次返回全部条目的正文分段，供资料库页面连续浏览和顾问按品类对比。"""
         with self.connect() as db:
             rows = db.execute("SELECT payload FROM documents WHERE (?='' OR json_extract(payload,'$.kind')=?) AND (?='' OR json_extract(payload,'$.category')=?) ORDER BY id", (kind, kind, category, category)).fetchall()
         return [json.loads(r[0]) for r in rows]
 
-    def browse(self, category):
-        """某品类全部商品的规格与限制，引用编号与目录版本绑定。"""
-        sources = []
-        for item in self.catalog('product', category):
-            parts = [r['text'].split('\n', 1)[-1].strip() for r in item['sections'] if re.search(r'规格|限制|兼容|spec|limit', r['location'], re.I)] or [r['text'] for r in item['sections'][:2]]
-            sources.append({'id': str(uuid.uuid5(uuid.NAMESPACE_URL, item['id'] + item['hash'] + 'browse')), 'doc_id': item['id'], 'kind': 'product', 'category': category,
-                'title': f"{item['id']} {item['title']}", 'version': item['version'], 'location': '规格与限制', 'section': 'browse', 'content': '；'.join(parts)[:500]})
-        return {'knowledge': True, 'sources': sources[:20], 'message': '' if sources else '没有这个品类的商品资料。'}
+    def outline(self):
+        """去掉重复套话后的目录；资料没变时直接用缓存。"""
+        with self.connect() as db:
+            mark = tuple(db.execute("SELECT id, json_extract(payload,'$.hash') FROM documents ORDER BY id").fetchall())
+        if mark != self._outline[0]:
+            self._outline = (mark, digest(self.catalog()))
+        return self._outline[1]
+
+    def groups(self, kind):
+        return next((k['groups'] for k in self.outline()['kinds'] if k['kind'] == kind), [])
+
+    def common(self):
+        """对全部资料都适用的说明，每类资料一份。"""
+        return [{'id': f'ALL-{k["kind"].upper()}', 'kind': k['kind'], 'title': {'policy': '全部规则的通用说明', 'product': '全部商品的通用说明'}[k['kind']],
+            'content': ' '.join(text for _, text in k['common'])} for k in self.outline()['kinds'] if k['common']]
+
+    def product(self, name):
+        """按名称、别名、型号或编号对到商品，返回 {id, name, category}；对不上返回空。"""
+        with self.connect() as db:
+            row = db.execute("SELECT a.payload, json_extract(d.payload,'$.category') FROM aliases a LEFT JOIN documents d ON json_extract(d.payload,'$.product_id')=a.product_id WHERE alias=?", (normalized(name),)).fetchone()
+        return {**{k: json.loads(row[0])[k] for k in ('id', 'name')}, 'category': row[1]} if row else {}
+
+    def shelf(self, category, first=()):
+        """一个品类合成一份资料：同款共有的规格只写一次，再列各款的不同。first 是最相关的几款，排在前面。"""
+        groups = self.groups('product')
+        at = next((i for i, g in enumerate(groups) if g['category'] == category), None)
+        if at is None:
+            raise ValueError(f'没有“{category}”这个品类')
+        docs = sorted(groups[at]['docs'], key=lambda d: d['id'] not in first)
+        shared = ''.join(groups[at]['shared'])
+        text = (f'共有规格：{shared}\n' if shared else '') + '\n'.join(f"{d['id']} {d['name']}：{d['lead']}" for d in docs)
+        return {'id': f'CAT-{at + 1:02d}', 'kind': 'product', 'category': category, 'title': f'{category}（{len(docs)} 款）', 'content': text[:SHELF_CHARS], 'files': [d['id'] for d in docs]}
+
+    def rule(self, doc_id):
+        for group in self.groups('policy'):
+            for doc in group['docs']:
+                if doc['id'] == doc_id:
+                    return {'id': doc_id, 'kind': 'policy', 'category': group['category'], 'title': doc['name'], 'content': ''.join(group['shared']) + doc['lead'], 'files': [doc_id]}
+        raise ValueError('资料不存在')
+
+    def find(self, query, kind='all', rules=8, shelves=3):
+        """按意思检索，返回最相关的规则和商品品类。规则一条一份，商品按品类合并。"""
+        from qdrant_client import models
+        if self.status() != 'ready':
+            raise ValueError('资料库还没有导入完成')
+        with self.model_lock:
+            vector = self.encoder().encode(['query: ' + query], normalize_embeddings=True)[0].tolist()
+        kinds = [k for k in ('policy', 'product') if kind in {'all', k}]
+        limits = {'policy': rules * 2, 'product': 40}
+        answers = self.backend().query_batch_points('support_knowledge', [models.QueryRequest(query=vector, limit=limits[k], with_payload=['doc_id', 'category'],
+            filter=models.Filter(must=[models.FieldCondition(key='kind', match=models.MatchValue(value=k))])) for k in kinds])
+        found = []
+        for name, answer in zip(kinds, answers):
+            hits = [p.payload for p in answer.points]
+            if name == 'policy':
+                found += [self.rule(i) for i in list(dict.fromkeys(h['doc_id'] for h in hits))[:rules]]
+            else:
+                found += [self.shelf(c, {h['doc_id'] for h in hits[:10]}) for c in list(dict.fromkeys(h['category'] for h in hits))[:shelves]]
+        return found
 
     def document(self, document_id):
         with self.connect() as db:
@@ -188,65 +239,6 @@ class KnowledgeStore:
                     db.execute("UPDATE index_state SET status='failed' WHERE id=1")
                 raise
             return {'documents':len(prepared),'products':len(products),'status':'ready'}
-
-    def search(self, query, kind='all', product_ref='', category=''):
-        from qdrant_client import models
-        if self.status() != 'ready':
-            raise ValueError('知识库尚未导入完成，请先运行目录导入')
-        if kind != 'product' and not product_ref and (any(word in query for word in ('全部政策','所有政策','政策概览','全部规则','所有规则')) or re.search(r'\b(?:all (?:the )?(?:platform )?(?:policies|rules)|polic(?:y|ies) overview|overview of (?:the )?(?:platform )?(?:policies|rules))\b', query, re.I)):
-            with self.connect() as db:
-                rows = db.execute("SELECT payload FROM documents WHERE json_extract(payload,'$.kind')='policy' ORDER BY id").fetchall()
-            sources, seen = [], set()
-            for row in rows:
-                document = json.loads(row[0])
-                if document['category'] in seen:
-                    continue
-                seen.add(document['category'])
-                section = next((r for r in document['sections'] if r['location'] == '具体规定'),document['sections'][0])
-                sources.append({'id':str(uuid.uuid5(uuid.NAMESPACE_URL,document['id']+document['hash']+'overview')), 'doc_id':document['id'],'title':document['category']+'：'+document['title'],'version':document['version'],'location':section['location'],'section':section['id'],'content':section['text']})
-            return {'knowledge':True,'sources':sources,'message':'这是分类概览，每类仅选一条示例，不是全部规则。完整规则请在平台资料详情页按分类查看。'}
-        conditions = []
-        if kind != 'all':
-            conditions.append(models.FieldCondition(key='kind',match=models.MatchValue(value=kind)))
-        if category and self.documents(category=category,limit=1)['total']:
-            conditions.append(models.FieldCondition(key='category',match=models.MatchValue(value=category)))
-        if product_ref and kind != 'policy':
-            with self.connect() as db:
-                matches = db.execute('SELECT product_id,payload FROM aliases WHERE alias=?',(normalized(product_ref),)).fetchall()
-                if not matches and re.match(r'^the\s+', product_ref.strip(), re.I):
-                    # Permit only an optional English article, never fuzzy product matching.
-                    reference = re.sub(r'^the\s+', '', product_ref.strip(), flags=re.I)
-                    matches = db.execute('SELECT product_id,payload FROM aliases WHERE alias=?', (normalized(reference),)).fetchall()
-            if len(matches) != 1 and product_ref.strip() in self.categories('product'):
-                return self.browse(product_ref.strip())
-            if len(matches) != 1:
-                return {'knowledge':True,'sources':[], 'message':'请提供准确商品名称、型号或编号。', 'candidates':[json.loads(r[1]) for r in matches]}
-            product_condition = models.FieldCondition(key='product_id',match=models.MatchValue(value=matches[0][0]))
-            conditions.append(product_condition if kind == 'product' else models.Filter(should=[product_condition,models.FieldCondition(key='kind',match=models.MatchValue(value='policy'))]))
-        elif kind == 'product' and category not in self.categories('product'):
-            return {'knowledge':True,'sources':[], 'message':'请提供商品名称、型号或编号。'}
-        with self.model_lock:
-            vector = self.encoder().encode(['query: '+query],normalize_embeddings=True)[0].tolist()
-        hits = self.backend().query_points('support_knowledge',query=vector,query_filter=models.Filter(must=conditions),limit=12).points
-        sources, seen = [], set()
-        for hit in hits:
-            key = (hit.payload['doc_id'],hit.payload['section'])
-            if key not in seen and len(sources) < 6:
-                sources.append(dict(hit.payload))
-                seen.add(key)
-        # Include the complete matching section so exceptions survive window boundaries.
-        budget = 6000
-        for source in sources:
-            document = self.document(source['doc_id'])
-            section = ({'text':'\n\n'.join(r['text'] for r in document['sections'])} if source['section'] == 'policy' else next(r for r in document['sections'] if r['id'] == source['section']))
-            ids = self.encoder().tokenizer.encode(section['text'],add_special_tokens=False)
-            if len(ids) <= min(1000,budget):
-                source['content'] = section['text']
-            budget -= len(self.encoder().tokenizer.encode(source['content'],add_special_tokens=False))
-            if budget < 0:
-                source['content'] = ''
-        sources = [r for r in sources if r['content']]
-        return {'knowledge':True,'sources':sources, 'message':'' if sources else '资料库没有找到对应内容。'}
 
 
 def parse_document(path):

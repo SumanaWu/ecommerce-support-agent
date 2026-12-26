@@ -1,59 +1,59 @@
-"""完整输入预算：估算并裁剪历史、资料等可压缩部分；当前问题、规则与本轮事实不裁剪。"""
+"""对话历史的长度控制：最近几轮保留原文，更早的只留客户说过的话。"""
 import os
 import re
 
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
 
-# DeepSeek 官方换算：1 个中文字符约 0.6 token，1 个英文字符约 0.3 token。
-CITATION = re.compile(r'\s*\[(?:来源ID[:：]\s*)?[0-9a-f]{8}-[0-9a-f-]{27}\]')
-SOURCE_LINE = re.compile(r'(?m)^\s*(?:Source / )?来源：.*$\n?')
-NEVER, OLD_REPLY = 2, 160
+RECENT, OLD_CHARS, REPLY_CHARS = 8, 60, 700
+UNKNOWN = re.compile(r'\s*[\[【][A-Z]{2,}-[\w-]+[\]】]')
 
 
 def limit(name, default):
-    return max(1000, int(os.environ.get(name) or default))
-
-
-def planner_budget():
-    return limit('SUPPORT_PLANNER_TOKENS', 8000)
-
-
-def answer_budget():
-    return limit('SUPPORT_ANSWER_TOKENS', 16000)
+    return max(500, int(os.environ.get(name) or default))
 
 
 def estimate(text):
+    """DeepSeek 官方换算：1 个中文字符约 0.6 token，1 个英文字符约 0.3 token。"""
     wide = sum(ord(c) > 0x2e7f for c in text)
     return round(wide * .6 + (len(text) - wide) * .3)
 
 
 def estimate_messages(messages):
-    if isinstance(messages, str):
-        return estimate(messages)
-    return sum(estimate(str(m.content)) + 4 for m in messages)
+    return estimate(messages) if isinstance(messages, str) else sum(estimate(str(m.content)) + 4 for m in messages)
 
 
-def strip_citations(text):
-    """历史中的来源行和引用编号不帮助理解指代，只占输入。"""
-    return re.sub(r'\n{3,}', '\n\n', SOURCE_LINE.sub('', CITATION.sub('', text))).strip()
+def references(text, ids):
+    """找出正文里引用的资料编号，按出现顺序返回；写法统一成一个方括号一个编号，不存在的编号去掉。"""
+    used = []
+    if ids:
+        one = '(?:' + '|'.join(sorted(map(re.escape, ids), key=len, reverse=True)) + ')'
+
+        def tidy(match):
+            found = re.findall(one, match[0])
+            used.extend(found)
+            return ''.join(f'[{i}]' for i in dict.fromkeys(found))
+        text = re.sub(rf'\s*[\[【]\s*{one}(?:\s*[,，、;；]?\s*{one})*\s*[\]】]', tidy, text)
+    text = UNKNOWN.sub(lambda m: m[0].strip() if m[0].strip()[1:-1] in used else '', text)
+    return text, list(dict.fromkeys(used))
 
 
-def _shorten(text, size):
-    return text if len(text) <= size else text[:size].rstrip() + '……（较早回复已截短）'
+def plain(text, ids):
+    """去掉引用编号，只留说的话。"""
+    text, used = references(text, ids)
+    for i in used:
+        text = text.replace(f'[{i}]', '')
+    return text
 
 
-def fit_history(history, available):
-    """先去引用，再截短较早的助手回复，最后从最早一轮开始成对移除。"""
-    history = [AIMessage(content=strip_citations(str(m.content))) if isinstance(m, AIMessage) else m for m in history or []]
-    recent = len(history) - NEVER
-    for index in range(len(history)):
-        if estimate_messages(history) <= available:
-            return history
-        if index < recent and isinstance(history[index], AIMessage):
-            history[index] = AIMessage(content=_shorten(str(history[index].content), OLD_REPLY))
-    while len(history) > NEVER and estimate_messages(history) > available:
-        history = history[2:]
-    if history and estimate_messages(history) > available:
-        size = max(200, available)
-        history = [AIMessage(content=_shorten(str(m.content), size)) if isinstance(m, AIMessage) else m for m in history]
-    return history
+def history_messages(turns):
+    """turns 是 [{user, reply, after}]，reply 已去掉引用编号；after 写明当时出的单子后来怎样了。返回模型历史和更早的诉求。"""
+    budget, messages, kept = limit('SUPPORT_HISTORY_TOKENS', 2500), [], 0
+    for turn in reversed(turns[-RECENT:]):
+        reply = turn['reply']
+        reply = (reply if len(reply) <= REPLY_CHARS else reply[:REPLY_CHARS] + '……') + (f"\n（{turn['after']}）" if turn.get('after') else '')
+        pair = [HumanMessage(content=turn['user']), AIMessage(content=reply or '（没有说话）')]
+        budget -= estimate_messages(pair)
+        if budget < 0 and kept:
+            break
+        messages, kept = pair + messages, kept + 1
+    return messages, [t['user'][:OLD_CHARS] for t in turns[:len(turns) - kept]][-12:]

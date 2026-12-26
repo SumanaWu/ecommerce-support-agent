@@ -68,32 +68,34 @@ class Ticket(Base):
     status: Mapped[str] = mapped_column(String(20), default="pending")
 
 
-class PendingAction(Base):
-    __tablename__ = 'pending_actions'
-    action_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+class Slip(Base):
+    """等客户点按钮的单子：付款、退款、人工工单，以及“要退哪几笔”的选单。状态只以这张表为准。"""
+    __tablename__ = 'slips'
+    slip_id: Mapped[str] = mapped_column(String(32), primary_key=True)
     request_id: Mapped[str] = mapped_column(String(64), index=True)
-    user_id: Mapped[str] = mapped_column(String(40))
-    session_id: Mapped[str] = mapped_column(String(40))
-    position: Mapped[str] = mapped_column(String(80))
-    kind: Mapped[str] = mapped_column(String(20))
-    order_id: Mapped[int] = mapped_column(ForeignKey('orders.order_id'))
-    amount: Mapped[float] = mapped_column(Float)
-    parameters: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(20), default='pending')
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    session_id: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(12))  # payment/refund/ticket/choose
+    order_id: Mapped[int | None] = mapped_column(ForeignKey('orders.order_id'), nullable=True)
+    amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    details: Mapped[str] = mapped_column(Text, default='{}')
+    status: Mapped[str] = mapped_column(String(12), default='open')  # open/done/cancelled/rejected
     result: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
                                                 onupdate=lambda: datetime.now(timezone.utc))
 
 
-class RequestRecord(Base):
-    __tablename__ = 'requests'
-    user_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+class Turn(Base):
+    """一次请求。kind：chat 是客户说话，follow 是办完单子后助手接着说，decision 只用于按钮去重。"""
+    __tablename__ = 'turns'
+    user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     request_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    session_id: Mapped[str] = mapped_column(String(40), index=True)
-    input_data: Mapped[str] = mapped_column(Text)
-    response: Mapped[str | None] = mapped_column(Text, nullable=True)
+    session_id: Mapped[str] = mapped_column(String(64), index=True)
     kind: Mapped[str] = mapped_column(String(12), default='chat')
+    message: Mapped[str] = mapped_column(Text)
+    response: Mapped[str | None] = mapped_column(Text, nullable=True)
+    memory: Mapped[str | None] = mapped_column(Text, nullable=True)  # 这句话让记忆有了什么变化，由记忆 Agent 单独写入
     tokens: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 

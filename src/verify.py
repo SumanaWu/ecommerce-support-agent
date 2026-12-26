@@ -1,27 +1,28 @@
-"""回答中的可核对事实：金额、期限、日期和“已经办理”类说法必须能在本轮依据中找到。"""
+"""回答中的可核对事实：金额、期限和日期必须能在本轮依据中找到。找不到的请主控改一次，不直接删改回答。"""
 import itertools
 import re
 
-from src.preferences import chinese_number
-
+_DIGITS = {c: i for i, c in enumerate('零一二三四五六七八九')} | {'两': 2}
 _WORDS = {w: i for i, w in enumerate('zero one two three four five six seven eight nine ten eleven twelve'.split())} | {'fifteen': 15, 'thirty': 30}
 _NUMBER = r'\d+(?:,\d{3})*(?:\.\d+)?'
 MONEY = re.compile(rf'(?:[¥$€£]\s*({_NUMBER}))|({_NUMBER})\s*(?:元|美元|块钱|yuan|dollars?|usd|rmb)|(?<![\d.])(\d+\.\d{{2}})(?![\d.])', re.I)
 PERIOD = re.compile(rf'(?<![\d.\-–~至到月])({_NUMBER}|[二两三四五六七八九十]+|\b(?:two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|thirty)\b)[\s-]*(?:个)?\s*'
     r'(?:自然日|工作日|小时|日内|日|天|个月|年|(?:business |calendar |working )?days?|hours?|months?|years?)', re.I)
 DATE = re.compile(r'\d{4}\s*[-年/]\s*\d{1,2}\s*[-月/]\s*\d{1,2}')
-DONE = re.compile(r'已(?:经)?(?:成功)?(?:为|帮|替|给)(?:您|你)[^，。；\n]{0,8}(?:提交|办理|申请|取消|付款|支付|退款|创建|修改|安排|转接)|'
-    r"\bI(?:'ve| have) (?:already |successfully )?(?:submitted|processed|cancell?ed|refunded|paid|created|arranged|changed)\b", re.I)
 
 
-def wrong_language(answer, english):
-    """回答没有使用要求的语言时返回改写要求；文档名、型号等少量夹杂不算。"""
-    chinese, letters = len(re.findall(r'[\u4e00-\u9fff]', answer)), len(re.findall(r'[A-Za-z]', answer))
-    if english and chinese > letters * .5:
-        return ['the answer must be written in English']
-    if not english and letters > 60 and chinese < letters * .1:
-        return ['回答必须使用中文']
-    return []
+def chinese_number(text):
+    """解析千以内常见中文数字；无法识别返回 None。"""
+    total, digit = 0, 0
+    for char in text:
+        if char in _DIGITS:
+            digit = _DIGITS[char]
+        elif char in '十百千万':
+            total += (digit or 1) * {'十': 10, '百': 100, '千': 1000, '万': 10000}[char]
+            digit = 0
+        else:
+            return None
+    return total + digit if text else None
 
 
 def number(text):
@@ -59,7 +60,4 @@ def unsupported(answer, evidence):
             problems.append(match[0].strip())
     dates = {tuple(map(int, re.findall(r'\d+', d))) for d in DATE.findall(evidence)}
     problems += [d for d in DATE.findall(answer) if tuple(map(int, re.findall(r'\d+', d))) not in dates]
-    for match in DONE.finditer(answer):
-        if not re.search(r'不|没|未|无法|如果|若|not|if ', answer[max(0, match.start() - 8):match.start()], re.I):
-            problems.append(match[0].strip())
     return list(dict.fromkeys(problems))

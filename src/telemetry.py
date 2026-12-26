@@ -12,14 +12,14 @@ import time
 from sqlalchemy import func, select
 
 logger = logging.getLogger('support_agent.telemetry')
-MAX_MODEL_CALLS = 8
+MAX_MODEL_CALLS = 16
 TURN_SECONDS = 90
 active_run = ContextVar('active_run', default=None)
 active_agent = ContextVar('active_agent', default='')
 
 
 class Run:
-    """一次进程内执行；同一请求在确认后恢复会产生新的 Run，按请求编号汇总。"""
+    """一次进程内执行；同一请求重试会产生新的 Run，按请求编号汇总。"""
 
     def __init__(self, user_id, request_id, kind='chat', listener=None):
         self.user_id, self.request_id, self.kind, self.listener = user_id, request_id, kind, listener
@@ -31,12 +31,16 @@ class Run:
             self.spans.append(span)
 
     def reserve_model_call(self):
-        """返回是否还可以调用模型；到上限时由调用方改用已有事实。"""
+        """返回是否还可以调用模型；到上限时本轮直接收尾。"""
         with self.lock:
             if self.model_calls >= MAX_MODEL_CALLS or time.monotonic() >= self.deadline:
                 return False
             self.model_calls += 1
             return True
+
+    def tokens(self):
+        with self.lock:
+            return sum((s.get('input_tokens') or 0) + (s.get('output_tokens') or 0) for s in self.spans)
 
     def notify(self, event):
         if self.listener:
@@ -82,7 +86,8 @@ def save(run, outcome, session_factory):
 def _totals(rows):
     models = [r for r in rows if r.operation == 'chat']
     tools = [r for r in rows if r.operation == 'execute_tool']
-    runs = [r for r in rows if r.operation == 'invoke_workflow']
+    # 记忆和会话标题不占客户等待的时间。
+    runs = [r for r in rows if r.operation == 'invoke_workflow' and r.name not in {'memory', 'title'}]
     return {'duration_ms': sum(r.duration_ms for r in runs), 'model_calls': len(models), 'model_ms': sum(r.duration_ms for r in models),
         'tool_calls': len(tools), 'tool_ms': sum(r.duration_ms for r in tools), 'retries': sum(r.retries for r in rows),
         'input_tokens': sum(r.input_tokens for r in models), 'cached_tokens': sum(r.cached_tokens for r in models),

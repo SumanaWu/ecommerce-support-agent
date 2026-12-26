@@ -1,4 +1,4 @@
-"""Payment choices for the local simulation, shared by UI and backend."""
+"""本地模拟支持的付款方式，页面与后端共用。"""
 
 PAYMENT_METHODS = {
     'card': '银行卡 / Card',
