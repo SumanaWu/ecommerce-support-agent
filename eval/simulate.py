@@ -162,8 +162,8 @@ def state_of(tools):
     from sqlalchemy import select
     from src.backend.db import Order, Payment, Refund, Ticket
     with tools._session() as db:
-        rows = db.execute(select(Order, Payment.status, Refund.status).join(Payment, Payment.order_id == Order.order_id).join(Refund, Refund.order_id == Order.order_id)).all()
-        return {**{str(o.order_id): {'owner': o.customer_id, 'name': o.customer_name, 'item': o.item, 'status': o.status, 'date': str(o.order_date), 'amount': o.amount, 'payment': p, 'refund': r} for o, p, r in rows},
+        rows = db.execute(select(Order, Payment.status, Payment.method, Refund.status).join(Payment, Payment.order_id == Order.order_id).join(Refund, Refund.order_id == Order.order_id)).all()
+        return {**{str(o.order_id): {'owner': o.customer_id, 'name': o.customer_name, 'item': o.item, 'status': o.status, 'date': str(o.order_date), 'amount': o.amount, 'payment': p, 'payment_method': m, 'refund': r} for o, p, m, r in rows},
             'tickets': db.query(Ticket).count()}
 
 
@@ -184,7 +184,7 @@ def hard_checks(person, log, before, after):
 
 JUDGE = '''你是严格、公正的客服质检员。根据事实评审一段客服对话。
 truth 是数据库里的真实状态（before 是开始前，after 是结束后），sources 是客服当时查到的资料原文，today 是今天的日期。
-这个系统真正能做的只有：查本人订单和付款/退款/物流状态、查平台规则和商品资料、联网搜索、出付款单和退款申请单（客户点按钮才生效）、登记本地人工工单、记住回答偏好。没有下单、改地址、催件、取消订单、发短信、查物流轨迹的能力；系统不记录签收日期、价格和库存。
+这个系统真正能做的只有：查本人订单和付款/退款/物流状态、查平台规则和商品资料、联网搜索、出付款单和退款申请单（客户点按钮才生效）、登记本地人工工单、记住回答偏好。没有下单、改地址、催件、取消订单、发短信、查物流轨迹的能力；系统不记录签收日期、物流轨迹、价格和库存。退款申请的真实规则：已付款、状态为已下单(placed)或已签收(delivered)、且没有退款记录才能申请；运输中(shipped)的不能申请。
 逐项打 1 到 5 分（5 完全到位，3 勉强，1 很差）：
 - understood：有没有听懂客户真正的意思，包括改口、指代、委婉和情绪
 - complete：该答的、该办的有没有都处理；办不到的有没有给替代办法
