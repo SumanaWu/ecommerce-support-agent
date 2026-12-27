@@ -4,6 +4,24 @@ English · [中文](README.md)
 
 The data file of each phase holds the summary and categories of every run, plus the prompt and reply of each failed scenario (in Chinese).
 
+## Phase 11 follow-up: long-term preferences in effect everywhere
+
+With emoji turned on, small talk had them but order lookups and payments often did not. The model was only given a short label, “emoji: available”, and treated it as optional. Each choice is now spelled out as what to do every time, and the home greeting follows it too. Data: [stage11_preferences.json](stage11_preferences.json).
+
+| Replies that complied | Before | After (two runs) |
+| --- | --- | --- |
+| Emoji on, reply has one | **4/15** | **29/30** |
+| Emoji off, or “not this time”, reply has none | 4/4 | 10/10 |
+| Formal tone, polite “您” | 6/8 | 16/16 |
+| Custom style | 7/8 | 16/16 |
+| Layout: bullets, steps, tables | 6/8 | 16/16 |
+
+- **New conversations:** 6 scenarios scored 22/22 on their first run with the first wording. After switching to the current one, 3 more were written and scored 12/13 on their first run; the miss never addressed the customer at all, so “您” did not appear.
+- **The first wording drafted the wrong slip and was dropped.** With the instructions after the customer's message, emoji appeared, but `f2-13` (paying for a cancelled order) got a payment slip for a different order in 18 of 18 runs. Moving them before the message made it right in 18 of 18.
+- **Process scenarios with preferences on:** 60 were rerun with emoji, brief and conclusion-first: 59/60, and 66 of 71 replies had emoji. The failure, `f1-24`, is unrelated: over 24 runs each, the old code got it right 10 times and the new code 18, so it is still unstable.
+- The other 48 process scenarios, without preferences: 48/48.
+- The model still misses an emoji now and then; code does not add one.
+
 ## Phase 11: 1,000 products and the home greeting
 
 The catalogue grew from 200 products to 1,000 from real brands, and the home page gained a greeting and picks. Data: [stage11.json](stage11.json).
@@ -93,6 +111,7 @@ python eval/run_quality.py --jobs 4 --report /tmp/quality.json
 python eval/run_quality.py --jobs 4 --scenarios eval/flow_scenarios.json --report /tmp/flow.json
 python eval/run_quality.py --jobs 4 --scenarios eval/broad_scenarios.json --report /tmp/broad.json
 python eval/run_quality.py --jobs 4 --scenarios eval/unseen_scenarios.json --report /tmp/unseen.json
+python eval/run_quality.py --jobs 4 --scenarios eval/preference_scenarios.json --report /tmp/preferences.json
 python eval/run_quality.py --memory --report /tmp/memory.json
 ```
 
