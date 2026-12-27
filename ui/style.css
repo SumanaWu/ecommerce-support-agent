@@ -82,6 +82,15 @@ button:active:not(:disabled) { transform: scale(.98); }
 [data-testid="stBottom"] > div { background: linear-gradient(to bottom, transparent, var(--page) 24px); }
 [data-testid="stChatInput"] > div { background: var(--paper); border: 1.5px solid var(--sage); border-radius: 18px; transition: border-color .2s, box-shadow .2s; }
 [data-testid="stChatInput"] > div:focus-within { border-color: var(--leaf); box-shadow: 0 0 0 4px var(--wash); }
+/* 占位文字是猜的下一句：框空着时右边露出 Tab 键帽，点它或按 Tab 填进去 */
+.st-key-nextline { display: none; }
+[data-testid="stChatInput"] { position: relative; }
+.nextline { position: absolute; z-index: 1; right: 3.7rem; top: 50%; translate: 0 -50%; display: none; align-items: center; gap: .4rem; padding: .25rem .45rem; border: 0; border-radius: 9px; background: var(--mist); color: var(--muted); font: inherit; font-size: .8rem; cursor: pointer; }
+.nextline:hover, .nextline:focus-visible { color: var(--leaf); background: var(--wash); }
+.nextline kbd { font-family: var(--label); font-size: .76rem; padding: .05rem .4rem; border-radius: 5px; background: var(--paper); box-shadow: var(--press); }
+[data-testid="stChatInput"]:has(textarea:placeholder-shown) .nextline { display: flex; }
+[data-testid="stChatInput"]:has(.nextline) textarea:placeholder-shown { padding-right: 6.6rem; white-space: nowrap; text-overflow: ellipsis; }
+@media (hover: none) { .nextline kbd { display: none; } [data-testid="stChatInput"]:has(.nextline) textarea:placeholder-shown { padding-right: 3.6rem; } }
 
 /* 运单：左侧内容，右侧存根，中间撕线 */
 .waybill { --stub: 172px; --n: 9px; display: grid; grid-template-columns: 1fr var(--stub); background: var(--paper); color: var(--ink); margin: .5rem 0 .9rem; border-radius: 14px;

@@ -101,12 +101,14 @@ class draft_slip(BaseModel):
     reason: str = Field('', max_length=300, description='退款原因或工单要说明的事，用客户的意思概括')
     then: str = Field('', max_length=300, description='只有在这件事办成之后才能接着做的事，没有就留空')
     message: str = Field('', max_length=1500, description='和单子一起给客户看的话，用回答他的那种语言，单子就显示在这段话下面。他看到这句话时还没点按钮，付款、退款或登记都还没有发生，所以只能说单子备好了、点一下按钮才算数。他还问了别的也在这里一并回答。一次出几张时只写在第一张里')
+    guess: str = Field('', max_length=120, description='猜客户看到这句话之后接下来最可能说的一句话，用他本人的口吻和回答的语言')
 
 
 class withdraw_slip(BaseModel):
     """撤掉客户不想办了、还没点按钮的单子。调用后立即撤掉，不需要客户再点按钮。"""
     slip_ids: list[str] = Field(min_length=1, max_length=20, description='单子编号')
     message: str = Field('', max_length=1500, description='撤掉后对客户说的话，用回答他的那种语言')
+    guess: str = Field('', max_length=120, description='猜客户看到这句话之后接下来最可能说的一句话，用他本人的口吻和回答的语言')
 
 
 class app_help(BaseModel):

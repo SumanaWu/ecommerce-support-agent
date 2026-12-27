@@ -1,0 +1,2 @@
+/* 按钮挂在原生输入框里，组件自己的样式够不着，写在 ui/style.css */
+:host { display: none; }

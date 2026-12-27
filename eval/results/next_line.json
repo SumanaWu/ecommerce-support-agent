@@ -1,0 +1,47 @@
+{
+ "date": "2026-12-27",
+ "conversation": {
+  "turns": 13,
+  "with_guess": 12,
+  "with_guess_before_fix": 6,
+  "model_calls": "2, or 3 when a slip is drawn up"
+ },
+ "refund": {
+  "scenarios": "8/8",
+  "categories": {
+   "退款分流": "8/8"
+  },
+  "turns": 10,
+  "seconds": {
+   "mean": 2.47,
+   "median": 2.1399999999999997,
+   "p90": 4.02,
+   "max": 4.02
+  },
+  "input_tokens_median": 20016.5,
+  "cached_share": 0.718,
+  "model_calls": 2.6
+ },
+ "preference": {
+  "scenarios": "14/14",
+  "categories": {
+   "表情": "4/4",
+   "自定义": "1/1",
+   "组织": "3/3",
+   "选购": "2/2",
+   "语气": "1/1",
+   "详略": "2/2",
+   "语言": "1/1"
+  },
+  "turns": 75,
+  "seconds": {
+   "mean": 1.82,
+   "median": 1.69,
+   "p90": 2.53,
+   "max": 4.16
+  },
+  "input_tokens_median": 21306,
+  "cached_share": 0.856,
+  "model_calls": 2.6
+ }
+}

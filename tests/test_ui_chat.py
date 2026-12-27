@@ -157,8 +157,10 @@ def test_many_orders_become_one_list_and_suggestions_can_be_sent(app, team):
     team.says('lead', '都在这。\n<orders>1001,1002,1003,1004</orders>\n<next>1002 到哪了</next>', '在路上。')
     say(app, '全部订单')
     assert shown(app).count('class="manifest"') == 1 and 'waybill' not in shown(app)
-    press(app, '1002 到哪了')
+    assert app.chat_input[0].placeholder == '1002 到哪了' and not any(b.label == '1002 到哪了' for b in app.button)
+    say(app, '1002 到哪了')
     assert '在路上。' in shown(app) and [t.value for t in app.text] == ['全部订单', '1002 到哪了']
+    assert app.chat_input[0].placeholder == '1002 的物流到哪了', '这轮没猜，换回在路上的那笔'
 
 
 def test_process_shows_who_did_what_and_hides_raw_data(app, team, svc):

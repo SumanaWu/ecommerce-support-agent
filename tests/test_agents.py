@@ -189,7 +189,7 @@ def test_unfinished_tags_and_numbers_stay_hidden_while_writing(svc, team):
 
 def test_reply_tags_are_split_even_when_malformed():
     assert lead.split('好。\n<orders>1001，1002') == ('好。', [1001, 1002], [])
-    assert lead.split('好。</next>\n<next>- 甲\n- 乙\n- 丙</next>') == ('好。', [], ['甲', '乙'])
+    assert lead.split('好。</next>\n<next>- 甲\n- 乙\n- 丙</next>') == ('好。', [], ['甲'])
 
 
 def test_a_slip_needs_the_words_in_which_the_customer_decided(svc, team):
@@ -294,3 +294,11 @@ def test_all_orders_can_be_shown_without_listing_numbers(svc, team):
     team.says('lead', '一共 7 笔。\n<orders>all</orders>')
     turn = svc.chat(ME, HERE, '列出我的订单')
     assert len(turn['order_cards']) == 7 and turn['reply'] == '一共 7 笔。'
+
+
+def test_the_next_line_guess_comes_with_the_slip(svc, team):
+    """出单子时话写在工具里，猜的下一句也跟着工具走。"""
+    team.says('lead', ('备好了。', slip('refund', 1001, guess='什么时候有回复')))
+    turn = svc.chat('customer_a', 'case_1', '耳机退了吧', request_id='r1')
+    assert turn['reply'] == '备好了。' and turn['suggestions'] == ['什么时候有回复']
+

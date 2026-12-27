@@ -11,6 +11,7 @@ from src.preferences import NAMES
 from src.tools import AT_ONCE
 from ui import art, cards, home, progress
 from ui.citations import cited, references
+from ui.components.nextline import nextline
 from ui.context import current, draw, esc, say, tag
 from ui.i18n import phrase, speaking, tr
 
@@ -206,12 +207,6 @@ def show_turn(turn, newest, stamped):
         for entry in turn['slips']:
             show_slip(entry, stamped)
         references(groups, key, svc.knowledge, anchor, turn.get('looked') or ())
-        if newest and turn.get('suggestions'):
-            with st.container(horizontal=True, key='next_' + key):
-                for index, text in enumerate(turn['suggestions']):
-                    if st.button(text, key=f'suggest_{key}_{index}'):
-                        st.session_state['pending_prompt'] = text
-                        st.rerun()
         if turn['memory']:
             show_memory(turn['memory'])
         show_process(turn, key)
@@ -223,7 +218,21 @@ except (ValueError, RuntimeError) as exc:
     st.error(explain(exc))
     st.stop()
 
-prompt = st.chat_input(tr('输入问题，例如：1002 的物流到哪了'), max_chars=2000) or st.session_state.pop('pending_prompt', None)
+
+
+def next_line():
+    """客户下一句最可能说什么：主控随回复猜的；还没聊过或这次没猜，就问他在路上的那笔。"""
+    if turns and (guess := turns[-1].get('suggestions')):
+        return guess[0]
+    moving = max((o for o in known.values() if o['order_status'] == 'shipped'), key=lambda o: o['shipped_date'] or '', default=None)
+    return tr('{0} 的物流到哪了', moving['order_id']) if moving else tr('我的快递到哪了？')
+
+
+# 正在回答时不留上一轮的猜测，客户可能就是照它发的
+line = '' if st.session_state.get('ask') or st.session_state.get('pending_prompt') else next_line()
+prompt = st.chat_input(line, key='ask', max_chars=2000) or st.session_state.pop('pending_prompt', None)
+with st.container(key='nextline'):
+    nextline({'text': line, 'label': tr('填入'), 'hint': tr('把这句填进输入框：{0}')}, key='support_nextline')
 hero = st.empty()  # 固定占位：开始处理时立即清掉示例问题，不留旧按钮
 if not turns and not prompt:
     with hero.container():

@@ -56,6 +56,7 @@ More: [rules for coding agents](AGENTS.md), [deep dive](docs/Ecommerce_Agent_Dee
 | --- | --- | --- |
 | **Everyday wording** | Vague requests, changes of mind, typos, several requests at once and mixed languages are read against the whole conversation and the orders | Can be wrong; the worst case is a slip that never takes effect |
 | **Lookups and actions** | Every turn starts by reading all of the customer's orders. Payments, refunds, cancellations of unshipped orders and tickets become slips, which can be withdrawn | Typing “confirm” never executes anything |
+| **Guesses your next line** | Guesses what you will say next along with each reply and shows it in the message box; Tab or “Use” puts it in | Only a guess; the customer decides whether to send it. No extra model call |
 | **Speaks first** | Greets the customer from the time, weather, festivals, orders and past messages, and suggests three products with the reason for each | Once per conversation, on the home page; a new customer it knows nothing about just gets a hello |
 | **Rules and products** | The deduplicated rules are always at hand; products use local E5 and Qdrant. Sentences carry ①, with the original text one click away below | No OCR, hybrid search or reranking; stock is only on sale, out of stock or discontinued |
 | **Personal advice** | Recommends from real specifications, weighing this request, stated preferences, recent purchases and the profile, in that order | The profile is not applied when buying for someone else |

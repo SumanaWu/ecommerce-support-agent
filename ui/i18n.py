@@ -147,7 +147,9 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 列出我的订单，再说说怎么退货|List my orders, then explain how returns work
 {0} 有问题，怎么处理？|{0} is faulty. What can I do?
 商品有问题该怎么处理？|What should I do if a product is faulty?
-输入问题，例如：1002 的物流到哪了|Ask a question, for example: where is order 1002?
+{0} 的物流到哪了|Where is order {0}?
+填入|Use
+把这句填进输入框：{0}|Put this in the message box: {0}
 显示更早的 {0} 轮|Show {0} earlier turns
 重试|Try again
 放弃|Dismiss

@@ -87,6 +87,7 @@ The 文A button at the top right switches between Chinese and English on every p
 - While a slip waits, you can keep chatting or ask to withdraw it.
 - Above each reply is the chain of steps behind it; it grows while the reply is being prepared and stays afterwards. Below are the references and how it was handled: who did what, and how long it took.
 - Recent conversations on the left are titled automatically from the last 10 rounds; click the pencil to rename one, and leave the name empty to bring the automatic title back.
+- The grey text in the message box is a guess at what you will ask next (before you start, where your parcel in transit is). With the box empty, press Tab or click “Use” to put it in; you decide whether to send it.
 - Anything you open can be closed again: order lists, earlier turns. With many refundable orders, “Select all” or “Only instant refunds” ticks them; the button still has to be pressed.
 
 ### Preferences

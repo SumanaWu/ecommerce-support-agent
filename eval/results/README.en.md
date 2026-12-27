@@ -4,6 +4,19 @@ English · [中文](README.md)
 
 The data file of each phase holds the summary and categories of every run, plus the prompt and reply of each failed scenario (in Chinese).
 
+## Guessing the next line in the message box
+
+The lead guesses what the customer will say next along with its reply, with no extra model call. Data in [next_line.json](next_line.json).
+
+| What | Result |
+| --- | --- |
+| 13 consecutive turns in Chinese and English | A guess in **12/13**; still 2 calls (3 with a slip) and no change in time |
+| 8 refund route scenarios | **8/8** |
+| 14 preference scenarios (75 turns) | **14/14** |
+
+- The first version changed only the system prompt and got a guess in 6 of 13 turns: stored replies no longer carry that line, so the model copied them, and with a slip the words live in tool arguments. A short reminder at the end of each turn and a separate field on the slip tools fixed it.
+- How accurate the guesses are was not scored, and no unseen set was kept for it.
+
 ## Phase 12: calls only when needed; unshipped orders refunded at once
 
 Data: [stage12.json](stage12.json); new questions: `eval/stage12_unseen.json`.

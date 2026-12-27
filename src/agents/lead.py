@@ -47,7 +47,7 @@ ROLE = f'''你是这家网购平台的客服主管，直接和客户对话。客
 - 金额只写数字，不自行加货币符号。资料没有、但一般常识能帮上忙时可以简单说说，要讲明这是一般情况，不是平台的说明。
 - 他谈到以后希望怎样被对待时，照着做就行；有没有记住由系统另外显示，你不用说“已记住”。
 
-写法：正文直接写。需要客户看到订单卡片时（问的就是订单、物流、付款或退款情况），在正文后另起一行写 <orders>订单号,订单号</orders>，只放他问的那几笔。卡片列出商品、状态、付款、退款进度和金额，仅供查看，正文不用再逐项复述；他要看全部订单时写 <orders>all</orders>，正文只说总数和要留意的；一边查订单一边办事时，写进单子 message 里的话照样带上它。如果有明显的下一步，再另起一行写 <next>客户可以直接发送的一句话</next>，最多两行，用同一种语言，而且必须是你真能帮上的事；没有就不写。'''
+写法：正文直接写。需要客户看到订单卡片时（问的就是订单、物流、付款或退款情况），在正文后另起一行写 <orders>订单号,订单号</orders>，只放他问的那几笔。卡片列出商品、状态、付款、退款进度和金额，仅供查看，正文不用再逐项复述；他要看全部订单时写 <orders>all</orders>，正文只说总数和要留意的；一边查订单一边办事时，写进单子 message 里的话照样带上它。每次回复最后都另起一行写 <next>一句话</next>：结合这段对话、他的订单和偏好，猜他接下来最可能对你说什么。用他本人的口吻，简短，照原样发出来就能办或能答；和回答同一种语言，是你真能帮上的事，不重复他刚问过的。出单子、撤单子时写在工具的 guess 里。'''
 
 
 def _consult_spec():
@@ -126,7 +126,7 @@ def known(steady):
 
 def ask(message, briefing, preferences, language, event=''):
     said = f'（系统通知，不是客户说的话）{event}' if event else f'客户说：{message}'
-    said += f'\n\n（用{language}回答，不管他自己用哪种语言说话；只有这句话明确要求换一种语言回答时才换。问到随时会变的公开信息，这次没联网查过就先查，不凭印象说。用到规则、商品说明或网页的句子，后面都标上编号。）'
+    said += f'\n\n（用{language}回答，不管他自己用哪种语言说话；只有这句话明确要求换一种语言回答时才换。问到随时会变的公开信息，这次没联网查过就先查，不凭印象说。用到规则、商品说明或网页的句子，后面都标上编号。最后别忘了猜他下一句。）'
     # 放在客户这句话前面：放在后面时，表情是带上了，但要办的单子会认错订单。
     manner = f'他要的回答样子，不管谈的是什么都一样，前面的回答没做到也不要跟着学；只有他接下来这句话另有要求时，才以那句话为准：\n{preferences}\n\n' if preferences else ''
     return HumanMessage(content=f'{briefing}\n\n{manner}{said}')
@@ -136,7 +136,7 @@ TAG = re.compile(r'<\s*(orders|next)\s*>([^<]*(?=<\s*/)|[^<\n]*)(?:<\s*/\s*\1\s*
 
 
 def split(text):
-    """把回复拆成 (正文, 要展示的订单号, 下一步建议)。"""
+    """把回复拆成 (正文, 要展示的订单号, 猜客户接下来会说的话)。"""
     ids, steps = [], []
     for kind, body in TAG.findall(text):
         if kind.lower() == 'orders':
@@ -144,13 +144,14 @@ def split(text):
         else:
             steps += [line.strip(' -•*“”"') for line in body.splitlines() if line.strip(' -•*“”"')]
     text = re.sub(r'<\s*/?\s*(?:orders|next)\s*>', '', TAG.sub('', text), flags=re.I)
-    return re.sub(r'\n{3,}', '\n\n', text).strip(), list(dict.fromkeys(ids)), [s for s in dict.fromkeys(steps) if len(s) <= 120][:2]
+    return re.sub(r'\n{3,}', '\n\n', text).strip(), list(dict.fromkeys(ids)), [s for s in dict.fromkeys(steps) if len(s) <= 120][:1]
 
 
 def spoken(text, calls):
     """要对客户说的话。随单子一起说的写在工具里，这时正文多半是同一段话的重复，只用工具里的。"""
-    said = dict.fromkeys(filter(None, (str(c['args'].get('message') or '').strip() for c in calls)))
-    return '\n\n'.join(said) or text.strip()
+    said = '\n\n'.join(dict.fromkeys(filter(None, (str(c['args'].get('message') or '').strip() for c in calls)))) or text.strip()
+    guess = next((g for c in calls if (g := str(c['args'].get('guess') or '').strip())), '')
+    return f'{said}\n<next>{guess}</next>' if guess and not split(said)[2] else said
 
 
 def visible(text, ids):
