@@ -84,7 +84,8 @@ def manifest(rows):
             tag('td', tag('span', *lines[:1], cls='state ' + tone(row)), *(tag('em', line) for line in lines[1:])), tag('td', money(row['amount']), cls='money')))
     head = tag('tr', *(tag('th', say(h)) for h in ('订单', '商品', '状态', '金额')))
     first = 8 if len(body) > 10 else len(body)
-    rest = tag('details', tag('summary', say('显示其余 {0} 笔', len(body) - first)), tag('table', tag('tbody', *body[first:]))) if body[first:] else ''
+    toggle = tag('summary', tag('span', say('显示其余 {0} 笔', len(body) - first), cls='more'), tag('span', say('收起来'), cls='less'))
+    rest = tag('details', toggle, tag('table', tag('tbody', *body[first:]))) if body[first:] else ''
     return tag('div', tag('table', tag('thead', head), tag('tbody', *body[:first])), rest, cls='manifest')
 
 

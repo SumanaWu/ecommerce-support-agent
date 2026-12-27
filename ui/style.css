@@ -44,6 +44,12 @@ button:active:not(:disabled) { transform: scale(.98); }
 [data-testid="stSidebar"] [class*="st-key-open_"] button p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-testid="stSidebar"] [class*="st-key-open_"] button:hover { background: color-mix(in srgb, var(--paper) 55%, transparent); color: var(--leaf-deep); }
 [data-testid="stSidebar"] [class*="st-key-open_current"] button { background: var(--paper); color: var(--leaf-deep); font-weight: 600; }
+/* 改名按钮：指到那一行或用键盘走到时才显出来，当前会话和触屏上一直在。 */
+[data-testid="stSidebar"] [class*="st-key-row_"] { flex-wrap: nowrap; align-items: center; }
+[data-testid="stSidebar"] [class*="st-key-row_"] > div:has([class*="st-key-open_"]) { flex: 1 1 0; min-width: 0; }
+[data-testid="stSidebar"] [class*="st-key-rename_"] { flex: none; opacity: 0; transition: opacity .18s; } [data-testid="stSidebar"] [class*="st-key-rename_"] button { min-height: 0; padding: .3rem .4rem; color: var(--muted); } [data-testid="stSidebar"] [class*="st-key-rename_"] button:hover { color: var(--leaf-deep); }
+[data-testid="stSidebar"] [class*="st-key-row_"]:is(:hover, :focus-within, :has([class*="st-key-open_current"])) [class*="st-key-rename_"] { opacity: 1; }
+@media (hover: none) { [data-testid="stSidebar"] [class*="st-key-rename_"] { opacity: 1; } }
 [data-testid="stSidebar"] [class*="st-key-new_"] button { background: var(--leaf); color: #fff; border-color: var(--leaf); font-weight: 600; }
 [data-testid="stSidebar"] [class*="st-key-new_"] button:hover { background: var(--leaf-deep); border-color: var(--leaf-deep); color: #fff; }
 .stMarkdown p.who { font-size: .84rem; color: var(--leaf-deep); margin: -.5rem 0 .4rem .15rem; }
@@ -128,7 +134,8 @@ button:active:not(:disabled) { transform: scale(.98); }
 .manifest em { display: block; font-style: normal; color: var(--muted); font-size: .84rem; }
 .manifest summary { list-style: none; cursor: pointer; padding: .7rem .8rem; text-align: center; color: var(--leaf-deep); font-size: .9rem; border-top: 1px solid var(--mist); border-radius: 0 0 10px 10px; transition: background-color .2s; }
 .manifest summary::-webkit-details-marker { display: none; } .manifest summary:hover { background: var(--wash); } .manifest summary:focus-visible { outline: 2px solid var(--leaf); outline-offset: -2px; }
-.manifest details[open] summary { display: none; } .manifest details[open] table { border-top: 1px solid var(--mist); }
+.manifest summary .less, .manifest details[open] summary .more { display: none; } .manifest details[open] summary .less { display: inline; }
+.manifest details[open] { display: flex; flex-direction: column; } .manifest details[open] summary { order: 1; } .manifest details[open] table { border-top: 1px solid var(--mist); }
 
 /* 小票：付款与退款，上下锯齿边 */
 [class*="st-key-slip_"] { --z: 12px; width: 100%; max-width: 25rem; background: var(--paper); padding: 1.35rem 1.4rem 1.5rem; margin: .4rem 0 1rem; gap: .7rem; position: relative;

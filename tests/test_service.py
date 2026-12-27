@@ -159,6 +159,22 @@ def test_session_titles_are_refreshed_on_some_turns_only(svc, team):
     assert [t['user'] for t in asked['conversation']] == [f'第{i}句' for i in range(2, 12)] and asked['current']
 
 
+def test_a_name_the_customer_gave_is_kept(svc, team):
+    def settle():
+        while svc.naming:
+            time.sleep(.005)
+    team.says('title', '自动标题')
+    svc.chat(ME, HERE, '第一句')
+    settle()
+    svc.rename(ME, HERE, '  我的   键盘 ')
+    asked = len(team.seen['title'])
+    svc.chat(ME, HERE, '第二句')
+    settle()
+    assert svc.sessions(ME)[0]['title'] == '我的 键盘' and len(team.seen['title']) == asked, '起过名就不再请模型'
+    svc.rename(ME, HERE, '')
+    assert svc.sessions(ME)[0]['title'] == '自动标题' and svc.sessions('customer_b') == []
+
+
 def test_customers_do_not_wait_for_each_other(svc, team):
     started, release = threading.Event(), threading.Event()
 

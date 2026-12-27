@@ -139,14 +139,19 @@ class SupportService:
         return {'turns': self._present(user_id, session_id, turns), 'total_tokens': total}
 
     def sessions(self, user_id, limit=20):
-        """最近会话，按最后活动排序。标题由模型概括，还没概括好时先用首条消息。"""
+        """最近会话，按最后活动排序。客户起过名就用他的；否则由模型概括，还没概括好时先用首条消息。"""
         self.validate(user_id)
-        titles = self.store.titles(user_id)
+        titles = self.store.titles(user_id) | self.store.names(user_id)
         with tools._session() as s:
             chats = s.query(Turn.session_id, func.count().label('turns'), func.min(Turn.created_at).label('first'), func.max(Turn.created_at).label('last')).filter(
                 Turn.user_id == user_id, Turn.kind == 'chat').group_by(Turn.session_id).order_by(func.max(Turn.created_at).desc()).limit(limit).all()
             return [{'session_id': i, 'title': titles.get(i) or s.scalar(select(Turn.message).where(Turn.user_id == user_id, Turn.session_id == i, Turn.kind == 'chat', Turn.created_at == first))[:40],
                 'turns': turns, 'updated_at': last.isoformat()} for i, turns, first, last in chats]
+
+    def rename(self, user_id, session_id, name):
+        """给过去的会话起名字，清空就换回自动概括的。"""
+        self.validate(user_id, session_id)
+        self.store.rename(user_id, session_id, ' '.join(name.split())[:title.MOST])
 
     def get_request(self, user_id, session_id, request_id):
         self.validate(user_id, session_id, request_id)
@@ -210,7 +215,9 @@ class SupportService:
         return chosen['value'] if chosen else language
 
     def _title_due(self, user_id, session_id):
-        """话题多在头两轮就定了，之后隔几轮看一次；还没有标题时每轮都试。"""
+        """话题多在头两轮就定了，之后隔几轮看一次；还没有标题时每轮都试。客户自己起过名的不用再起。"""
+        if session_id in self.store.names(user_id):
+            return False
         with tools._session() as db:
             turns = db.scalar(select(func.count()).select_from(Turn).where(Turn.user_id == user_id, Turn.session_id == session_id, Turn.kind == 'chat'))
         return session_id not in self.store.titles(user_id) or turns <= 2 or turns % TITLE_EVERY == 0

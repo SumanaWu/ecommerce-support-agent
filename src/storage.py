@@ -12,6 +12,7 @@ TABLES = ('settings (user_id TEXT, key TEXT, value TEXT, source TEXT, quote TEXT
     'learning_jobs (user_id TEXT, request_id TEXT, attempts INTEGER DEFAULT 0, next_at TEXT, error TEXT, PRIMARY KEY(user_id,request_id))',
     'current_sessions (user_id TEXT PRIMARY KEY, session_id TEXT NOT NULL)',
     'titles (user_id TEXT, session_id TEXT, title TEXT, PRIMARY KEY(user_id,session_id))',
+    'names (user_id TEXT, session_id TEXT, title TEXT, PRIMARY KEY(user_id,session_id))',  # 客户自己起的会话名
     'cleared (user_id TEXT, session_id TEXT, cleared_at TEXT, PRIMARY KEY(user_id,session_id))',
     'greetings (user_id TEXT, session_id TEXT, mark TEXT, payload TEXT, created_at TEXT, PRIMARY KEY(user_id,session_id))',
     'city_news (city TEXT, day TEXT, searches INTEGER, last_at TEXT, pages TEXT, PRIMARY KEY(city,day))')
@@ -246,6 +247,18 @@ class SupportStore:
     def set_title(self, user_id, session_id, title):
         with self.connect() as db:
             db.execute('INSERT OR REPLACE INTO titles VALUES (?,?,?)', (user_id, session_id, title))
+
+    def names(self, user_id):
+        with self.connect() as db:
+            return {r['session_id']: r['title'] for r in db.execute('SELECT session_id, title FROM names WHERE user_id=?', (user_id,))}
+
+    def rename(self, user_id, session_id, title):
+        """空的名字表示不要自己起的名了。"""
+        with self.connect() as db:
+            if title:
+                db.execute('INSERT OR REPLACE INTO names VALUES (?,?,?)', (user_id, session_id, title))
+            else:
+                db.execute('DELETE FROM names WHERE user_id=? AND session_id=?', (user_id, session_id))
 
     def current_session(self, user_id, session_id=None):
         with self.connect() as db:

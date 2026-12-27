@@ -3,9 +3,11 @@ import json
 
 import pytest
 
+from src.backend.db import Payment
 from src.errors import ServiceError
 from tests.helpers import ME, button, language, open_app, order, press, say, shown, slips
 from tests.team import call, slip
+from tests.test_money import change
 from ui.home import questions
 
 CASE = 'case_1'
@@ -68,6 +70,30 @@ def test_choosing_which_orders_to_refund(app, team):
     app.toggle[0].set_value(True).run()
     press(app, '申请退款')
     assert slips(app) == [('refund', 1006, 'done')] and order(1001)['refundable']
+
+
+def test_the_picker_can_tick_everything_or_only_instant_refunds(app, team):
+    change(Payment, 1003, status='paid')  # 加上这笔还没发货的，三笔可退
+    team.says('lead', ('勾一下。', slip('refund')))
+    say(app, '有几笔想退')
+    ticked = lambda: {int(t.label.split('　')[0]) for t in app.toggle if t.value}
+    press(app, '全选')
+    assert ticked() == {1001, 1003, 1006}
+    press(app, '全不选')
+    assert not ticked()
+    press(app, '只选能直接退的')
+    assert ticked() == {1003, 1006}, '勾上不等于办了'
+    assert order(1006)['refund_status'] == 'none'
+    press(app, '申请退款')
+    assert sorted(slips(app)) == [('refund', 1003, 'done'), ('refund', 1006, 'done')] and order(1003)['order_status'] == 'cancelled'
+
+
+def test_past_chats_can_be_renamed(app, svc, team):
+    say(app, '耳机')
+    next(b for b in app.button if b.key == f'rename_{CASE}').click().run()
+    next(t for t in app.text_input if t.label == '会话名称').set_value('我的耳机').run()
+    assert not app.exception and svc.sessions(ME)[0]['title'] == '我的耳机'
+    assert any(b.label == '我的耳机' for b in app.button) and not any(t.label == '会话名称' for t in app.text_input)
 
 
 def test_ticket_and_withdrawn_slips(app, team):

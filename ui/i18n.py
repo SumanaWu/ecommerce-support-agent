@@ -164,6 +164,15 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 {0} 下单|Ordered {0}
 {0} 签收|Delivered {0}
 显示其余 {0} 笔|Show {0} more
+收起来|Show less
+展开全部|Show all
+收起更早的对话|Hide earlier turns
+会话名称|Chat name
+清空就恢复自动标题|Leave empty for the automatic title
+改名|Rename
+全选|Select all
+全不选|Clear all
+只选能直接退的|Only instant refunds
 未付款|Not paid
 已下单|Placed
 运输中|In transit

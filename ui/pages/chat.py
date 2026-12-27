@@ -8,6 +8,7 @@ from src.customers import TRAITS
 from src.errors import classify
 from src.payment_methods import PAYMENT_METHODS
 from src.preferences import NAMES
+from src.tools import AT_ONCE
 from ui import art, cards, home, progress
 from ui.citations import cited, references
 from ui.context import current, draw, esc, say, tag
@@ -44,21 +45,36 @@ def decide(entry, decision, place, **choice):
     act(lambda: progress.follow(lambda listener: svc.decide(user_id, session_id, entry['slip_id'], decision, operation, language=speaking(), listener=listener, **choice), place), entry['request_id'])
 
 
+def check(key, items, chosen):
+    """把选单上的开关一次设好。只是勾选，点了申请按钮才会办。"""
+    for item in items:
+        st.session_state[f"{key}_order_{item['order_id']}"] = item['order_id'] in chosen
+
+
 def choose_orders(entry, key):
     """退款选单：只列能退的订单，勾好后一起申请。"""
     with st.container(key='pick_' + key):
         st.markdown('**' + tr('要退哪几笔？') + '**')
         chosen, whole = [], entry['candidates']
-        # 最近的在前；太多时先列几笔，其余点开再看。
-        visible = whole if st.session_state.get(key + '_all') or len(whole) <= CHOICES_SHOWN + 1 else whole[:CHOICES_SHOWN]
+        ticked = lambda item: st.session_state.get(f"{key}_order_{item['order_id']}", False)
+        if len(whole) > 2:
+            with st.container(horizontal=True, key='all_' + key):
+                every, at_once = {i['order_id'] for i in whole}, {i['order_id'] for i in whole if i.get('route') in AT_ONCE}
+                none = all(map(ticked, whole))
+                st.button(tr('全不选' if none else '全选'), key=key + '_every', type='tertiary', on_click=check, args=(key, whole, set() if none else every))
+                if at_once and at_once != every:
+                    st.button(tr('只选能直接退的'), key=key + '_quick', type='tertiary', on_click=check, args=(key, whole, at_once))
+        # 最近的在前；太多时先列几笔，其余点开再看，看完能收起。勾上的始终露着。
+        short, opened = len(whole) <= CHOICES_SHOWN + 1, st.session_state.get(key + '_all', False)
+        visible = whole if short or opened else [item for i, item in enumerate(whole) if i < CHOICES_SHOWN or ticked(item)]
         for item in visible:
             oid, row = item['order_id'], known.get(item['order_id'], {})
             when = tr('{0} 签收', row['delivered_date']) if row.get('delivered_date') else tr('{0} 下单', row['order_date']) if row else ''
             way = tr({'cancel': '取消并退款', 'direct': '直接退款'}.get(item.get('route'), '要审核'))
             if st.toggle(f"{oid}　{cards.names(row)[0]}　{cards.money(item['amount'])}　:gray[{when} · {way}]", key=f'{key}_order_{oid}'):
                 chosen.append(item)
-        if len(visible) < len(whole) and st.button(tr('显示其余 {0} 笔', len(whole) - len(visible)), key=key + '_more', type='tertiary'):
-            st.session_state[key + '_all'] = True
+        if not short and (opened or len(visible) < len(whole)) and st.button(tr('收起来') if opened else tr('显示其余 {0} 笔', len(whole) - len(visible)), key=key + '_more', type='tertiary'):
+            st.session_state[key + '_all'] = not opened
             st.rerun()
         total = sum(float(i['amount']) for i in chosen)
         st.caption(tr('已选 {0} 笔，合计 {1}。点按钮后才会办理。', len(chosen), cards.money(total)) if chosen else tr('选好后再提交，不选就什么都不会发生。'))
@@ -211,6 +227,9 @@ limit_key = f'shown_{user_id}_{session_id}'
 shown = st.session_state.get(limit_key, PAGE_SIZE)
 if len(turns) > shown and st.button(tr('显示更早的 {0} 轮', min(PAGE_SIZE, len(turns) - shown)), key='earlier', type='tertiary'):
     st.session_state[limit_key] = shown + PAGE_SIZE
+    st.rerun()
+if shown > PAGE_SIZE and len(turns) > PAGE_SIZE and st.button(tr('收起更早的对话'), key='fewer', type='tertiary'):
+    st.session_state[limit_key] = PAGE_SIZE
     st.rerun()
 if (turns or prompt) and len(turns) <= shown and (words := home.opening(svc, user_id, session_id)):
     with st.container(key='reply_opening'), st.chat_message('assistant', avatar=art.AVATARS['helper']):

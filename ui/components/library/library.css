@@ -31,7 +31,9 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: l
 .group > header { position: sticky; top: 0; z-index: 2; background: var(--paper); display: flex; align-items: center; gap: .7rem; padding: 1.15rem 0 .55rem; border-bottom: 2px dashed var(--line); }
 .group h2 { margin: 0; font: 600 1.28rem/1.4 var(--title); }
 .group header i { font: .92rem var(--label); color: var(--muted); margin-left: auto; }
-.shared { margin: .7rem 0 .3rem; font-size: .93rem; color: var(--muted); } .shared { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .shared b { color: var(--leaf); font-weight: 600; margin-right: .5rem; }
+.shared { margin: .7rem 0 .3rem; font-size: .93rem; color: var(--muted); } .shared b { color: var(--leaf); font-weight: 600; margin-right: .5rem; }
+.shared p { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .shared.open p { display: block; }
+.fold { margin-top: .2rem; padding: .1rem .2rem; color: var(--leaf-deep); font-size: .86rem; text-decoration: underline; text-underline-offset: 3px; } .fold:hover { color: var(--leaf); }
 .row { border-bottom: 1px solid var(--mist); }
 .row > button { display: grid; grid-template-columns: 4.1rem 1fr 20px; gap: .9rem; width: 100%; padding: .68rem .3rem .68rem 0; align-items: baseline; transition: background-color .15s; }
 .row > button:hover { background: var(--page); }

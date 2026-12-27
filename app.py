@@ -56,6 +56,17 @@ with st.sidebar:
         open_session('case_' + uuid4().hex[:8])
         st.switch_page(pages[0])
 
+    renaming = 'renaming_' + user_id
+
+    def edit(value=None):
+        st.session_state[renaming] = value
+
+    def rename(value, shown):
+        typed = st.session_state.get(f'name_{user_id}_{value}', shown)
+        if typed.strip() != shown:
+            svc.rename(user_id, value, typed)
+        edit()
+
     # 标题在回复之后才概括好；没好之前侧栏自己隔一秒看一次，不刷新整页。
     @st.fragment(run_every=1 if (user_id, session_id) in svc.naming else None)
     def recent():
@@ -64,10 +75,17 @@ with st.sidebar:
             draw(tag('p', say('最近的会话'), cls='side-title'))
         with st.container(gap=None):
             for item in sessions:
-                here = item['session_id'] == session_id
-                if st.button(item['title'], key=f"open_{'current_' if here else ''}{item['session_id']}", help=tr('{0} 轮对话 · {1}', item['turns'], item['session_id']), width='stretch'):
-                    open_session(item['session_id'])
-                    st.switch_page(pages[0])
+                value, here = item['session_id'], item['session_id'] == session_id
+                if st.session_state.get(renaming) == value:
+                    st.session_state.setdefault(f'name_{user_id}_{value}', item['title'])
+                    st.text_input(tr('会话名称'), key=f'name_{user_id}_{value}', max_chars=40, placeholder=tr('清空就恢复自动标题'), label_visibility='collapsed', on_change=rename, args=(value, item['title']))
+                    st.button(tr('完成'), key='renamed_' + value, type='tertiary', on_click=rename, args=(value, item['title']))
+                    continue
+                with st.container(horizontal=True, gap=None, key='row_' + value):
+                    if st.button(item['title'], key=f"open_{'current_' if here else ''}{value}", help=tr('{0} 轮对话 · {1}', item['turns'], value), width='stretch'):
+                        open_session(value)
+                        st.switch_page(pages[0])
+                    st.button('', icon=':material/edit:', key='rename_' + value, help=tr('改名'), type='tertiary', on_click=edit, args=(value,))
     recent()
 
 bind(svc, user_id, session_id)

@@ -44,6 +44,25 @@ export default function ({ data, parentElement }) {
   root.replaceChildren(el('div', 'top', search, kinds), nav, list);
   const here = el('div', 'here');
   let buttons = [], groups = [], heads = [], jumping = 0;
+  // 同一品类共有的话先露两行；放得下就不给按钮，放不下才能展开，展开了能收回。
+  state.fit?.disconnect();
+  state.fit = new ResizeObserver((entries) => entries.forEach(({ target }) => {
+    const box = target.parentElement;
+    box.lastChild.hidden = !box.classList.contains('open') && target.scrollHeight <= target.clientHeight + 1;
+  }));
+  const folded = (text, open) => {
+    const body = el('p', '', ...text), box = el('div', `shared${open ? ' open' : ''}`);
+    const toggle = el('button', 'fold', open ? L.fold : L.unfold);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.onclick = () => {
+      const now = box.classList.toggle('open');
+      toggle.textContent = now ? L.fold : L.unfold;
+      toggle.setAttribute('aria-expanded', String(now));
+    };
+    box.append(body, toggle);
+    state.fit.observe(body);
+    return box;
+  };
 
   const count = (kind) => kind.groups.reduce((n, g) => n + g.docs.length, 0);
   const drawKinds = (hits) => kinds.replaceChildren(...data.kinds.map((kind) => {
@@ -101,7 +120,7 @@ export default function ({ data, parentElement }) {
     const { groups: shown, words, close } = results[kind.kind];
     buttons = shown.map((group) => {
       const button = el('button', '', data.icons[group.category] ? svg('0 0 48 48', data.icons[group.category], 'icon', 24) : null, el('span', '', name(group.category)), el('i', '', String(group.docs.length)));
-      button.onclick = () => { jumping = Date.now(); const target = groups[buttons.indexOf(button)]; list.scrollTo({ top: target.offsetTop }); mark(buttons.indexOf(button)); };
+      button.onclick = () => { state.shut = null; jumping = Date.now(); const target = groups[buttons.indexOf(button)]; list.scrollTo({ top: target.offsetTop }); mark(buttons.indexOf(button)); };
       return button;
     });
     // 品类很多时按大类收起来，只展开正在看的那一类；搜索时结果不多，全部展开。
@@ -110,14 +129,20 @@ export default function ({ data, parentElement }) {
     nav.replaceChildren(here, ...shown.flatMap((group, i) => {
       if (!group.department || group.department === shown[i - 1]?.department) return [buttons[i]];
       const head = el('button', 'dept', el('span', '', name(group.department)), el('i', '', String(shown.filter((g) => g.department === group.department).length)));
-      head.onclick = () => buttons[i].click();
+      head.onclick = () => {
+        // 正摊着的大类再点一下就收起。
+        if (head.getAttribute('aria-expanded') !== 'true') return buttons[i].click();
+        state.shut = group.department;
+        mark(buttons.findIndex((b) => b.classList.contains('on')));
+      };
       heads.push([group.department, head]);
       return [head, buttons[i]];
     }));
     buttons.forEach((b, i) => { b.dataset.dept = shown[i].department || ''; });
     groups = shown.map((group) => {
       const header = el('header', '', data.icons[group.category] ? svg('0 0 48 48', data.icons[group.category], 'icon', 34) : null, el('h2', '', name(group.category)), el('i', '', fill(L.count, group.docs.length)));
-      const shared = group.shared.length ? el('p', 'shared', el('b', '', L.shared), ...highlight(group.shared.join(''), words)) : null;
+      const text = group.shared.join('');
+      const shared = text ? folded([el('b', '', L.shared), ...highlight(text, words)], words.some((w) => text.toLowerCase().includes(w.toLowerCase()))) : null;
       return el('section', 'group', header, shared, ...group.docs.map((doc) => row(doc, kind, words)));
     });
     const common = kind.common.length && !searching ? el('details', 'common', el('summary', '', fill(L.common, count(kind))), ...kind.common.map(([t, b]) => el('p', '', t ? el('b', '', t) : null, b))) : null;
@@ -130,9 +155,11 @@ export default function ({ data, parentElement }) {
 
   function mark(index) {
     const button = buttons[index];
-    buttons.forEach((b, i) => { b.classList.toggle('on', i === index); b.classList.toggle('folded', !!b.dataset.dept && b.dataset.dept !== button?.dataset.dept); });
-    heads.forEach(([dept, head]) => head.setAttribute('aria-expanded', dept === button?.dataset.dept));
-    here.style.height = button ? `${button.offsetHeight}px` : '0';
+    if (button?.dataset.dept !== state.shut) state.shut = null; // 滑到别的大类，收起过的那一类就不用记着了
+    const shut = !!state.shut;
+    buttons.forEach((b, i) => { b.classList.toggle('on', i === index); b.classList.toggle('folded', !!b.dataset.dept && (shut || b.dataset.dept !== button?.dataset.dept)); });
+    heads.forEach(([dept, head]) => head.setAttribute('aria-expanded', !shut && dept === button?.dataset.dept));
+    here.style.height = button && !shut ? `${button.offsetHeight}px` : '0';
     if (!button) return;
     here.style.transform = `translateY(${button.offsetTop}px)`;
     const wide = nav.scrollWidth > nav.clientWidth;

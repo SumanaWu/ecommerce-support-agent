@@ -17,7 +17,7 @@ if not data['kinds']:
     st.stop()
 st.html('<style>[data-testid="stMainBlockContainer"]{max-width:1240px;padding:4rem 1.2rem 0}[data-testid="stMain"]{overflow:hidden}</style>')
 labels = {key: tr(text) for key, text in {'search': '搜索规定、商品、型号或编号', 'clear': '清空搜索', 'categories': '分类', 'policy': '平台政策', 'product': '商品资料', 'count': '{0} 条',
-    'shared': '同类都有', 'about': '说明', 'source': '编号', 'common': '以下几条对全部 {0} 份资料都适用，只在这里写一次', 'found': '找到 {0} 条', 'close': '没有完全匹配的内容，下面 {0} 条最接近',
+    'shared': '同类都有', 'unfold': '展开全部', 'fold': '收起来', 'about': '说明', 'source': '编号', 'common': '以下几条对全部 {0} 份资料都适用，只在这里写一次', 'found': '找到 {0} 条', 'close': '没有完全匹配的内容，下面 {0} 条最接近',
     'none': '没有找到相关资料', 'none_hint': '换一个更短的词试试，或者直接去对话里提问。', 'empty': '资料库还是空的', 'empty_hint': ''}.items()}
 names = {name: EN.get(name, name) for kind in data['kinds'] for g in kind['groups'] for name in (g['category'], g['department'])} if english() else {}
 library(data, labels, ICONS, names)
