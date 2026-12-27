@@ -74,7 +74,7 @@ Customers' data is kept apart, but the customer ID can be switched freely: **the
 
 ![The English home page the day before Halloween](docs/images/home_en.jpg)
 
-The date and weather in the screenshots are simulated; the greeting and picks were written by the real model.
+The date and weather in the Halloween screenshot are simulated; the greeting and picks in both were written by the real model.
 
 - **Greeting.** The time comes from this computer; weather, days off and local events come from the customer’s city. The name never goes to the model; code adds it: first name under 33, otherwise Mr. or Ms. with the surname. The page does not wait for it, and it is not rewritten for 30 minutes unless something changes.
 - **Six directions.** One clickable question each, built from this customer’s own orders.
@@ -120,9 +120,20 @@ docker compose up -d qdrant                     # does nothing if it is already 
 
 Restart the page after editing source code, and import again after changing `knowledge/`.
 
+> [!IMPORTANT]
+> **Before showing the app after a while, regenerate the sample orders.** Order dates are worked out from “days ago” only once, when the database is created, and stay fixed after that. Weeks later, the “just placed” and “in transit” orders are long past, and nothing is inside the 7-day window for an instant refund. Stop the page, then run:
+>
+> ```bash
+> rm -f data/{business,customers,memory,runs}.sqlite{,-wal,-shm,-journal}
+> docker compose up -d qdrant
+> .venv/bin/python -m streamlit run app.py
+> ```
+>
+> The 100 orders are rebuilt from that day's date on start. Chats, preferences and profile edits are cleared too; the documents and model are untouched, so nothing needs importing again. The festival table follows the real calendar up to the end of 2027 and needs extending after that.
+
 ### 3.1 Sample orders
 
-Five customers and 100 orders (1001–1100), all fictional. Dates are stored as days ago, so unpaid and in-transit orders are always recent.
+Five customers and 100 orders (1001–1100), all fictional. Dates are worked out from days ago when the database is created, so unpaid and in-transit orders are recent at that moment; regenerate them later as noted above.
 
 | Customer | Who they are | Orders | Unpaid | In transit | Can request a refund |
 | --- | --- | --- | --- | --- | --- |

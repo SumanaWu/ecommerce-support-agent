@@ -34,6 +34,8 @@ A memory agent listens in parallel. Say “from now on” and it is kept for goo
 
 ## Try it
 
+These examples depend on how recent the orders are. Dates are fixed on the day the database is created, so after a few weeks regenerate them first, as noted under Quick start in the README.
+
 Pick a scene to watch it play, then send its first line yourself.
 
 ### Vague is fine
