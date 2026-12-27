@@ -104,7 +104,7 @@ def _totals(rows):
     models = [r for r in rows if r.operation == 'chat']
     tools = [r for r in rows if r.operation == 'execute_tool']
     # 记忆和会话标题不占客户等待的时间。
-    runs = [r for r in rows if r.operation == 'invoke_workflow' and r.name not in {'memory', 'title'}]
+    runs = [r for r in rows if r.operation == 'invoke_workflow' and r.name not in {'memory', 'title', 'greeter'}]
     return {'duration_ms': sum(r.duration_ms for r in runs), 'model_calls': len(models), 'model_ms': sum(r.duration_ms for r in models),
         'tool_calls': len(tools), 'tool_ms': sum(r.duration_ms for r in tools), 'retries': sum(r.retries for r in rows),
         'input_tokens': sum(r.input_tokens for r in models), 'cached_tokens': sum(r.cached_tokens for r in models),
@@ -141,6 +141,8 @@ def summary(session_factory, user_id=None, limit=200):
         recent = select(RunSpan.user_id, RunSpan.request_id, func.max(RunSpan.id).label('last')).group_by(RunSpan.user_id, RunSpan.request_id)
         if user_id:
             recent = recent.where(RunSpan.user_id == user_id)
+        # 首页问候不是一轮对话，不拉低平均耗时。
+        recent = recent.where(RunSpan.request_id.not_in(select(RunSpan.request_id).where(RunSpan.operation == 'invoke_workflow', RunSpan.name == 'greeter')))
         keys = db.execute(recent.order_by(func.max(RunSpan.id).desc()).limit(limit)).all()
         grouped, agents = [], {}
         for owner, request_id, _ in keys:

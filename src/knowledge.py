@@ -164,11 +164,12 @@ class KnowledgeStore:
         return next(({'id': d['id'], 'kind': 'product', 'category': g['category'], 'title': d['name'], 'content': d['lead'] + brief(g['shared']), 'files': [d['id']]}
             for g in self.groups('product') for d in g['docs'] if d['id'] == doc_id), None)
 
-    def goods(self, doc_id):
-        """一件商品的名称、品牌、标价这些现成信息，加上它自己的说明。"""
+    def goods(self, doc_ids):
+        """{编号: 名称、品牌、标价这些现成信息加上它自己的说明}；资料库里已经没有的不在里面。"""
+        about = {d['id']: d['lead'] for g in self.groups('product') for d in g['docs']}
         with self.connect() as db:
-            row = db.execute('SELECT payload FROM aliases WHERE alias=?', (normalized(doc_id),)).fetchone()
-        return {**json.loads(row[0]), 'about': next(d['lead'] for g in self.groups('product') for d in g['docs'] if d['id'] == doc_id)}
+            rows = [(i, db.execute("SELECT a.payload FROM documents d JOIN aliases a ON a.product_id=json_extract(d.payload,'$.product_id') WHERE d.id=?", (i,)).fetchone()) for i in doc_ids if i in about]
+        return {i: {**json.loads(row[0]), 'id': i, 'about': about[i]} for i, row in rows}
 
     def rule(self, doc_id):
         for group in self.groups('policy'):
@@ -215,12 +216,13 @@ class KnowledgeStore:
         found = []
         for vector, answer in zip(vectors, near):
             names = [p.payload['category'] for p in answer.points]
-            goods = wanted('product', status=['缺货', '停售'], doc_id=list(bought))
-            goods.must.append(only('category', names))
-            groups = self.backend().query_points_groups('support_knowledge', 'category', query=vector, query_filter=goods, limit=categories, group_size=each * 3, with_payload=['doc_id']).groups if names else []
+            allowed = wanted('product', status=['缺货', '停售'], doc_id=list(bought))
+            allowed.must.append(only('category', names))
+            groups = self.backend().query_points_groups('support_knowledge', 'category', query=vector, query_filter=allowed, limit=categories, group_size=each * 3, with_payload=['doc_id']).groups if names else []
             # 一份说明切成几段，同一件可能命中几次。
-            found.append([self.goods(i) for g in sorted(groups, key=lambda g: names.index(g.id)) for i in list(dict.fromkeys(p.payload['doc_id'] for p in g.hits))[:each]])
-        return found
+            found.append([i for g in sorted(groups, key=lambda g: names.index(g.id)) for i in list(dict.fromkeys(p.payload['doc_id'] for p in g.hits))[:each]])
+        goods = self.goods({i for ids in found for i in ids})
+        return [[goods[i] for i in ids if i in goods] for ids in found]
 
     def document(self, document_id):
         with self.connect() as db:

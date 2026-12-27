@@ -42,6 +42,7 @@ def main():
     (root / 'models').symlink_to((args.data / 'models').resolve(), target_is_directory=True)
     from simulate import ask, model
     from src import tools
+    from src.customers import NAMED
     from src.service import SupportService
     service = SupportService(root / 'memory.sqlite')
     service.knowledge.encoder(), service.knowledge.outline()  # 先预热，加载模型的时间不算在先跑的那组头上
@@ -60,7 +61,7 @@ def main():
 
     def grade(index):
         case, pair = questions[index], {r['mode']: r for r in rows if r['index'] == index}
-        person = {k: v for k, v in service.customers.profile(case['user']).items() if k != 'name'}
+        person = {k: v for k, v in service.customers.profile(case['user']).items() if k not in NAMED}
         bought = [(o['item'], o['order_date'], o['order_status'], o['refund_reason']) for o in tools.orders(case['user'])]
         shop, whys, points = [service.knowledge.shelf(c)['content'] for c in case['shelves']], [], {'with': [], 'without': []}
         for first, second in (('with', 'without'), ('without', 'with')):

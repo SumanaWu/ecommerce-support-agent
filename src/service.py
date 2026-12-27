@@ -10,19 +10,19 @@ import sqlite3
 import threading
 import weakref
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as Waiting
-from datetime import timezone
+from datetime import datetime, timedelta, timezone
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 from sqlalchemy import func, select
 
-from src import slips, telemetry, tools
-from src.agents import lead, title
+from src import greeting, slips, telemetry, tools
+from src.agents import greeter, lead, title
 from src.agents.desk import TOOLS
 from src.agents.team import enabled
 from src.backend.db import Turn
 from src.context import history_messages, plain
-from src.customers import get_customers
+from src.customers import NAMED, get_customers
 from src.errors import classify
 from src.llm import get_llm
 from src.preferences import moment
@@ -30,6 +30,7 @@ from src.storage import SupportStore
 
 logger = logging.getLogger('support_agent.service')
 SAID = ('chat', 'follow')
+GREETING_KEPT, GREETING_RETRY = timedelta(minutes=30), timedelta(minutes=1)  # 情况没变时问候用多久；没写成时隔多久再试
 MEMORY_WAIT = .5  # 回复已经写好时，最多再等记忆 Agent 这么久
 STATES = {'open': '客户还没点按钮，没有办理', 'done': '客户点了确认，已办理', 'cancelled': '没有办理，已取消', 'rejected': '没有办成'}
 
@@ -56,6 +57,7 @@ class SupportService:
         self.locks, self.lock_guard = defaultdict(threading.RLock), threading.Lock()
         self.stopped, self.learners = threading.Event(), ThreadPoolExecutor(4, thread_name_prefix='background')
         self.naming = set()  # 正在起标题的会话，侧栏据此知道要不要再刷新
+        self.greeting_now = {}  # 正在写问候的会话 → 换一批之前的那份
         self.connection = sqlite3.connect(path.parent / 'runs.sqlite', check_same_thread=False)
         self._close = weakref.finalize(self, self.connection.close)
         from src.orchestrator import build_workflow
@@ -231,7 +233,7 @@ class SupportService:
             if not self.graph.get_state(config).values:
                 known = self.context(user_id, session_id)
                 value = {'user_id': user_id, 'session_id': session_id, 'request_id': request_id, 'root': self.root, 'message': message, 'event': event,
-                    'language': self._reply_language(user_id, session_id, language), 'history': known['history'], 'earlier': known['earlier'], 'talked': known['talked'], 'preferences': lead.wishes(self.store.settings(user_id), self.store.session_wishes(user_id, session_id))}
+                    'language': self._reply_language(user_id, session_id, language), 'history': known['history'], 'earlier': known['earlier'], 'talked': known['talked'], 'opening': self.store.greeting(user_id, session_id), 'preferences': lead.wishes(self.store.settings(user_id), self.store.session_wishes(user_id, session_id))}
             response = self.graph.invoke(value, config, durability='sync')['response']
             outcome = 'completed'
             self._save(user_id, request_id, {**response, 'tokens': run.tokens()})
@@ -286,6 +288,56 @@ class SupportService:
                 return self.get_request(user_id, session_id, follow) | {'slips': group}
             return {'status': 'completed', 'reply': '', 'request_id': slip['request_id'], 'session_id': session_id, 'user_id': user_id, 'slips': group}
 
+    # 首页问候 --------------------------------------------------------------
+    def welcome(self, user_id, session_id, language='中文', again=False):
+        """首页的问候和推荐。ready 为假表示正在后台写，过一会儿再来取；again 是客户点了换一批。"""
+        self.validate(user_id, session_id)
+        key, nothing = (user_id, session_id), {'greeting': '', 'picks': []}
+        if not enabled('greeting'):
+            return {**nothing, 'ready': True}
+        if key not in self.greeting_now:
+            saved, mark = self.store.greeting(*key), self._greeting_mark(user_id, language)
+            age = datetime.now(timezone.utc) - moment(saved['created_at']) if saved else None
+            if saved and saved['mark'] == mark and age < (GREETING_KEPT if saved['greeting'] else GREETING_RETRY) and not again:
+                return {**saved, 'ready': True}
+            self.greeting_now[key] = before = saved if again else {}
+            self.learners.submit(self._greet, user_id, session_id, language, mark, before)
+        return {**nothing, 'greeting': self.greeting_now.get(key, {}).get('greeting', ''), 'ready': False}
+
+    def _greeting_mark(self, user_id, language):
+        """日期、语言、订单、对话和偏好有一样变了，问候就要重写。"""
+        now = [(o['order_id'], o['order_status'], o['payment_status'], o['refund_status']) for o in tools.orders(user_id)]
+        return uuid5(NAMESPACE_URL, json.dumps([f'{datetime.now():%Y-%m-%d}', language, self._reply_language(user_id, '', language), now, self._said(user_id), self.customers.profile(user_id), sorted(self.store.settings(user_id))], ensure_ascii=False)).hex
+
+    def _said(self, user_id):
+        """他最近两周说过的话，新的在前。清除过上下文的会话不算。"""
+        with tools._session() as s:
+            rows = s.execute(select(Turn.message, Turn.session_id, Turn.created_at).where(Turn.user_id == user_id, Turn.kind == 'chat', Turn.created_at >= datetime.now(timezone.utc) - timedelta(days=greeting.SAID_DAYS)).order_by(Turn.created_at.desc()).limit(greeting.SAID * 3)).all()
+        kept = [m[:greeting.SAID_CHARS] for m, session_id, at in rows if not (since := self.store.cleared_at(user_id, session_id)) or moment(at) > since]
+        return list(dict.fromkeys(kept))[:greeting.SAID]
+
+    def _greet(self, user_id, session_id, language, mark, before):
+        run = telemetry.Run(user_id, uuid4().hex, greeter.NAME)
+        token, outcome = telemetry.active_run.set(run), 'failed'
+        try:
+            profile, seen = self.customers.profile(user_id), [*before.get('seen', []), *(p['id'] for p in before.get('picks', []))]
+            if not enabled('profile'):
+                profile = {k: v for k, v in profile.items() if k in (*NAMED, 'gender', 'region')}
+            answer = greeting.compose(datetime.now(), self._reply_language(user_id, session_id, language), language, self.orders(user_id), self._said(user_id), profile, self.store.settings(user_id), self.knowledge, self.store, seen)
+            if before:
+                answer |= {'greeting': before['greeting'], 'seen': seen}  # 换一批只换商品，话不重说
+            # 他已经先开口了，就不再插一句问候。
+            if not self.snapshot(user_id, session_id, 1)['turns']:
+                self.store.keep_greeting(user_id, session_id, mark, answer)
+            outcome = 'completed'
+        except Exception as exc:
+            logger.warning('greeting failed: %s', type(exc).__name__, exc_info=exc)
+            self.store.keep_greeting(user_id, session_id, mark, {'greeting': '', 'picks': [], **before})
+        finally:
+            self.greeting_now.pop((user_id, session_id), None)
+            telemetry.active_run.reset(token)
+            telemetry.save(run, outcome, tools._session)
+
     # 记忆 -----------------------------------------------------------------
     def _learn_soon(self, user_id, session_id, request_id):
         """与主控同时进行，不占回复时间。"""
@@ -302,7 +354,7 @@ class SupportService:
         try:
             before = next((t['reply'] for t in reversed(self.snapshot(user_id, session_id, 3)['turns']) if t['request_id'] != request_id and t.get('reply')), '')
             known = {'long_term': {k: v['value'] for k, v in self.store.settings(user_id).items()}, 'watching': [{'key': h['key'], 'value': h['value']} for h in self.store.habits(user_id)]}
-            profile = {k: v for k, v in self.customers.profile(user_id).items() if k != 'name'}
+            profile = {k: v for k, v in self.customers.profile(user_id).items() if k not in NAMED}
             wishes, about = extract(record['message'], before, known, self.catalog(), profile)
             notes = self.store.learn(user_id, session_id, request_id, wishes, at) + self.customers.learn(user_id, about, at)
             self.store.learned(user_id, request_id)

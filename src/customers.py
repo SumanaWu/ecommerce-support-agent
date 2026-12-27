@@ -13,7 +13,8 @@ from src.storage import dump, now
 # 画像的各个方面。最近买什么、多久买一次、花多少钱这类从订单现算，不存在这里。
 TRAITS = {'gender': '性别', 'age': '年龄', 'region': '地区', 'identity': '身份', 'family': '家庭', 'home': '居住', 'interests': '兴趣', 'scene': '日常场景',
     'spending': '消费水平', 'priority': '看重', 'decision': '决策习惯'}
-FIELDS = ('user_id', 'name', 'birth_year', *(t for t in TRAITS if t != 'age'))  # 年龄存成出生年份，不会过期
+NAMED = ('name', 'name_en')  # 只给界面和称呼用，不发给模型
+FIELDS = ('user_id', *NAMED, 'birth_year', *(t for t in TRAITS if t != 'age'))  # 年龄存成出生年份，不会过期
 
 
 def clean(trait, value):
@@ -54,7 +55,7 @@ class CustomerStore:
         row = dict(db.execute('SELECT * FROM customers WHERE user_id=?', (user_id,)).fetchone() or {})
         if row.get('birth_year'):
             row['age'] = date.today().year - row['birth_year']
-        return {k: row[k] for k in ('name', *TRAITS) if row.get(k)}
+        return {k: row[k] for k in (*NAMED, *TRAITS) if row.get(k)}
 
     def profile(self, user_id):
         """这位客户已知的各个方面；没有登记过就是空的。"""
@@ -127,6 +128,20 @@ def habits(orders, products, today=None):
     if returned := [f"{label(o)}（{o['refund_reason'] or '没写原因'}）" for o in bought if o['refund_status'] != 'none']:
         lines.append('申请过退款的：' + '、'.join(returned))
     return '\n'.join('- ' + line for line in lines)
+
+
+TITLES = {'男': ('先生', 'Mr.'), '女': ('女士', 'Ms.')}
+YOUNG = 33  # 不到这个岁数叫名字
+
+
+def address(profile, language):
+    """怎么称呼这位客户：年轻人叫名字，其他人用姓加先生或女士。由程序来填，姓名不发给模型。"""
+    name, english, title = profile.get('name', ''), profile.get('name_en', '').split(), TITLES.get(profile.get('gender'))
+    if not name or 'age' not in profile:
+        return ''
+    if profile['age'] < YOUNG:
+        return english[0] if language == '英语' and english else name[1:] if language != '英语' and len(name) > 2 else ''
+    return '' if not title else f'{title[1]} {english[-1]}' if language == '英语' and english else name[0] + title[0] if language != '英语' else ''
 
 
 @lru_cache(maxsize=4)

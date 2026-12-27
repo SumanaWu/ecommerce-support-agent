@@ -86,7 +86,7 @@ def tally(orders):
     return f'共 {len(orders)} 笔：' + '，'.join(f'{name} {n} 笔' for name, n in count.items()) + f"；其中可以申请退款的 {sum(o['refundable'] for o in orders)} 笔；签收后还在{tools.RETURN_DAYS}日无理由退货期内的只有：{'、'.join(fresh) or '没有'}"
 
 
-def facts(orders, products, open_slips, talked, earlier, owned, found, library_note, person=''):
+def facts(orders, products, open_slips, talked, earlier, owned, found, library_note, person='', opening=''):
     """这条消息附带的事实。"""
     parts = [f'今天：{date.today().isoformat()}', (f'他的全部订单（刚读取，最近下单的在前；{tally(orders)}）：\n' if orders else '他的全部订单：') + ('\n'.join(describe_order(o, products.get(o['item'])) for o in orders) or '没有订单')]
     parts.append('屏幕上等客户点按钮的单子：\n' + '\n'.join(f"{s['slip_id'][:6]} {slips.KINDS[s['kind']]}" + (f" 订单 {s['order_id']} 金额 {s['amount']}" if s['order_id'] else '') + '：客户还没点按钮，没有办理' for s in open_slips) if open_slips else '屏幕上没有等客户点按钮的单子')
@@ -94,12 +94,20 @@ def facts(orders, products, open_slips, talked, earlier, owned, found, library_n
         parts.append('这次会话里依次谈过的订单（先谈的在前）：' + '、'.join(map(str, talked)))
     if earlier:
         parts.append('他更早说过：' + ' / '.join(earlier))
+    if opening:
+        parts.append(opening)
     if owned:
         parts.append('他买过的商品的说明：\n' + owned)
     if person:
         parts.append('他是什么样的人（只在推荐商品时参考）：\n' + person)
     parts.append('用他这句话查到的资料：\n' + (found or library_note or '没有'))
     return '\n\n'.join(parts)
+
+
+def opened(opening, offered):
+    """这次会话开头首页上说过的话和摆出来的商品，客户会说“第二件”。"""
+    said = f"你在首页先对他说过：{opening['greeting']}\n" if opening.get('greeting') else ''
+    return said + ('首页上按这个顺序给他看了几件商品，他说第几件就是指这里的：\n' + offered if offered else '')
 
 
 def ask(message, briefing, preferences, language, event=''):

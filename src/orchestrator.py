@@ -36,6 +36,7 @@ class State(TypedDict, total=False):
     history: list
     earlier: list
     talked: list
+    opening: dict
     said: str
     talk: list
     wants: bool
@@ -75,9 +76,11 @@ def gather(state):
             found = desk.show(desk.find([state['message']], 'product' if desk.library.rulebook() else 'all', rules=20, shelves=3))
     except (ValueError, ServiceError) as exc:
         note = str(exc)
+    opening = state.get('opening') or {}
+    offered = desk.show(filter(None, (desk.library.sheet(p['id']) for p in opening.get('picks', []))))
     waiting = [s for s in slips.listed(state['user_id'], state['session_id']) if s['status'] == 'open']
     person = portrait(get_customers(state['root']).profile(state['user_id']), habits(orders, products)) if enabled('profile') else ''
-    briefing = lead.facts(orders, products, waiting, state.get('talked') or [], state.get('earlier') or [], owned, found, note, person)
+    briefing = lead.facts(orders, products, waiting, state.get('talked') or [], state.get('earlier') or [], owned, found, note, person, lead.opened(opening, offered))
     said = '\n'.join([*(str(m.content) for m in state.get('history') or [] if m.type == 'human'), *(state.get('earlier') or []), state.get('event', ''), state['message']])
     talk = [{'客户' if m.type == 'human' else '客服': str(m.content) or ' '.join(str(c['args'].get('message', '')) for c in m.tool_calls)} for m in state.get('history') or [] if m.type in ('human', 'ai')]
     talk.append({'系统通知': state['event']} if state.get('event') else {'客户': state['message']})

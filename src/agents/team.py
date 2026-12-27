@@ -48,7 +48,7 @@ EXPERTS = {a.name: a for a in (
 
 
 def enabled(feature):
-    """可选环节的开关，用于对比评估和应急关闭：experts、memory、web、profile。"""
+    """可选环节的开关，用于对比评估和应急关闭：experts、memory、web、profile、greeting。"""
     return feature not in {v.strip() for v in os.environ.get('SUPPORT_DISABLE', '').split(',')}
 
 
