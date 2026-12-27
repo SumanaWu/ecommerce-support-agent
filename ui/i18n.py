@@ -7,6 +7,23 @@ import streamlit as st
 from src.preferences import CHOICES, amount
 
 EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders & After-sales Assistant
+直接问，或者点一句试试。|Just ask, or tap a line to try it.
+换一批|Show others
+正在看天气和你的订单|Checking the weather and your orders
+{0}天气|{0} weather
+假期|Holiday
+你的订单|Your orders
+你提到过|You mentioned
+你的习惯|Your habits
+介绍一下 {0}|Tell me about the {0}
+我买的{0}怎么保养？|How do I look after the {0} I bought?
+{0}，{1}|Hi {0}! {1}
+夜深了，有什么要帮忙的，直接说就好。|Good evening. Tell me what you need.
+早上好，有什么要帮忙的，直接说就好。|Good morning. Tell me what you need.
+上午好，有什么要帮忙的，直接说就好。|Good morning. Tell me what you need.
+中午好，有什么要帮忙的，直接说就好。|Good afternoon. Tell me what you need.
+下午好，有什么要帮忙的，直接说就好。|Good afternoon. Tell me what you need.
+晚上好，有什么要帮忙的，直接说就好。|Good evening. Tell me what you need.
 对话|Chat
 资料库|Library
 我的偏好|My preferences
@@ -103,32 +120,23 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 最近的会话|Recent conversations
 {0} 轮对话 · {1}|{0} turns · {1}
 今天想处理哪件事？|What do you need sorted today?
-用平常说话的方式问就行，说得笼统也没关系。下面每句都可以直接点。|Ask in plain words; vague is fine. Every line below can be sent as is.
 订单与物流|Orders and delivery
-不写订单号也能查|No order number needed
 我的快递到哪了？|Where are my parcels?
 哪些订单还没付款？|Which orders are still unpaid?
 商品与规则|Products and rules
-查资料库，附上原文出处|Answers cite the documents
-桌子能承多重？|How much can the desk hold?
-猫碗能放洗碗机吗？|Is the cat bowl dishwasher safe?
-煮饭的锅能干烧吗？|Can the rice cooker be heated empty?
 {0}有哪些使用限制？|What are the limits of the {0}?
 有哪些商品可以看？|What products do you have?
 几天内能退货？运费谁出？|What is the return window?
 售后与选购|Help and shopping
 周末去露营，有什么能带的？|What should I take camping?
 付款与退款|Payments and refunds
-先出单子，你确认了才办|You confirm every slip
 帮我付 {0} 这笔订单|Please pay for order {0}
 我的订单都付清了吗？|Are all my orders paid?
 能退的订单都帮我申请退款|Refund all eligible orders
 资料里没有的|Beyond the library
-联网补充，并注明来源|Web lookups, clearly noted
 无线耳机一般能用几年？|How long do headphones last?
 冰箱一般选多大的？|What size of fridge is typical?
 习惯和多件事|Habits and combos
-记住偏好，一句话办几件|Remembers what you prefer
 以后回答尽量简短，先说结论|Always keep answers short
 {0} 到哪了？{1} 能退吗？|Track {0}, check {1} refund
 列出我的订单，再说说怎么退货|List my orders, then explain how returns work
@@ -202,6 +210,7 @@ token|tokens
 换一个更短的词试试，或者直接去对话里提问。|Try a shorter word, or ask in the chat.
 最近变更|Recent changes
 人物画像|About you
+首页问候|Home greeting
 推荐商品时参考。客户在对话里说到自己的情况变了，会跟着更新；点一下也能改。|Used when recommending products. It updates when the customer mentions a change in the chat; click one to edit it.
 还不知道|Not known yet
 性别|Gender
@@ -230,7 +239,6 @@ token|tokens
 例如：品牌A|For example: Brand A
 记住了|remembered
 改成了|changed to
-确认了|confirmed
 例如：优先站内文字联系|For example: in-app messages first
 目录|Contents
 账户与身份|Account & identity
@@ -252,7 +260,6 @@ token|tokens
 商品描述与兼容|Descriptions & compatibility
 评价与内容|Reviews & content
 客服与争议|Support & disputes
-专家边查边给建议|Advice backed by lookups
 这条还没处理完。|This has not finished yet.
 你的订单目前是这样，重试后会接着处理：|Here is where your orders stand. Retrying picks up where it stopped:
 看你的订单|Reading your orders

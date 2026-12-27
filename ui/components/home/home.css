@@ -1,0 +1,64 @@
+/* 颜色、阴影和纸纹来自 ui/theme.css，会继承进组件。 */
+.home { color: var(--ink); font-size: 16px; line-height: 1.55; container-type: inline-size; }
+.home *, .home *::before { box-sizing: border-box; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; }
+svg { display: block; }
+.icon { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; } .icon .k { fill: var(--peach); stroke: none; }
+.hello { display: flex; align-items: baseline; gap: .2rem 1rem; flex-wrap: wrap; } h1 { font: 600 1.75rem/1.3 var(--title); margin: 0; } p { margin: 0; font-size: .92rem; color: var(--muted); }
+
+/* 传送带 */
+.belt { width: 100%; height: auto; margin: .1rem 0 1.3rem; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, var(--ink) 3%, var(--ink) 97%, transparent); mask-image: linear-gradient(90deg, transparent, var(--ink) 3%, var(--ink) 97%, transparent); }
+.moving { animation: convey 60s linear infinite; } @keyframes convey { to { transform: translateX(calc(var(--run) * -1px)); } }
+.belt .kraft { fill: var(--apricot); } .belt .pale { fill: var(--butter); } .belt .sage { fill: var(--wash); } .belt .fog { fill: var(--fog); } .belt .tape { fill: var(--peach); opacity: .55; } .belt .icon { color: var(--leaf-deep); }
+.top { stroke: var(--sage); stroke-width: 3; } .wheel { fill: var(--page); stroke: var(--sage); stroke-width: 2.5; } .spoke { stroke: var(--sage); stroke-width: 2; }
+.roller { animation: roll 2.4s linear infinite reverse; } .rays { animation: roll 14s linear infinite; } @keyframes roll { to { transform: rotate(360deg); } }
+.frame { fill: none; stroke: var(--leaf); stroke-width: 6; } .head { fill: var(--leaf); } .lamp { fill: var(--peach); } .beam { fill: var(--peach); opacity: .22; } .lamp, .beam { animation: lamp 1.6s ease-in-out infinite; } @keyframes lamp { 50% { opacity: .06; } }
+.year { font: 700 14px var(--label); letter-spacing: .06em; fill: var(--paper); text-anchor: middle; } .luck { font: 700 17px var(--title); fill: var(--gold); text-anchor: middle; }
+.hop { cursor: pointer; animation: bob 1.8s ease-in-out infinite; animation-delay: var(--d); } @keyframes bob { 50% { transform: translateY(-1.6px); } }
+.hop.up { animation: hop .62s var(--glide); } @keyframes hop { 35% { transform: translateY(-22px); } 70% { transform: none; } 84% { transform: translateY(-5px); } }
+.swing { animation: swing 3.2s ease-in-out infinite; } @keyframes swing { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+.burst { animation: burst 2.8s ease-out infinite; animation-delay: var(--w); } @keyframes burst { 0% { transform: scale(.1); opacity: 0; } 18% { opacity: 1; } 55% { transform: none; opacity: .95; } 85%, 100% { transform: scale(1.12); opacity: 0; } }
+.drift { animation: drift var(--t) linear infinite; animation-delay: var(--w); } @keyframes drift { from { transform: translate(var(--x), -14px); } to { transform: translate(calc(var(--x) - 60px), 146px); } }
+.rise { animation: rise var(--t) linear infinite; animation-delay: var(--w); } @keyframes rise { from { transform: translate(var(--x), 130px); opacity: 0; } 20% { opacity: 1; } to { transform: translate(calc(var(--x) + 24px), -12px); } }
+.turn { animation: turn 3.4s ease-in-out infinite alternate; } @keyframes turn { from { transform: rotate(-50deg); } to { transform: rotate(60deg); } } .rise .turn { animation-name: sway; } @keyframes sway { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+.fly { animation: fly var(--t) linear infinite; animation-delay: var(--w); } @keyframes fly { from { transform: translate(1040px, var(--y)); } 50% { transform: translate(500px, calc(var(--y) + 12px)); } to { transform: translate(-40px, var(--y)); } } .flap { animation: flap .5s ease-in-out infinite alternate; } @keyframes flap { to { transform: scaleY(.45); } }
+.cloud { animation: cloud 9s ease-in-out infinite alternate; } @keyframes cloud { to { transform: translateX(46px); } } .kite { animation: kite 5s ease-in-out infinite alternate; } @keyframes kite { from { transform: rotate(8deg); } to { transform: translate(14px, -7px) rotate(16deg); } }
+.waves { animation: waves 2.6s linear infinite; } @keyframes waves { to { transform: translateX(40px); } }
+.bulb, .star { animation: glow 1.6s ease-in-out infinite; animation-delay: var(--w); } .star { animation-duration: 2.6s; } @keyframes glow { 50% { opacity: .25; } }
+.flake { fill: var(--paper); stroke: var(--sage); stroke-width: 1.1; animation: snow var(--t) linear infinite; animation-delay: var(--w); } @keyframes snow { to { transform: translate(-26px, 158px); } }
+.drop { stroke: var(--blue); stroke-width: 1.8; opacity: .42; stroke-linecap: round; animation: rain var(--t) linear infinite; animation-delay: var(--w); } @keyframes rain { to { transform: translate(-30px, 160px); } }
+.sun circle { fill: var(--butter); stroke: var(--peach); stroke-width: 2; } .sun path { stroke: var(--peach); stroke-width: 3; stroke-linecap: round; }
+
+/* 六个方向：没有底色和边框，指到哪条哪条才有颜色 */
+.rows { display: grid; grid-template-columns: 40px max-content 1fr 32px; gap: 1px 16px; margin-inline: -14px; }
+.row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; width: 100%; min-height: 36px; padding: 0 14px; border-radius: 12px; transition: background-color .2s; }
+.row .tile { width: 26px; height: 26px; border-radius: 8px; background: var(--soft); color: var(--deep); display: grid; place-items: center; transition: transform .3s var(--glide); }
+.green { --soft: var(--wash); --deep: var(--leaf-deep); } .blue { --soft: var(--fog); --deep: var(--blue); } .orange { --soft: var(--apricot); --deep: var(--rust); } .yellow { --soft: var(--butter); --deep: var(--honey); } .rose { --soft: var(--rose); --deep: var(--berry); }
+.row b { font: 600 .98rem/1.3 var(--title); color: var(--leaf-deep); } .q { font-size: .95rem; line-height: 1.4; }
+.go { opacity: 0; transform: translateX(-6px); transition: .25s var(--glide); } .go svg { fill: none; stroke: var(--sage); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.row:is(:hover, :focus-visible) { background: var(--apricot-soft); } .row:is(:hover, :focus-visible) .go { opacity: 1; transform: none; } .row:hover .tile { transform: rotate(-7deg) scale(1.08); }
+
+/* 客服的问候和三件推荐 */
+.greet { display: flex; gap: 12px; align-items: center; padding-top: clamp(64px, 9vh, 96px); } .face { width: 44px; flex: none; } .face svg { width: 100%; height: auto; border-radius: 50%; box-shadow: var(--rest); }
+.say { background: var(--paper); box-shadow: var(--rest); border-radius: 6px 16px 16px 16px; padding: .55rem 1rem; } .say:not(.wait) { animation: settle .45s var(--glide); } @keyframes settle { from { opacity: 0; transform: translateX(-8px); } }
+.dots { display: flex; gap: 5px; align-items: center; height: 1.55em; } .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--sage); animation: dots 1.1s ease-in-out infinite; } .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; } @keyframes dots { 50% { transform: translateY(-4px); opacity: .5; } }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.again { margin-left: auto; flex: none; min-height: 36px; padding: 0 14px; border-radius: 999px; background: var(--mist); color: var(--leaf-deep); font-size: .88rem; transition: background-color .2s; } .again:hover { background: var(--wash); } .again:disabled { opacity: .55; cursor: default; }
+.picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; min-height: 104px; padding-bottom: 8px; }
+.pick { position: relative; display: grid; grid-template-columns: 38px 1fr auto; gap: 0 10px; grid-template-rows: 1fr auto; align-items: start; padding: 16px 13px 11px; border-radius: 5px; background-image: var(--grain); box-shadow: var(--rest); transform-origin: 50% 100%; transition: transform .25s var(--glide), box-shadow .25s; animation: land .78s cubic-bezier(.35, 0, .4, 1) backwards; animation-delay: calc(var(--i) * .16s); }
+@keyframes land { 0% { opacity: 0; transform: translateY(-190px) rotate(-7deg); } 20% { opacity: 1; } 55% { transform: scale(1.05, .88); } 72% { transform: translateY(-13px) scale(.98, 1.03); } 88% { transform: scale(1.02, .96); } }
+.pick:hover { transform: translateY(-4px); box-shadow: var(--lift); } .pick.leave { animation: leave .26s ease-in both; } @keyframes leave { to { opacity: 0; transform: translateY(14px) scale(.96); } }
+.pick::before { content: ""; position: absolute; top: 0; left: 50%; translate: -50%; width: 24px; height: 10px; background: var(--peach); opacity: .55; }
+.pick.kraft { background-color: var(--apricot); } .pick.pale { background-color: var(--butter); } .pick.fog { background-color: var(--fog); } .pick.sage { background-color: var(--wash); }
+.pic { color: var(--leaf-deep); } .what b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .95rem; font-weight: 600; line-height: 1.35; } small { display: block; font-size: .82rem; line-height: 1.45; } .price { font: 600 .92rem/1.4 var(--label); }
+.why { grid-column: 1 / -1; font-size: .85rem; line-height: 1.45; margin-top: 8px; } .why em { font-style: normal; font-weight: 600; color: var(--leaf-deep); margin-right: .5rem; }
+
+@media (max-height: 760px) { .belt { margin-bottom: .8rem; } .row { min-height: 33px; } }
+@container (max-width: 560px) {
+  h1 { font-size: 1.4rem; } .stage { overflow: hidden; } .belt { width: 170%; margin-left: -35%; }
+  .rows { grid-template-columns: 40px 1fr; column-gap: 12px; } .row { padding: 5px 14px; } .row .tile { grid-row: 1 / 3; } .q { grid-column: 2; font-size: .9rem; color: var(--muted); } .go { display: none; }
+  .greet { flex-wrap: wrap; align-items: flex-start; padding-top: 44px; } .face { width: 38px; } .say { flex: 1 1 60%; } .again { margin-left: 50px; }
+  .picks { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: -1rem; padding: 4px 1rem 10px; } .pick { flex: 0 0 74%; scroll-snap-align: center; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } .drift, .rise, .fly, .flake, .drop { display: none; } }

@@ -6,6 +6,7 @@
   --wash: #CFE2D4; --sage: #62A387; --leaf: #2C7257; --leaf-deep: #1F5743;
   --apricot: #FFDCBF; --apricot-soft: #FFF0E2; --peach: #F79F68; --peach-deep: #EE8748; --rust: #A2431A;
   --fog: #D9E8F4; --blue: #2F658B; --butter: #FBE7A9; --honey: #7D5606; --rose: #F8D9D6; --berry: #97394A; --mark: #FFE38F;
+  --festive: #D75A47; --gold: #EDBE55; /* 只用在首页的节日打扮上 */
   --title: "Yuanti SC", "YouYuan", "Hiragino Maru Gothic ProN", "PingFang SC", "Microsoft YaHei", ui-rounded, sans-serif;
   --label: "DIN Alternate", "Bahnschrift", "Roboto Condensed", "Arial Narrow", ui-monospace, monospace;
   --glide: cubic-bezier(.3, .7, .3, 1);

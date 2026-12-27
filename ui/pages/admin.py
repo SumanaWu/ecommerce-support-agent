@@ -20,7 +20,7 @@ from ui.progress import label
 svc, user_id, _ = current()
 people, KEY, TURNS = svc.customers, 'portrait_' + user_id, 50
 CHANGES = {'set': '改成了“{0}”', 'learn': '记住了“{0}”', 'undo': '撤销，恢复为“{0}”'}
-FEATURES = {'experts': '请专家', 'memory': '记忆', 'web': '联网', 'profile': '画像'}
+FEATURES = {'experts': '请专家', 'memory': '记忆', 'web': '联网', 'profile': '画像', 'greeting': '首页问候'}
 # 每一步：[图标, 色系, 说明]。工具和专家从登记处读，不在这里列。
 STEPS = {'facts': ['parcel', 'green', '主管开口前先读好全部订单、等按钮的单子、画像、规则和相关商品'],
     'lead': ['advice', 'orange', '直接面对客户，自己决定查什么、请谁、出不出单子；看到结果还能改主意'],

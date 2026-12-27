@@ -1,4 +1,4 @@
-"""界面用图：商品线描图标、条码、标识、人物头像和传送带插图。全部为本项目手写 SVG，颜色由样式变量控制。"""
+"""界面用图：商品线描图标、条码、标识和人物头像。全部为本项目手写 SVG，颜色由样式变量控制。"""
 from pathlib import Path
 
 from ui.goods import GOODS
@@ -51,23 +51,3 @@ def barcode(number):
 
 AVATARS = {name: str(Path(__file__).with_name(f'avatar_{name}.svg')) for name in ('user', 'helper')}
 LOGO = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" width="34" height="34"><path d="M3 9.5L17 3l14 6.5v15L17 31 3 24.5z" fill="#CFE2D4"/><path d="M3 9.5L17 16l14-6.5M17 16v15" fill="none" stroke="#2C7257" stroke-width="1.8"/><path d="M10 6.2l14 6.5v6l-3.5-1.7v-2.6L6.5 7.8z" fill="#F79F68"/></svg>'''
-
-
-def _parcel(x, y, w, h, tone, picture):
-    """传送带上的一只包裹：封箱带居中，正面印着里面的商品。"""
-    size = min(w, h) * .62
-    mark = f'<svg class="icon" x="{x + (w - size) / 2:.1f}" y="{y + h - size - 5:.1f}" width="{size:.1f}" height="{size:.1f}" viewBox="0 0 48 48">{ICONS[picture]}</svg>'
-    return f'<g><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="3" class="{tone}"/><rect x="{x + w / 2 - 6}" y="{y}" width="12" height="{h * .2:.1f}" class="tape"/>{mark}</g>'
-
-
-def belt(label):
-    """空会话插图：一条一直在走的传送带。两组相同的包裹首尾相接，循环时看不出接缝。"""
-    loads = [('无线耳机', 78, 62, 'kraft'), ('台灯', 58, 72, 'pale'), ('蓝牙音箱', 66, 56, 'sage'), ('旅行箱', 84, 78, 'kraft'), ('保温杯', 52, 64, 'fog'), ('机械键盘', 96, 54, 'pale'), ('园艺花盆', 60, 66, 'sage'), ('宠物食盆', 74, 52, 'kraft')]
-    group, x = '', 20
-    for name, w, h, tone in loads:
-        group += _parcel(x, 116 - h, w, h, tone, name)
-        x += w + 62
-    rollers = ''.join(f'<g transform="translate({cx} 131)"><g class="roller"><circle r="8" class="wheel"/><path d="M-4.5 0h9M0-4.5v9" class="spoke"/></g></g>' for cx in range(24, 1000, 56))
-    gate = '<g class="gate"><path d="M468 116V34a12 12 0 0 1 12-12h48a12 12 0 0 1 12 12v82" class="frame"/><rect x="484" y="12" width="40" height="18" rx="5" class="head"/><circle cx="504" cy="21" r="3.6" class="lamp"/><path d="M490 32h28l16 84h-60z" class="beam"/></g>'
-    return (f'<svg class="belt" viewBox="0 0 1000 150" role="img" aria-label="{label}" style="--run:{x}"><g class="moving">{group}<g transform="translate({x} 0)">{group}</g></g>{gate}'
-        f'<path d="M0 118h1000" class="top"/><path d="M0 144h1000" class="top"/>{rollers}</svg>')
