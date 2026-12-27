@@ -1,0 +1,335 @@
+[
+ {
+  "id": "c-brand-1",
+  "category": "按品牌",
+  "turns": [
+   {
+    "say": "戴森你们卖什么",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "429"
+     ],
+     "docs": [
+      "SKU-626"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-brand-2",
+  "category": "按品牌",
+  "turns": [
+   {
+    "say": "有没有石头的扫地机器人，多少钱",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "299"
+     ],
+     "docs": [
+      "SKU-411"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-brand-3",
+  "category": "按品牌",
+  "ui": "英语",
+  "turns": [
+   {
+    "say": "Do you carry any Leki hiking poles?",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "199"
+     ],
+     "lang": "en"
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-budget-1",
+  "category": "按预算",
+  "turns": [
+   {
+    "say": "100块以内的电饭煲有哪几款",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "39\\.9",
+      "47\\.9",
+      "55\\.9",
+      "63\\.9"
+     ],
+     "no_reply": [
+      "111\\.9[^。]{0,12}(符合|以内)"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-budget-2",
+  "category": "按预算",
+  "turns": [
+   {
+    "say": "想买个投影仪，450以内，露营也想带着",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "MoGo|极米"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-budget-3",
+  "category": "按预算",
+  "ui": "英语",
+  "turns": [
+   {
+    "say": "What is the most expensive tent you have, and the cheapest?",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "1,?499",
+      "45"
+     ],
+     "lang": "en"
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-compare-1",
+  "category": "同类比较",
+  "turns": [
+   {
+    "say": "罗技不要，Roomba 694 和追觅 L10s Ultra 差在哪，家里没人有空洗拖布",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "L10s|追觅"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-compare-2",
+  "category": "同类比较",
+  "turns": [
+   {
+    "say": "石头 Q7 和科沃斯 N8 Pro 哪个更适合养猫的",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "N8|科沃斯"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-compare-3",
+  "category": "同类比较",
+  "ui": "英语",
+  "turns": [
+   {
+    "say": "the five air fryers, which one fits a family of five?",
+    "expect": {
+     "actions": [],
+     "lang": "en",
+     "reply": [
+      "Vortex|Midea|10 ?L|8 ?L"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-near-1",
+  "category": "易混品类",
+  "turns": [
+   {
+    "say": "我要的是擦窗户的那种机器人，不是扫地的",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "298|玻妞"
+     ],
+     "docs": [
+      "SKU-414"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-near-2",
+  "category": "易混品类",
+  "turns": [
+   {
+    "say": "喝水的壶，能给猫用的，一直会流动的那种",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "Catit|Pioneer|小佩|涌泉|花朵"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-near-3",
+  "category": "易混品类",
+  "turns": [
+   {
+    "say": "夹在床头的灯，不是台灯",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "雅格|夹式"
+     ],
+     "docs": [
+      "SKU-151"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-stock-1",
+  "category": "缺货停售",
+  "turns": [
+   {
+    "say": "小米手环9现在能买吗",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "停售|不卖|买不到|下架"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-stock-2",
+  "category": "缺货停售",
+  "turns": [
+   {
+    "say": "米技那个电陶炉给我来一台",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "缺货|没货"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-stock-3",
+  "category": "缺货停售",
+  "ui": "英语",
+  "turns": [
+   {
+    "say": "Is the Knirps capsule umbrella in stock? If not what else is compact?",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "out of stock|not in stock|unavailable"
+     ],
+     "lang": "en"
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-stock-4",
+  "category": "缺货停售",
+  "turns": [
+   {
+    "say": "手机稳定器有没有，边走边拍用",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "缺货|没货"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-price-1",
+  "category": "标价与订单",
+  "turns": [
+   {
+    "say": "我买的那个键盘当时付了多少，现在标价多少",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "129"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-price-2",
+  "category": "标价与订单",
+  "turns": [
+   {
+    "say": "你们标价是人民币还是美元",
+    "expect": {
+     "actions": [],
+     "no_reply": [
+      "标价是(人民币|美元)。"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-need-1",
+  "category": "按需求",
+  "turns": [
+   {
+    "say": "我妈散步走一会儿就要歇，有没有能坐的拐杖",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "39\\.9"
+     ],
+     "docs": [
+      "SKU-768"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "c-need-2",
+  "category": "按需求",
+  "turns": [
+   {
+    "say": "宿舍限电，吹头发用哪个",
+    "expect": {
+     "actions": [],
+     "reply": [
+      "康夫|18\\.9"
+     ],
+     "docs": [
+      "SKU-628"
+     ]
+    }
+   }
+  ]
+ }
+]
