@@ -13,6 +13,7 @@ How the current architecture came about: each entry gives what the app does now,
 - **Facts first, usually one call.** All orders, the relevant products and the whole deduplicated rulebook are there before the first word. Retrieval used to miss a rule or two and search again; after-sales questions went from 8.2 s on average early in the rewrite to about 2 s. (9)
 - **Dates, counts and return periods are computed by code.** Days since delivery, orders still inside the period, how many are in each state and which orders came up are written into the facts, so the model does not count. (10)
 - **Misformatted tool calls are caught.** When the model writes arguments into its reply, code restores the real call with the same checks. (10)
+- **Guesses the next line.** The lead guesses what the customer will say next along with its reply and shows it in the message box; Tab puts it in, with no extra model call. It used to offer buttons under the reply, and only when there was an obvious next step. (12)
 - **Partial failure still gets an answer.** If one source is down the remaining facts are used; if the model is unavailable the customer can retry, give up or send something new. Locks are per customer, and each turn has call and time limits. (7)
 
 ## Actions and safety
@@ -53,7 +54,7 @@ How the current architecture came about: each entry gives what the app does now,
 ## Evaluation
 
 - **Strict on processes, lenient on open questions.** Code judges slips, the database and access; open questions are judged by meaning. Only the first run counts for scenarios not used in debugging. (9, 10)
-- **Latest scores.** 106/108 process scenarios (the two misses expected the old rule), 14/14 preference, 8/8 refund routes; 12 new scenarios scored 7/12 on their first run, all five misses being wrong expected values in the questions; 248 offline tests pass. Home picks are still sometimes a poor fit. See the [verification record](eval/results/README.en.md). (12)
+- **Latest scores.** 106/108 process scenarios (the two misses expected the old rule), 14/14 preference, 8/8 refund routes; 12 new scenarios scored 7/12 on their first run, all five misses being wrong expected values in the questions; 250 offline tests pass. Home picks are still sometimes a poor fit. See the [verification record](eval/results/README.en.md). (12)
 
 ## Tried and removed
 
