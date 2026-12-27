@@ -46,7 +46,7 @@ Pick a scene to watch it play, then send its first line yourself.
 ### Pick, then refund
 
 - You: I want to return a few things
-- Assistant: Here is everything you can return. Tick the ones you want, then press the button to submit.
+- Assistant: Here is everything you can return. Each line says whether it is refunded at once or needs review. Tick the ones you want, then press the button.
 - You: never mind, not now
 - Assistant: Sure, the slip is gone. Nothing was submitted.
 
@@ -60,7 +60,7 @@ Pick a scene to watch it play, then send its first line yourself.
 ### Several things at once
 
 - You: where's my keyboard, and can the speaker still be returned?
-- Assistant: The keyboard has shipped and is on its way. The speaker can be refunded now; tell me if you want to go ahead.
+- Assistant: The keyboard has shipped and is on its way. The speaker is still within seven days, so it can be refunded at once; tell me if you want to go ahead.
 
 ### Teach it your style
 
@@ -114,7 +114,7 @@ The 文A button at the top right switches between Chinese and English on every p
 
 ### Does confirming a payment really charge me?
 
-No. It only changes a status in the local database; no payment provider is connected. A refund only records a request and does not mean money has arrived.
+No. It only changes a status in the local database; no payment provider is connected. Refunds are the same: only local records change and no real money moves.
 
 ### Why does typing “confirm” do nothing?
 
@@ -128,9 +128,11 @@ Press “Never mind”, or just say so. Nothing changes until you confirm.
 
 It is still in transit. An order can be refunded when it is paid, either placed or delivered, and has no refund yet.
 
-### Can I still return something after seven days?
+### Does a refund wait for review?
 
-You can submit a request, but it is past the no-reason return period. The assistant says so: it has to wait for review and may not be approved.
+Within seven days of delivery, and with no special return requirement on the product, pressing “Confirm refund” completes it at once.
+
+In these cases “Submit request” only records it; it waits for a review reply and may not be approved: more than seven days after delivery; not shipped yet; food, personal-care items and devices that need activation, because the packaging, seal or account link must be checked first.
 
 ### What are recommendations based on?
 
@@ -211,9 +213,10 @@ Use customer_a; 20 of the 30 orders can be refunded.
 1. `I want to return a few things` A slip with tick boxes, newest first; open the rest with one click.
 2. `actually, leave it` The slip is withdrawn. Nothing was requested.
 3. `return the speaker, the sound is so-so` A refund slip for 1006, 59.99.
-4. Press “Confirm refund”, then refresh the page It is still one request, not two.
-5. `has the money arrived?` It says only a request was recorded.
-6. `if my latest keyboard has been delivered, refund it` That keyboard is still in transit, so no slip.
+4. Press “Confirm refund”, then refresh the page The slip is stamped “Refunded”, and only once.
+5. `return the headphones too` They are past seven days, so the slip says it needs a review.
+6. Press “Submit request”, then ask `have the headphones been refunded?` It says the request is only recorded and awaits a review reply.
+7. `if my latest keyboard has been delivered, refund it` That keyboard is still in transit, so no slip.
 
 ### Rules and products
 

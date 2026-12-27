@@ -35,6 +35,7 @@ src/
   weather.py events.py  Weather; festivals, days off and local events (two date tables in dates/)
   customers.py          Customer profiles; shopping habits computed from orders
   slips.py tools.py     Slips and transactions; ownership, amounts, refund eligibility, return period
+  returns.py            Each product's own return requirement, read from the category table
   preferences.py storage.py    Preference formats; storage of the three kinds of memory
   knowledge.py digest.py web.py    Import and retrieval, removing boilerplate, web search
   verify.py context.py  Checks amounts and periods; history length and citations
@@ -186,6 +187,7 @@ flowchart TD
 - **Facts first.** The lead has the orders, all rules and the relevant products before it speaks, so it answers most questions in one pass.
 - **Free to change course.** It thinks at most four times, each time using several tools or specialists at once, and must answer at the last.
 - **Slips are the only way to act.** Two checks come first: the model quotes the words in which the customer decided, which code verifies, and the clerk judges separately whether they want it done or are only asking or describing. When the button is pressed, ownership, amount and eligibility are checked again in the same transaction; pressing twice returns the existing result. A refund needs the customer’s own paid order with a balance, no earlier refund, and a status of placed or delivered.
+- **Within seven days, refunded at once; otherwise recorded.** Within seven days of delivery (day one is the day after) and with no special return requirement on the product, pressing the button completes the refund with no review. Orders past seven days, not yet shipped, or whose opened packaging, hygiene seal or device activation must be checked are only recorded and wait for a review reply. Product requirements live in the `退货要求` column of `knowledge/catalog/categories.csv`, which feeds both the code and the product documents.
 - **Partial failure.** If the library or web is down, the answer uses the remaining facts and says what is missing. If the model is unavailable, the customer still sees their orders and can retry from the last step or give up.
 - **Limits.** At most 16 model calls per turn, and none started after 90 seconds. One customer’s requests run in order; different customers do not wait for each other.
 

@@ -17,7 +17,7 @@ How the current architecture came about: each entry gives what the app does now,
 
 - **Slips are the only way to act.** Payments, refunds and tickets start as a slip and run only when its button is pressed, with ownership, amount and eligibility checked again in the same transaction; pressing twice counts once. The chat stays open meanwhile, and a slip can be withdrawn. (4, 9)
 - **Asking is not acting.** A slip needs two checks: the model quotes the words in which the customer decided, which code verifies, and the clerk judges separately whether they really want it done. Replaying the 50 slips drawn up before it, the clerk stopped one unwanted slip and none wrongly; the cost is 0.4 s more on average for after-sales questions. (10)
-- **A cancelled order cannot be paid.** Refunds can still be requested after seven days, with a note that they must wait for review. (10)
+- **A cancelled order cannot be paid.** Within seven days of delivery, and with no special product requirement, the button refunds at once; late, unshipped or need-to-check orders are only recorded and wait for a review reply. (10, revised later)
 
 ## Documents and answers
 
