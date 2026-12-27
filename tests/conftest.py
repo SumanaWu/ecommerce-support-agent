@@ -87,7 +87,7 @@ def shelf(tmp_path):
     for n, (name, alias) in enumerate(GOODS.items(), 1):
         (folder / f's{n}.md').write_text(f'# {name}\n\n## 规格\n\n{name}承重{n}0千克。')
         products.append({'id': f'P{n}', 'name': name, 'name_en': f'Item {n}', 'brand': '样品', 'brand_en': 'Sample', 'price': n * 10, 'category': name, 'model': f'M{n}', 'aliases': [alias]})
-        documents.append({'id': f'SKU-{n:03d}', 'file': f's{n}.md', 'title': name, 'kind': 'product', 'category': name, 'version': '1', 'product_id': f'P{n}'})
+        documents.append({'id': f'SKU-{n:03d}', 'file': f's{n}.md', 'title': name, 'kind': 'product', 'category': name, 'version': '1', 'product_id': f'P{n}', 'price': n * 10, 'status': '在售'})
     needs = [{'category': '升降桌', 'text': '久坐腰酸，想站着办公时。'}, {'category': '键盘', 'text': '打字多，想要手感好一点时。'}]
     (folder / 'manifest.json').write_text(json.dumps({'products': products, 'shelves': needs, 'documents': documents}))
     return folder

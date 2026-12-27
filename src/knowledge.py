@@ -159,6 +159,14 @@ class KnowledgeStore:
         text = '\n'.join(f"{d['id']} {d['name']}：{d['lead']}" for d in docs) + (f'\n各款都适用：{shared}' if shared else '')
         return {'id': f'CAT-{at + 1:02d}', 'kind': 'product', 'category': category, 'title': f'{category}（{len(docs)} 款）', 'content': '按标价从低到高：\n' + text[:SHELF_CHARS], 'files': [d['id'] for d in docs]}
 
+    def brand(self, name):
+        """一个牌子在各个品类里的全部商品，每件一行；没有这个牌子返回空。按意思检索只看最接近的几类，列不全。"""
+        with self.connect() as db:
+            rows = db.execute("SELECT id, payload FROM documents WHERE json_extract(payload,'$.product_id') IN (SELECT product_id FROM aliases WHERE lower(?) IN (lower(json_extract(payload,'$.brand')), lower(json_extract(payload,'$.brand_en')))) ORDER BY id", (name.strip(),)).fetchall()
+        goods = [(i, json.loads(p)) for i, p in rows]
+        return {'id': 'BR-' + goods[0][0].split('-')[-1], 'kind': 'product', 'category': '', 'title': f'{name.strip()}（共 {len(goods)} 件，已列全）', 'files': [i for i, _ in goods],
+            'content': '\n'.join(f"{i} {d['title']}（{d['category']}），标价 {d['price']:g}，{d['status']}" for i, d in goods)} if goods else None
+
     def sheet(self, doc_id):
         """一件商品自己的说明，加上同类共有说明的开头。"""
         return next(({'id': d['id'], 'kind': 'product', 'category': g['category'], 'title': d['name'], 'content': d['lead'] + brief(g['shared']), 'files': [d['id']]}

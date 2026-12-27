@@ -37,6 +37,14 @@ def test_lead_can_look_again_after_seeing_results(stocked, team):
     assert '承重10千克' in team.prompts('lead')[2]
 
 
+def test_a_brand_is_listed_in_full(stocked, team):
+    team.says('lead', call('browse_products', brands=['Sample', '没听过']), '都在这里[BR-001]。')
+    turn = ask(stocked, '样品牌都有什么')
+    told = team.prompts('lead')[1]
+    assert '已列全' in told and all(f'SKU-{n:03d}' in told for n in (1, 2)) and '没有卖“没听过”这个牌子' in told
+    assert [s['id'] for s in turn['sources']] == ['BR-001'] and turn['sources'][0]['files'][:2] == ['SKU-001', 'SKU-002']
+
+
 def test_a_short_rulebook_is_always_at_hand(shelved, team):
     team.says('lead', '签收后七日内可以退[POL-001]。', call('ask_colleague', name='aftersales', task='看看怎么退最合适'), '可以退[POL-001]。')
     turn = ask(shelved, '几天能退')

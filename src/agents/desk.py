@@ -80,8 +80,9 @@ class search_library(BaseModel):
 
 
 class browse_products(BaseModel):
-    """列出一个或几个品类里全部在售商品的规格与限制，用于推荐、对比，或回答某类商品的参数、标价和有没有货。"""
-    categories: list[str] = Field(min_length=1, max_length=6, description='在售品类的原名；不确定有没有时写客户想要的东西，会按意思找最接近的')
+    """列出一个或几个品类里全部商品的规格与限制，用于推荐、对比，或回答某类商品的参数、标价和有没有货；也能列出一个牌子的全部商品。"""
+    brands: list[str] = Field(default_factory=list, max_length=3, description='他问某个牌子卖什么、有几款时写牌子名。随事实附上的商品只是意思接近的几类，不能当成这个牌子的全部')
+    categories: list[str] = Field(default_factory=list, max_length=6, description='在售品类的原名；不确定有没有时写客户想要的东西，会按意思找最接近的')
 
 
 class search_web(BaseModel):
@@ -114,9 +115,13 @@ def _search(desk, args):
 
 
 def _browse(desk, args):
-    names = desk.library.categories('product')
+    if not args.categories and not args.brands:
+        raise ValueError('没有说明要看哪个品类或哪个牌子')
+    names, made = desk.library.categories('product'), {b: desk.library.brand(b) for b in args.brands}
     known, unknown = [c for c in args.categories if c in names], [c for c in args.categories if c not in names]
-    text = desk.show(map(desk.library.shelf, known))
+    text = desk.show([*filter(None, made.values()), *map(desk.library.shelf, known)])
+    if missing := [b for b, goods in made.items() if not goods]:
+        text += f"\n没有卖“{'、'.join(missing)}”这个牌子。"
     if unknown:
         text += f"\n没有叫“{'、'.join(unknown)}”的品类，意思最接近的是下面这些，不合适就是没有卖：\n" + desk.show(desk.find(unknown, 'product', shelves=2))
     return text.strip()
