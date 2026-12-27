@@ -43,6 +43,12 @@ def title(brand, name):
     return brand + (' ' if brand[-1].isascii() or name[0].isascii() else '') + name
 
 
+def returns(category):
+    """没有特别要求的不写；写了的，签收七日内也不直接退款，和 src/returns.py 的判断一致。"""
+    need = category['退货要求']
+    return f'退货要求：{need}，签收七日内也是先记录申请、等审核回复。' if need else ''
+
+
 def page(product, category):
     months = category['保修月数']
     questions = category['常见问题'].replace('；；', '\n')
@@ -58,7 +64,7 @@ def page(product, category):
 
 ## 限制、保养与保修
 {category['限制']}{category['保养']}
-{WARRANTY.get(months) or f'保修{months}个月，耗材正常损耗和人为损坏除外。'}七日无理由退货按平台规则和商品状态判断。
+{WARRANTY.get(months) or f'保修{months}个月，耗材正常损耗和人为损坏除外。'}七日无理由退货按平台规则和商品状态判断。{returns(category)}
 包装包含商品本体、规格里写明的配件和说明书，没有写到的耗材、电池和安装服务不在内。开箱时逐项核对，缺件请保留包装和照片。出现破损、漏液、异味或异常发热时停用。
 
 ## 什么时候用得上，怎么选

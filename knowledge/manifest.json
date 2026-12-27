@@ -18679,7 +18679,7 @@
   {
    "id": "POL-110",
    "file": "policies/POL-110.md",
-   "title": "七日规则是模拟平台规则，本地资格程序未实现期限检查",
+   "title": "七日规则是模拟平台规则，由本地程序按签收日期计算",
    "kind": "policy",
    "category": "无理由退货",
    "version": "模拟版1"
@@ -18847,7 +18847,7 @@
   {
    "id": "POL-131",
    "file": "policies/POL-131.md",
-   "title": "退款申请提交后先进行资格和材料审核",
+   "title": "不能直接退款的申请提交后先进行资格和材料审核",
    "kind": "policy",
    "category": "退款进度",
    "version": "模拟版1"
