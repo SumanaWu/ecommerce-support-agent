@@ -26,7 +26,7 @@ svg { display: block; }
 .cloud { animation: cloud 9s ease-in-out infinite alternate; } @keyframes cloud { to { transform: translateX(46px); } } .kite { animation: kite 5s ease-in-out infinite alternate; } @keyframes kite { from { transform: rotate(8deg); } to { transform: translate(14px, -7px) rotate(16deg); } }
 .waves { animation: waves 2.6s linear infinite; } @keyframes waves { to { transform: translateX(40px); } }
 .bulb, .star { animation: glow 1.6s ease-in-out infinite; animation-delay: var(--w); } .star { animation-duration: 2.6s; } @keyframes glow { 50% { opacity: .25; } }
-.flake { fill: var(--paper); stroke: var(--sage); stroke-width: 1.1; animation: snow var(--t) linear infinite; animation-delay: var(--w); } @keyframes snow { to { transform: translate(-26px, 158px); } }
+.flake { fill: color-mix(in srgb, var(--fog) 55%, var(--sage)); stroke: none; animation: snow var(--t) linear infinite; animation-delay: var(--w); } @keyframes snow { to { transform: translate(-26px, 158px); } }
 .drop { stroke: var(--blue); stroke-width: 1.8; opacity: .42; stroke-linecap: round; animation: rain var(--t) linear infinite; animation-delay: var(--w); } @keyframes rain { to { transform: translate(-30px, 160px); } }
 .sun circle { fill: var(--butter); stroke: var(--peach); stroke-width: 2; } .sun path { stroke: var(--peach); stroke-width: 3; stroke-linecap: round; }
 
