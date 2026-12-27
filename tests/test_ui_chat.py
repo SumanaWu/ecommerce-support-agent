@@ -39,9 +39,17 @@ def test_refund_slip_is_confirmed_by_button_and_chat_stays_open(app, team):
     assert slips(app) == [('refund', 1001, 'open')] and not app.chat_input[0].disabled
     say(app, '确认')
     assert order(1001)['refundable'], '打字不算点按钮'
+    press(app, '提交申请')
+    assert slips(app) == [('refund', 1001, 'done')] and order(1001)['refund_status'] == 'requested' and '已帮你记录，等待审核回复' in shown(app)
+    assert not any(b.label in {'提交申请', '不办了'} for b in app.button)
+
+
+def test_a_refund_inside_seven_days_is_done_at_the_click(app, team):
+    team.says('lead', ('备好了。', slip('refund', 1006)))
+    say(app, '音箱退了')
+    assert '确认后直接退款，不用等审核' in shown(app)
     press(app, '确认退款')
-    assert slips(app) == [('refund', 1001, 'done')] and order(1001)['refund_status'] == 'requested'
-    assert not any(b.label in {'确认退款', '不办了'} for b in app.button)
+    assert order(1006)['refund_status'] == 'completed' and '已直接退款' in shown(app) and '>已退款<' in shown(app)
 
 
 def test_payment_method_is_chosen_on_the_slip(app, team):
@@ -175,5 +183,5 @@ def test_english_interface_keeps_customer_and_slip(app, team):
     say(app, 'refund my headphones')
     language(app, 'English')
     assert 'Orders &amp; After-sales Assistant' in shown(app) and slips(app) == [('refund', 1001, 'open')]
-    press(app, 'Confirm refund')
+    press(app, 'Submit request')
     assert order(1001)['refund_status'] == 'requested'

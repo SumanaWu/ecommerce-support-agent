@@ -14,9 +14,9 @@ from ui.context import current, draw, esc, say, tag
 from ui.i18n import phrase, speaking, tr
 
 PAGE_SIZE, CHOICES_SHOWN = 10, 6
-CONFIRM = {'payment': '确认付款', 'refund': '确认退款', 'ticket': '登记工单'}
-OPEN = {'payment': '还没有付款，请核对后确认。', 'refund': '还没有提交申请，请核对后确认。', 'ticket': '点一下才会登记。只记录在本地，没有真人实时接单。'}
-DONE = {'payment': '付款已记录在本地订单。', 'refund': '申请已登记，尚不代表到账。', 'ticket': '已登记在本地，没有真人实时接单。'}
+CONFIRM = {'payment': '确认付款', 'direct': '确认退款', 'review': '提交申请', 'ticket': '登记工单'}  # 退款按怎么退分两种
+OPEN = {'payment': '还没有付款，请核对后确认。', 'direct': '符合七日无理由退货，确认后直接退款，不用等审核。', 'review': '这笔要先审核。确认后帮你记录申请，再等回复。', 'ticket': '点一下才会登记。只记录在本地，没有真人实时接单。'}
+DONE = {'payment': '付款已记录在本地订单。', 'direct': '已直接退款，不用等审核。只改了本地订单，没有真实转账。', 'review': '已帮你记录，等待审核回复。现在还没有退款。', 'ticket': '已登记在本地，没有真人实时接单。'}
 
 svc, user_id, session_id = current()
 known = svc.orders(user_id)
@@ -54,13 +54,14 @@ def choose_orders(entry, key):
         for item in visible:
             oid, row = item['order_id'], known.get(item['order_id'], {})
             when = tr('{0} 签收', row['delivered_date']) if row.get('delivered_date') else tr('{0} 下单', row['order_date']) if row else ''
-            if st.toggle(f"{oid}　{cards.names(row)[0]}　{cards.money(item['amount'])}　:gray[{when}]", key=f'{key}_order_{oid}'):
+            way = tr('直接退款' if item.get('route') == 'direct' else '要审核')
+            if st.toggle(f"{oid}　{cards.names(row)[0]}　{cards.money(item['amount'])}　:gray[{when} · {way}]", key=f'{key}_order_{oid}'):
                 chosen.append(item)
         if len(visible) < len(whole) and st.button(tr('显示其余 {0} 笔', len(whole) - len(visible)), key=key + '_more', type='tertiary'):
             st.session_state[key + '_all'] = True
             st.rerun()
         total = sum(float(i['amount']) for i in chosen)
-        st.caption(tr('已选 {0} 笔，合计 {1}。点按钮后才会提交申请。', len(chosen), cards.money(total)) if chosen else tr('选好后再提交，不选就什么都不会发生。'))
+        st.caption(tr('已选 {0} 笔，合计 {1}。点按钮后才会办理。', len(chosen), cards.money(total)) if chosen else tr('选好后再提交，不选就什么都不会发生。'))
         place = st.empty()
         with st.container(horizontal=True):
             if st.button(tr('申请退款'), key=key + '_confirm', type='primary', disabled=not chosen):
@@ -71,6 +72,7 @@ def choose_orders(entry, key):
 
 def show_slip(entry, stamped):
     kind, status, key = entry['kind'], entry['status'], f"{user_id}_{session_id}_{entry['slip_id']}"
+    way = entry.get('route', kind)
     with st.container(key='slip_' + key):
         if kind == 'choose':
             if status == 'open':
@@ -78,14 +80,14 @@ def show_slip(entry, stamped):
             elif status == 'cancelled':
                 st.caption(tr('没有选择要退的订单。'))
             return
-        note = tr(OPEN[kind] if status == 'open' else DONE[kind] if status == 'done' else (entry['result'] or {}).get('reason') or '没有办理。')
+        note = tr(OPEN[way] if status == 'open' else DONE[way] if status == 'done' else (entry['result'] or {}).get('reason') or '没有办理。')
         draw(cards.slip(entry, known.get(entry['order_id']), note, stamped == entry['request_id']))
         if status != 'open':
             return
         method = st.pills(tr('付款方式'), list(PAYMENT_METHODS), format_func=lambda v: tr(PAYMENT_METHODS[v]), key=key + '_method') if kind == 'payment' else None
         place = st.empty()
         with st.container(horizontal=True):
-            if st.button(tr(CONFIRM[kind]), key=key + '_confirm', type='primary', disabled=kind == 'payment' and not method, help=tr('先选择付款方式') if kind == 'payment' and not method else None):
+            if st.button(tr(CONFIRM[way]), key=key + '_confirm', type='primary', disabled=kind == 'payment' and not method, help=tr('先选择付款方式') if kind == 'payment' and not method else None):
                 decide(entry, 'confirm', place, **({'method': method} if method else {}))
             if st.button(tr('不办了'), key=key + '_cancel', type='tertiary'):
                 decide(entry, 'cancel', place)

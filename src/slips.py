@@ -8,7 +8,7 @@ from src import tools
 from src.backend.db import Order, Payment, Refund, Slip, Ticket
 from src.payment_methods import PAYMENT_METHODS
 
-KINDS = {'payment': '付款单', 'refund': '退款申请单', 'ticket': '人工工单', 'choose': '退款选单'}
+KINDS = {'payment': '付款单', 'refund': '退款单', 'ticket': '人工工单', 'choose': '退款选单'}
 
 
 def _begin(session):
@@ -20,6 +20,7 @@ def view(row):
     details = json.loads(row.details)
     return {'slip_id': row.slip_id, 'request_id': row.request_id, 'session_id': row.session_id, 'kind': row.kind, 'order_id': row.order_id, 'amount': format(tools.money(row.amount), '.2f') if row.amount is not None else None,
         'status': row.status, 'result': json.loads(row.result) if row.result else {}, 'reason': details.get('reason', ''), 'then': details.get('then', ''),
+        **({'route': details.get('route', 'review')} if row.kind == 'refund' else {}),
         **({'candidates': details['candidates']} if 'candidates' in details else {}), **({'methods': PAYMENT_METHODS} if row.kind == 'payment' and row.status == 'open' else {})}
 
 
@@ -57,22 +58,24 @@ def draft(user_id, session_id, request_id, kind, order_id=None, reason='', then=
         if kind == 'refund' and order_id is None:
             rows = [o for o in session.scalars(select(Order).where(Order.customer_id == user_id).order_by(Order.order_date.desc(), Order.order_id.desc()))]
             able = [(o.order_id, tools.refund_check(*_facts(session, user_id, o.order_id))) for o in rows]
+            routes = {o.order_id: tools.refund_route(o)[0] for o in rows}
             able = [(oid, amount) for oid, (ok, _, amount) in able if ok]
             if not able:
                 raise ValueError('目前没有可以申请退款的订单')
             if len(able) > 1:
-                return view(_add(session, user_id, session_id, request_id, 'choose', None, None, reason, then, candidates=[{'order_id': oid, 'amount': format(amount, '.2f')} for oid, amount in able]))
+                return view(_add(session, user_id, session_id, request_id, 'choose', None, None, reason, then, candidates=[{'order_id': oid, 'amount': format(amount, '.2f'), 'route': routes[oid]} for oid, amount in able]))
             order_id = able[0][0]
-        order, payment, refund = _facts(session, user_id, order_id)
+        (order, payment, refund), details = _facts(session, user_id, order_id), {}
         if kind == 'refund':
             able, why, amount = tools.refund_check(order, payment, refund)
+            details = {'route': tools.refund_route(order)[0]}
         elif kind == 'payment':
             (able, why), amount = tools.payment_check(order, payment), payment and payment.amount
         else:
             raise ValueError('没有这种单子')
         if not able:
             raise ValueError(why)
-        return view(_add(session, user_id, session_id, request_id, kind, order_id, float(amount), reason, then))
+        return view(_add(session, user_id, session_id, request_id, kind, order_id, float(amount), reason, then, **details))
 
 
 def _execute(session, row, method):
@@ -82,13 +85,16 @@ def _execute(session, row, method):
         session.merge(Ticket(ticket_id=ticket_id, reason=json.loads(row.details)['reason'][:300], context=row.session_id, status='pending'))
         result = {'success': True, 'ticket_id': ticket_id[:8]}
     else:
-        _, payment, _ = _facts(session, row.user_id, row.order_id)
+        order, payment, _ = _facts(session, row.user_id, row.order_id)
+        details = json.loads(row.details)
         if not payment or tools.money(payment.amount) != tools.money(row.amount):
             result = {'success': False, 'reason': '订单金额已变化，请重新发起'}
+        elif row.kind == 'refund' and details.get('route', 'review') != tools.refund_route(order)[0]:
+            result = {'success': False, 'reason': '退款方式已变化，请重新发起'}  # 比如单子放到了期限之后，不能按票面上写的办
         elif row.kind == 'payment':
             result = tools.pay(session, row.user_id, row.order_id, method)
         else:
-            result = tools.request_refund(session, row.user_id, row.order_id, json.loads(row.details)['reason'])
+            result = tools.request_refund(session, row.user_id, row.order_id, details['reason'])
     row.status, row.result = 'done' if result.pop('success') else 'rejected', json.dumps(result, ensure_ascii=False)
 
 
@@ -107,11 +113,11 @@ def decide(user_id, session_id, slip_id, decision, order_ids=None, method=None):
             row.status = 'cancelled'
         elif row.kind == 'choose':
             details = json.loads(row.details)
-            chosen, allowed = list(dict.fromkeys(order_ids or [])), {c['order_id']: c['amount'] for c in details['candidates']}
+            chosen, allowed = list(dict.fromkeys(order_ids or [])), {c['order_id']: c for c in details['candidates']}
             if not chosen or not set(chosen) <= set(allowed):
                 raise ValueError('请至少选择一笔列表里的订单')
             for order_id in chosen:
-                _execute(session, _add(session, user_id, session_id, row.request_id, 'refund', order_id, float(allowed[order_id]), details['reason'], details['then']), None)
+                _execute(session, _add(session, user_id, session_id, row.request_id, 'refund', order_id, float(allowed[order_id]['amount']), details['reason'], details['then'], route=allowed[order_id].get('route', 'review')), None)
             row.status, row.result = 'done', json.dumps({'order_ids': chosen})
         else:
             if row.kind == 'payment' and method not in PAYMENT_METHODS:

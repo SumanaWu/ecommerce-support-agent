@@ -1,5 +1,6 @@
 """订单、付款与退款的业务读写。归属、金额和资格都以数据库为准；每个函数都要求指明是哪位客户。"""
 import logging
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import select, update
@@ -7,12 +8,13 @@ from sqlalchemy.exc import OperationalError
 
 from src.backend.db import Order, Payment, Refund, get_engine, get_session_factory, init_db
 from src.backend.seed import seed as _seed_data
+from src.returns import need
 
 logger = logging.getLogger('support_agent.tools')
 ORDER = {'placed': '已下单，尚未发货', 'shipped': '已发货，运输中', 'delivered': '已签收', 'cancelled': '已取消'}
 PAYMENT = {'pending': '待付款', 'paid': '已付款', 'refunded': '已退款'}
-REFUND = {'none': '无申请', 'requested': '申请已记录', 'approved': '已批准', 'completed': '已完成'}
-RETURN_DAYS = 7  # 无理由退货的期限，和资料库的 POL-101 一致；只用来说明，不是能否提交的条件
+REFUND = {'none': '无申请', 'requested': '已记录，等审核回复', 'approved': '已批准', 'completed': '已完成'}
+RETURN_DAYS = 7  # 无理由退货的期限，和资料库的 POL-101 一致：签收次日算第一天，期内直接退款
 NOT_YOURS = '订单不存在或无权访问'
 
 _engine = get_engine()
@@ -76,6 +78,17 @@ def refund_check(order, payment, refund):
     return False, reason, Decimal(0)
 
 
+def refund_route(order):
+    """这笔退款怎么走：direct 点按钮就退好；review 只记录申请、等审核回复，同时说明为什么。"""
+    if not order.delivered_date:
+        return 'review', '还没发货，要先核实仓库能不能拦下'
+    days = (date.today() - order.delivered_date).days
+    if days > RETURN_DAYS:
+        return 'review', f'签收已经 {days} 天，超过了{RETURN_DAYS}日'
+    wait = need(order.sku)
+    return ('review', wait) if wait else ('direct', '')
+
+
 def payment_check(order, payment):
     if not payment:
         return False, '未找到支付记录'
@@ -92,15 +105,16 @@ def orders(user_id):
         result = []
         for order, payment, refund in rows:
             able, reason, amount = refund_check(order, payment, refund)
+            route, wait = refund_route(order) if able else ('', '')
             result.append({'order_id': order.order_id, 'sku': order.sku, 'item': order.item, 'order_status': order.status, 'amount': format(money(order.amount), '.2f'),
                 **{k: day and day.isoformat() for k, day in (('order_date', order.order_date), ('shipped_date', order.shipped_date), ('delivered_date', order.delivered_date))},
                 'payment_status': payment.status if payment else None, 'method': payment.method if payment and payment.status != 'pending' else None,
-                'refund_status': refund.status if refund else 'none', 'refund_reason': refund.reason if refund else None, 'refundable': able, 'refundable_amount': format(amount, '.2f'), 'refund_note': reason})
+                'refund_status': refund.status if refund else 'none', 'refund_reason': refund.reason if refund else None, 'refundable': able, 'refundable_amount': format(amount, '.2f'), 'refund_note': reason, 'refund_route': route, 'refund_wait': wait})
         return result
 
 
 def request_refund(s, user_id, order_id, reason):
-    """在调用方的事务里登记退款申请；条件不再满足时返回原因。"""
+    """在调用方的事务里退款：能直接退的当场退好，其余只记录申请。条件不再满足时返回原因。"""
     order = owned_order(s, order_id, user_id)
     if not order:
         return {'success': False, 'reason': NOT_YOURS}
@@ -108,12 +122,16 @@ def request_refund(s, user_id, order_id, reason):
     able, why, _ = refund_check(order, payment, refund)
     if not able:
         return {'success': False, 'reason': why}
+    route, _ = refund_route(order)
+    status = 'completed' if route == 'direct' else 'requested'
     if refund:
-        changed = s.execute(update(Refund).where(Refund.order_id == order_id, Refund.status == 'none').values(status='requested', reason=reason[:300]))
+        changed = s.execute(update(Refund).where(Refund.order_id == order_id, Refund.status == 'none').values(status=status, reason=reason[:300]))
         if changed.rowcount != 1:
             return {'success': False, 'reason': '已有退款申请，正在处理中'}
     else:
-        s.add(Refund(order_id=order_id, status='requested', reason=reason[:300]))
+        s.add(Refund(order_id=order_id, status=status, reason=reason[:300]))
+    if route == 'direct':
+        payment.status = 'refunded'
     return {'success': True}
 
 

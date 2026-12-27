@@ -33,6 +33,7 @@ SAID = ('chat', 'follow')
 GREETING_KEPT, GREETING_RETRY = timedelta(minutes=30), timedelta(minutes=1)  # 情况没变时问候用多久；没写成时隔多久再试
 MEMORY_WAIT = .5  # 回复已经写好时，最多再等记忆 Agent 这么久
 STATES = {'open': '客户还没点按钮，没有办理', 'done': '客户点了确认，已办理', 'cancelled': '没有办理，已取消', 'rejected': '没有办成'}
+REFUNDED = {'direct': '客户点了确认，已经直接退款，到账时间看付款渠道', 'review': '客户点了确认，申请已记录，等审核回复，还没有退款'}
 
 
 class ConflictError(ValueError):
@@ -41,8 +42,10 @@ class ConflictError(ValueError):
 
 def outcome(slip):
     """一张单子后来怎样了，写给模型看。编号客户在小票上看得到，问起来要答得出。"""
-    result = slip['result']
-    return slips.KINDS[slip['kind']] + (f" 订单 {slip['order_id']}" if slip['order_id'] else '') + '：' + STATES[slip['status']] + (f"，编号 {result['ticket_id']}" if result.get('ticket_id') else '') + (f"，{result['reason']}" if result.get('reason') else '')
+    result, state = slip['result'], STATES[slip['status']]
+    if (slip['kind'], slip['status']) == ('refund', 'done'):
+        state = REFUNDED[slip['route']]
+    return slips.KINDS[slip['kind']] + (f" 订单 {slip['order_id']}" if slip['order_id'] else '') + '：' + state + (f"，编号 {result['ticket_id']}" if result.get('ticket_id') else '') + (f"，{result['reason']}" if result.get('reason') else '')
 
 
 class SupportService:

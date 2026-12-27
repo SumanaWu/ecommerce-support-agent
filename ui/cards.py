@@ -8,7 +8,7 @@ from ui.i18n import english
 STAGES = [('placed', '已下单'), ('shipped', '运输中'), ('delivered', '已签收')]
 LABELS = ORDER | PAYMENT
 STAMPS = {'done': '已登记', 'cancelled': '已取消', 'rejected': '未办理'}
-TITLES = {'payment': '付款单', 'refund': '退款申请单', 'ticket': '人工工单'}
+TITLES = {'payment': '付款单', 'refund': '退款单', 'ticket': '人工工单'}
 TONES = {'payment': 'blue', 'refund': 'orange', 'ticket': 'yellow', 'shipped': 'blue', 'delivered': 'green', 'cancelled': 'rose'}
 
 
@@ -93,7 +93,7 @@ def orders(rows, fresh=False):
 
 
 def slip(entry, order=None, note='', fresh=False):
-    """付款单、退款申请单或工单的票面；按钮由页面放在票面下方。note 是已翻译的说明。"""
+    """付款单、退款单或工单的票面；按钮由页面放在票面下方。note 是已翻译的说明。"""
     kind, status, number = entry['kind'], entry['status'], entry['order_id'] or (entry['result'] or {}).get('ticket_id')
     head = tag('div', tag('h4', say(TITLES[kind])), number and tag('div', tag('small', say('订单' if entry['order_id'] else '编号')), tag('div', esc(number), cls='slip-no')), cls='slip-head')
     goods = tag('div', picture(order, 34), tag('span', esc(names(order)[0])), cls='slip-goods') if order else ''
@@ -104,5 +104,5 @@ def slip(entry, order=None, note='', fresh=False):
     face = tag('div', head, goods, about, total, paid_by, note and tag('div', esc(note), cls='slip-state'), cls='slip tone-' + TONES[kind], data_order=entry['order_id'] or '', data_kind=kind, data_status=status)
     if status == 'open':
         return face
-    mark = '已付款' if (kind, status) == ('payment', 'done') else STAMPS[status]
+    mark = STAMPS[status] if status != 'done' else '已付款' if kind == 'payment' else '已退款' if entry.get('route') == 'direct' else '已登记'
     return face + tag('div', say(mark), tag('small', esc(number or '')), cls='stamp' + ('' if status == 'done' else ' off') + (' drop' if fresh else ''))

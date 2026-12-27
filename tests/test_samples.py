@@ -82,4 +82,13 @@ def test_habits_are_counted_from_orders_with_recent_ones_first():
 def test_the_return_period_matches_the_rulebook():
     from pathlib import Path
     rule = (Path(__file__).parents[1] / 'knowledge/policies/POL-101.md').read_text()
-    assert tools.RETURN_DAYS == 7 and '签收后七日内' in rule
+    assert tools.RETURN_DAYS == 7 and '签收后七日内' in rule and '直接退款' in rule
+
+
+def test_product_pages_and_the_program_agree_on_return_needs():
+    from pathlib import Path
+    from src import returns
+    needs = returns._needs()
+    pages = {p.stem: p.read_text() for p in (Path(__file__).parents[1] / 'knowledge/products').glob('SKU-*.md')}
+    assert set(pages) == set(needs) and any(needs.values())
+    assert all((f'退货要求：{need}' in pages[sku]) if need else '退货要求' not in pages[sku] for sku, need in needs.items())

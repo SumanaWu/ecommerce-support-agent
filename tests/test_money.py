@@ -1,5 +1,6 @@
 """钱和归属：只有本人点了单子上的按钮，业务数据才会变，而且只变一次。"""
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import func, select, update
@@ -27,9 +28,44 @@ def test_drafting_changes_nothing_and_replays_the_same_slip():
     assert order(1001)['refundable'] and order(1001)['refund_status'] == 'none'
 
 
-def test_confirming_a_refund_only_records_a_request():
+def signed(order_id, days, **values):
+    change(Order, order_id, status='delivered', delivered_date=date.today() - timedelta(days=days), **values)
+
+
+def test_inside_seven_days_the_click_refunds_at_once():
+    slip = draft('refund', 1006, reason='音质一般')
+    assert slip['route'] == 'direct' and order(1006)['payment_status'] == 'paid', '点之前什么都没变'
+    for _ in range(2):
+        assert slips.decide(ME, HERE, slip['slip_id'], 'confirm')['status'] == 'done'
+    assert (order(1006)['refund_status'], order(1006)['payment_status'], order(1006)['refundable']) == ('completed', 'refunded', False)
+
+
+@pytest.mark.parametrize('days,sku,route,why', [(0, 'SKU-026', 'direct', ''), (7, 'SKU-026', 'direct', ''), (8, 'SKU-026', 'review', '超过了7日'),
+    (3, 'SKU-001', 'review', '卫生封签'), (3, 'SKU-891', 'review', '拆封'), (3, 'SKU-没有', 'review', '退货要求')])
+def test_the_date_and_the_product_decide_how_a_refund_goes(days, sku, route, why):
+    signed(1006, days, sku=sku)
+    row = order(1006)
+    assert row['refundable'] and row['refund_route'] == route and why in row['refund_wait']
+    slips.decide(ME, HERE, draft('refund', 1006)['slip_id'], 'confirm')
+    assert (order(1006)['refund_status'], order(1006)['payment_status']) == (('completed', 'refunded') if route == 'direct' else ('requested', 'paid'))
+
+
+def test_an_order_not_yet_shipped_waits_for_the_warehouse():
+    change(Payment, 1003, status='paid')
+    assert order(1003)['refund_route'] == 'review' and '仓库' in order(1003)['refund_wait']
+
+
+def test_a_slip_left_past_the_deadline_is_not_refunded_as_printed():
+    signed(1006, 7)
+    slip = draft('refund', 1006)
+    signed(1006, 8)
+    late = slips.decide(ME, HERE, slip['slip_id'], 'confirm')
+    assert late['status'] == 'rejected' and '退款方式已变化' in late['result']['reason'] and order(1006)['refund_status'] == 'none'
+
+
+def test_past_the_deadline_the_click_only_records_a_request():
     done = slips.decide(ME, HERE, draft('refund', 1001)['slip_id'], 'confirm')
-    assert done['status'] == 'done'
+    assert done['status'] == 'done' and done['route'] == 'review'
     assert (order(1001)['refund_status'], order(1001)['payment_status'], order(1001)['refundable']) == ('requested', 'paid', False)
 
 
@@ -116,8 +152,10 @@ def test_choosing_orders_refunds_only_the_ticked_ones():
         with pytest.raises(ValueError):
             slips.decide(ME, HERE, menu['slip_id'], 'confirm', order_ids=bad)
     assert slips.decide(ME, HERE, menu['slip_id'], 'confirm', order_ids=[1006, 1006])['status'] == 'done'
-    assert not order(1006)['refundable'] and order(1001)['refundable']
-    assert [(s['order_id'], s['status']) for s in slips.listed(ME, HERE) if s['kind'] == 'refund'] == [(1006, 'done')]
+    assert order(1006)['refund_status'] == 'completed' and order(1001)['refundable']
+    slips.decide(ME, HERE, draft('refund', request='again')['slip_id'], 'confirm')
+    assert order(1001)['refund_status'] == 'requested'
+    assert [(s['order_id'], s['status']) for s in slips.listed(ME, HERE) if s['kind'] == 'refund'] == [(1006, 'done'), (1001, 'done')]
 
 
 def test_choice_disappears_when_there_is_nothing_to_choose():

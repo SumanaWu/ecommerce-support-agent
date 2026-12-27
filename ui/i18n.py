@@ -66,7 +66,7 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 习惯转为长期|Habit becomes long-term
 {0} 天内说到同一个意思|The same meaning within {0} days
 无理由退货期|No-reason return period
-签收后算起；过期仍可申请，但要等审核|Counted from delivery; later requests are possible but need review
+签收次日算第一天；期内直接退款，过期的先记录、等审核|Day one is the day after delivery; refunded at once within it, recorded for review after it
 可选环节|Optional parts
 在 .env 的 SUPPORT_DISABLE 里关闭，重启后生效|Turn off with SUPPORT_DISABLE in .env, then restart
 请专家|Experts
@@ -168,7 +168,7 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 样例数据的格式更新了。请停止应用，删除数据目录里的 business.sqlite，再重新启动。|The sample data format has changed. Stop the app, delete business.sqlite in the data folder and start again.
 订单已取消|This order was cancelled
 付款单|Payment slip
-退款申请单|Refund request
+退款单|Refund slip
 应付金额|Amount due
 退款金额|Refund amount
 已付款|Paid
@@ -177,9 +177,11 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 未办理|Not done
 确认付款|Confirm payment
 确认退款|Confirm refund
+提交申请|Submit request
 先选择付款方式|Choose a payment method first
 付款已记录在本地订单。|The payment is recorded on the local order.
-申请已登记，尚不代表到账。|The request is recorded. The money has not arrived yet.
+已直接退款，不用等审核。只改了本地订单，没有真实转账。|Refunded at once, no review needed. Only the local order changed; no real money moved.
+已帮你记录，等待审核回复。现在还没有退款。|Your request is recorded and waiting for a review reply. Nothing has been refunded yet.
 参考资料|References
 回答时查过|Looked up
 网页|Web
@@ -278,18 +280,22 @@ Switch to English|切换到中文
 登记工单|Record the ticket
 不办了|Never mind
 还没有付款，请核对后确认。|Not paid yet. Check the details, then confirm.
-还没有提交申请，请核对后确认。|Not submitted yet. Check the details, then confirm.
+符合七日无理由退货，确认后直接退款，不用等审核。|Within the seven-day no-reason return. Confirm and it is refunded at once, with no review.
+这笔要先审核。确认后帮你记录申请，再等回复。|This one needs a review. Confirm to record the request, then wait for a reply.
 点一下才会登记。只记录在本地，没有真人实时接单。|Nothing is recorded until you click. It stays local; no one is on call.
 已登记在本地，没有真人实时接单。|Recorded locally; no one is on call.
 没有办理。|This was not processed.
 已换成后面的新单子|Replaced by a newer slip below
 按你的意思撤掉了|Withdrawn as you asked
 订单金额已变化，请重新发起|The order amount changed. Please start again
+退款方式已变化，请重新发起|How this refund is handled has changed. Please start again
 要退哪几笔？|Which orders do you want refunded?
 申请退款|Request refund
 先不退了|Not now
 没有选择要退的订单。|No orders were chosen for a refund.
-已选 {0} 笔，合计 {1}。点按钮后才会提交申请。|{0} selected, {1} in total. Nothing is submitted until you click.
+已选 {0} 笔，合计 {1}。点按钮后才会办理。|{0} selected, {1} in total. Nothing happens until you click.
+直接退款|refunded at once
+要审核|needs review
 选好后再提交，不选就什么都不会发生。|Pick the orders first. Nothing happens until you submit.
 已记住：{0}，{1}|Remembered: {0}, {1}
 你说过 {2} 次，已转为长期记忆：{0}，{1}|Mentioned {2} times, now a long-term memory: {0}, {1}
@@ -341,7 +347,7 @@ Switch to English|切换到中文
 已发货，运输中|Shipped, in transit
 待付款|Awaiting payment
 已退款|Refunded
-申请已记录|Request recorded
+已记录，等审核回复|Recorded, awaiting review
 已批准|Approved
 已完成|Completed
 银行卡 / Card|Card

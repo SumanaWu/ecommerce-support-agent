@@ -234,6 +234,7 @@ def test_facts_say_who_is_inside_the_return_period(svc, team):
     lines = {line[:4]: line for line in team.prompts('lead')[0].splitlines() if '｜' in line}
     assert '还在7日无理由退货期' in lines['1006'] and '已经超过7日' in lines['1001'] and '还没签收' in lines['1002']
     assert '退货期内的只有：1006）' in team.prompts('lead')[0], '哪些还在期内由程序列好'
+    assert '能直接退款的只有：1006，' in team.prompts('lead')[0] and '办理后直接退款' in lines['1006'] and '等审核回复' in lines['1001'], '怎么退由程序写明'
     assert '屏幕上没有等客户点按钮的单子' in team.prompts('lead')[0]
 
 
