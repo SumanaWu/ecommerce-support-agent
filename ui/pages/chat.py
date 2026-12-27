@@ -128,7 +128,9 @@ def show_process(turn, key):
             draw(tag('ol', rows, cls='steps'))
             st.caption(tr('条形的左端是开始的时刻，重叠的部分在同时进行；会话标题在回复之后才做，不算在总耗时里。') + '\n\n' + tr('输入 {0} token（其中 {1} 来自缓存），输出 {2} token。', totals['input_tokens'], totals['cached_tokens'], totals['output_tokens']))
         if st.toggle(tr('开发者视图'), key='raw_' + key):
-            st.json(steps, expanded=1)
+            if turn['status'] == 'completed' and not steps:
+                st.caption(tr('这一轮没有调用工具：订单和相关资料在回答前已经读好，主管直接作答，所以 steps 是空的。'))
+            st.json({**turn, 'spans': spans}, expanded=1)
 
 
 def show_memory(notes):
@@ -165,6 +167,8 @@ def show_turn(turn, newest, stamped):
                         act(lambda: progress.follow(lambda listener: svc.retry(user_id, session_id, turn['request_id'], speaking(), listener), place))
                     if turn.get('retryable') and st.button(tr('放弃'), key='abandon_' + key, type='tertiary'):
                         act(lambda: svc.abandon(user_id, session_id, turn['request_id']))
+            if turn['status'] == 'failed':
+                show_process(turn, key)
             return
         anchor = 'ref-' + turn['request_id'][:12]
         text, groups = cited(turn['reply'], turn.get('sources') or [], anchor)

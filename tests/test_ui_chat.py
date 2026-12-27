@@ -1,4 +1,6 @@
 """对话页：小票与按钮、等待时继续聊、重试与放弃、处理过程、中英文。"""
+import json
+
 import pytest
 
 from src.errors import ServiceError
@@ -12,6 +14,23 @@ CASE = 'case_1'
 @pytest.fixture
 def app(svc, monkeypatch):
     return open_app(service=svc, monkeypatch=monkeypatch)
+
+
+def unfold(app, svc):
+    """展开最新一条回复的处理过程。"""
+    app.session_state[f"process_{ME}_{CASE}_{svc.snapshot(ME, CASE)['turns'][-1]['request_id']}"] = True
+    app.run()
+
+
+def raw(app):
+    """打开最新一条回复的开发者视图，返回里面的记录。"""
+    [t for t in app.toggle if t.label == '开发者视图'][-1].set_value(True).run()
+    assert not app.exception, app.exception
+    return json.loads(app.json[-1].value)
+
+
+def captions(app):
+    return '\n'.join(c.value for c in app.caption)
 
 
 def test_refund_slip_is_confirmed_by_button_and_chat_stays_open(app, team):
@@ -90,12 +109,25 @@ def test_many_orders_become_one_list_and_suggestions_can_be_sent(app, team):
 def test_process_shows_who_did_what_and_hides_raw_data(app, team, svc):
     team.says('lead', call('search_library', queries=['退货期限']), '查不到资料。')
     say(app, '几天能退')
-    app.session_state[f"process_{ME}_{CASE}_{svc.snapshot(ME, CASE)['turns'][-1]['request_id']}"] = True
-    app.run()
+    unfold(app, svc)
     text = shown(app)
     assert not app.exception and 'class="did"' in text and '退货期限' in text and 'class="steps"' in text and not app.json
-    next(t for t in app.toggle if t.label == '开发者视图').set_value(True).run()
-    assert app.json
+    record = raw(app)
+    assert record['steps'][0]['input'] == {'queries': ['退货期限']} and '没有调用工具' not in captions(app)
+
+
+def test_developer_view_is_never_blank(app, team, svc):
+    """没用工具就答完、或没答成的回复，也要看得到完整记录。"""
+    team.says('lead', '在路上。', ServiceError('模型服务繁忙，请稍后重试。', 'MODEL_BUSY'))
+    say(app, '1002 到哪了')
+    unfold(app, svc)
+    record = raw(app)
+    assert record['steps'] == [] and record['reply'] == '在路上。' and 'lead' in {s['agent'] for s in record['spans']}
+    assert '没有调用工具' in captions(app)
+    say(app, '1003 呢')
+    unfold(app, svc)
+    record = raw(app)
+    assert record['status'] == 'failed' and record['reason_code'] == 'MODEL_BUSY' and any(s['error'] for s in record['spans'])
 
 
 def test_thinking_chain_stays_above_the_reply(app, team):

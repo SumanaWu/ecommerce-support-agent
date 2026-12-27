@@ -192,6 +192,7 @@ token|tokens
 输入 {0} token（其中 {1} 来自缓存），输出 {2} token。|{0} input tokens ({1} from cache), {2} output tokens.
 传送带上的包裹|Parcels on a conveyor belt
 开发者视图|Developer view
+这一轮没有调用工具：订单和相关资料在回答前已经读好，主管直接作答，所以 steps 是空的。|No tools were called this time: the orders and related material were read beforehand and the lead answered directly, so steps is empty.
 条形的左端是开始的时刻，重叠的部分在同时进行；会话标题在回复之后才做，不算在总耗时里。|Each bar starts when that step began; overlapping bars ran at the same time. The chat title is written after the reply and is not part of the total.
 资料库还是空的|The library is empty
 先停止应用，再运行下面的命令导入资料，完成后重新启动。|Stop the app, run the command below to import documents, then start it again.
