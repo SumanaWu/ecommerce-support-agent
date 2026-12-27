@@ -20,7 +20,7 @@ SKIP = {'Language / 界面语言', '中文', '、', '服务台与包裹'}
 
 def interface_strings():
     for path in [ROOT / 'app.py', *(ROOT / 'ui').rglob('*.py')]:
-        if path.name in {'i18n.py', 'art.py'}:
+        if path.name in {'i18n.py', 'art.py', 'belt.py'}:
             continue
         tree = ast.parse(path.read_text(encoding='utf-8'))
         documented = [n for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef))]

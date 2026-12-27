@@ -7,7 +7,8 @@ from qdrant_client import QdrantClient
 
 os.environ['SUPPORT_DATA_DIR'] = tempfile.mkdtemp()  # 导入时就会建库，先指到临时目录，不碰真实数据
 
-from src import telemetry, tools
+from src import events, telemetry, tools, weather
+from src.agents import greeter
 from src.backend.db import get_engine, get_session_factory
 from src.backend.seed import ORDERS, seed
 from src.knowledge import KnowledgeStore
@@ -30,6 +31,9 @@ def team(monkeypatch):
     team = Team()
     for module in ('runner', 'memory_agent', 'title', 'clerk'):
         monkeypatch.setattr(f'src.agents.{module}.get_llm', lambda: Model(team))
+    monkeypatch.setattr(greeter, 'get_llm', lambda temperature: Model(team))
+    monkeypatch.setattr(weather, 'look', lambda city, clock: {})
+    monkeypatch.setattr(events, 'news', lambda city, clock, store: [])
     return team
 
 
@@ -82,7 +86,7 @@ def shelf(tmp_path):
         documents.append({'id': f'POL-{n:03d}', 'file': f'p{n}.md', 'title': title, 'kind': 'policy', 'category': title, 'version': '1'})
     for n, (name, alias) in enumerate(GOODS.items(), 1):
         (folder / f's{n}.md').write_text(f'# {name}\n\n## 规格\n\n{name}承重{n}0千克。')
-        products.append({'id': f'P{n}', 'name': name, 'model': f'M{n}', 'aliases': [alias]})
+        products.append({'id': f'P{n}', 'name': name, 'name_en': f'Item {n}', 'brand': '样品', 'brand_en': 'Sample', 'price': n * 10, 'category': name, 'model': f'M{n}', 'aliases': [alias]})
         documents.append({'id': f'SKU-{n:03d}', 'file': f's{n}.md', 'title': name, 'kind': 'product', 'category': name, 'version': '1', 'product_id': f'P{n}'})
     needs = [{'category': '升降桌', 'text': '久坐腰酸，想站着办公时。'}, {'category': '键盘', 'text': '打字多，想要手感好一点时。'}]
     (folder / 'manifest.json').write_text(json.dumps({'products': products, 'shelves': needs, 'documents': documents}))

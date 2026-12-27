@@ -4,6 +4,7 @@ import pytest
 from src.errors import ServiceError
 from tests.helpers import ME, button, language, open_app, order, press, say, shown, slips
 from tests.team import call, slip
+from ui.home import questions
 
 CASE = 'case_1'
 
@@ -58,17 +59,13 @@ def test_work_after_the_button_shows_up_as_a_reply(app, team):
     assert '付好了，可以退。' in shown(app) and len(app.chat_message) == 3 and len(app.text) == 1
 
 
-def test_welcome_questions_follow_this_customers_orders(app, team, svc, monkeypatch):
-    questions = [b.label for b in app.button if (b.key or '').startswith('start_')]
-    assert any('1003' in q for q in questions)
-    team.says('lead', '在路上。\n<orders>1002</orders>')
-    press(app, next(q for q in questions if '1002' in q))
-    assert 'data-order="1002"' in shown(app) and not [b for b in app.button if (b.key or '').startswith('start_')]
-    app.sidebar.selectbox[0].set_value('customer_b').run()
-    assert any('1008' in b.label for b in app.button) and not any('1003' in b.label for b in app.button)
+def test_home_questions_follow_this_customers_orders(svc, monkeypatch):
+    asked = lambda user: {q['ask'] for n in range(40) for q in questions(svc, svc.orders(user), f'case_{n}')}
+    mine, other = asked(ME), asked('customer_b')
+    assert len(mine) == 12 and any('1003' in q for q in mine) and any('1002' in q for q in mine), '每个方向两句，换会话会换'
+    assert any('1008' in q for q in other) and not any('1003' in q for q in other)
     monkeypatch.setattr(svc, 'catalog', lambda: ['割草机'])
-    app.run()
-    assert any('割草机' in b.label for b in app.button), '示例来自资料，不写死品类'
+    assert any('割草机' in q for q in asked('newcomer')), '示例来自资料，不写死品类'
 
 
 def test_failed_message_can_be_retried_or_abandoned(app, team):

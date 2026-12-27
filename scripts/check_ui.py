@@ -10,18 +10,23 @@ os.chdir(root)
 
 
 def main():
-    from src.agents import clerk, memory_agent, runner, title
+    from src import events, weather
+    from src.agents import clerk, greeter, memory_agent, runner, title
+    from ui import home
     from tests.helpers import button, language, open_app, press, say, shown, slips
     from tests.team import Model, Team, slip
     team = Team()
     runner.get_llm = memory_agent.get_llm = title.get_llm = clerk.get_llm = lambda: Model(team)
+    greeter.get_llm, weather.look, events.news = lambda temperature: Model(team), lambda city, clock: {}, lambda city, clock, store: []
+    first_page = {}
+    home.home = lambda data, *rest: first_page.update(data)
     app = open_app()
 
     def check(step, passed):
         assert passed, f'没通过：{step}'
         print('通过：' + step)
 
-    check('首页示例', any((b.key or '').startswith('start_') for b in app.button))
+    check('首页示例', len(first_page['rows']) == 6 and 'class="belt"' in first_page['belt'])
     team.says('lead', '在路上。\n<orders>1002</orders>')
     check('物流运单', 'data-order="1002"' in shown(say(app, '1002 到哪了')))
     team.says('lead', ('勾一下要退的。', slip('refund')))

@@ -95,4 +95,4 @@ def test_a_turn_can_be_watched_while_it_runs(page):
 def test_switched_off_parts_are_marked(page, monkeypatch):
     monkeypatch.setenv('SUPPORT_DISABLE', 'web')
     page.app.run()
-    assert dict(page.data['live']['limits'][-1]['switches']) == {'请专家': True, '记忆': True, '联网': False, '画像': True}
+    assert dict(page.data['live']['limits'][-1]['switches']) == {'请专家': True, '记忆': True, '联网': False, '画像': True, '首页问候': True}

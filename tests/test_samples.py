@@ -6,7 +6,7 @@ import pytest
 from src import tools
 from src.backend.db import get_engine, get_session_factory
 from src.backend.seed import CUSTOMERS, ORDERS, seed
-from src.customers import TRAITS, CustomerStore, habits
+from src.customers import NAMED, TRAITS, CustomerStore, habits
 
 
 @pytest.fixture
@@ -60,7 +60,7 @@ def test_a_long_list_folds_and_cancelled_orders_stop_asking_for_payment(shop):
 def test_profiles_live_in_their_own_store(tmp_path):
     store = CustomerStore(tmp_path)
     assert store.ids() == sorted({o['customer_id'] for o in ORDERS}) and store.profile('nobody') == {}
-    assert all(set(store.profile(u)) == {'name', *TRAITS} for u in store.ids()) and all(15 < store.profile(u)['age'] < 100 for u in store.ids())
+    assert all(set(store.profile(u)) == {*NAMED, *TRAITS} for u in store.ids()) and all(15 < store.profile(u)['age'] < 100 for u in store.ids())
     with store.connect() as db:
         db.execute("UPDATE customers SET region='南京' WHERE user_id='customer_a'")
     assert CustomerStore(tmp_path).profile('customer_a')['region'] == '南京', '重启不会覆盖改过的画像'
