@@ -55,7 +55,7 @@ def choose_orders(entry, key):
     """退款选单：只列能退的订单，勾好后一起申请。"""
     with st.container(key='pick_' + key):
         st.markdown('**' + tr('要退哪几笔？') + '**')
-        chosen, whole = [], entry['candidates']
+        whole = entry['candidates']
         ticked = lambda item: st.session_state.get(f"{key}_order_{item['order_id']}", False)
         if len(whole) > 2:
             with st.container(horizontal=True, key='all_' + key):
@@ -64,18 +64,23 @@ def choose_orders(entry, key):
                 st.button(tr('全不选' if none else '全选'), key=key + '_every', type='tertiary', on_click=check, args=(key, whole, set() if none else every))
                 if at_once and at_once != every:
                     st.button(tr('只选能直接退的'), key=key + '_quick', type='tertiary', on_click=check, args=(key, whole, at_once))
-        # 最近的在前；太多时先列几笔，其余点开再看，看完能收起。勾上的始终露着。
+        # 最近的在前；太多时先列几笔，其余点开再看，看完能收起。
         short, opened = len(whole) <= CHOICES_SHOWN + 1, st.session_state.get(key + '_all', False)
-        visible = whole if short or opened else [item for i, item in enumerate(whole) if i < CHOICES_SHOWN or ticked(item)]
+        visible, hidden = (whole, []) if short or opened else (whole[:CHOICES_SHOWN], whole[CHOICES_SHOWN:])
+        for item in hidden:  # 没画出来的开关，Streamlit 会丢掉它的勾选，这里接着存着
+            st.session_state[f"{key}_order_{item['order_id']}"] = ticked(item)
         for item in visible:
             oid, row = item['order_id'], known.get(item['order_id'], {})
             when = tr('{0} 签收', row['delivered_date']) if row.get('delivered_date') else tr('{0} 下单', row['order_date']) if row else ''
             way = tr({'cancel': '取消并退款', 'direct': '直接退款'}.get(item.get('route'), '要审核'))
-            if st.toggle(f"{oid}　{cards.names(row)[0]}　{cards.money(item['amount'])}　:gray[{when} · {way}]", key=f'{key}_order_{oid}'):
-                chosen.append(item)
-        if not short and (opened or len(visible) < len(whole)) and st.button(tr('收起来') if opened else tr('显示其余 {0} 笔', len(whole) - len(visible)), key=key + '_more', type='tertiary'):
-            st.session_state[key + '_all'] = not opened
-            st.rerun()
+            st.toggle(f"{oid}　{cards.names(row)[0]}　{cards.money(item['amount'])}　:gray[{when} · {way}]", key=f'{key}_order_{oid}')
+        if not short:
+            inside = sum(map(ticked, hidden))
+            more = tr('显示其余 {0} 笔（已勾 {1} 笔）', len(hidden), inside) if inside else tr('显示其余 {0} 笔', len(hidden))
+            if st.button(tr('收起来') if opened else more, key=key + '_more', type='tertiary'):
+                st.session_state[key + '_all'] = not opened
+                st.rerun()
+        chosen = [item for item in whole if ticked(item)]
         total = sum(float(i['amount']) for i in chosen)
         st.caption(tr('已选 {0} 笔，合计 {1}。点按钮后才会办理。', len(chosen), cards.money(total)) if chosen else tr('选好后再提交，不选就什么都不会发生。'))
         place = st.empty()

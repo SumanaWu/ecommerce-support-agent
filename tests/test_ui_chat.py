@@ -3,7 +3,8 @@ import json
 
 import pytest
 
-from src.backend.db import Payment
+from src.backend.db import Payment, get_session_factory
+from src.backend.seed import ORDERS, seed
 from src.errors import ServiceError
 from tests.helpers import ME, button, language, open_app, order, press, say, shown, slips
 from tests.team import call, slip
@@ -86,6 +87,22 @@ def test_the_picker_can_tick_everything_or_only_instant_refunds(app, team):
     assert order(1006)['refund_status'] == 'none'
     press(app, '申请退款')
     assert sorted(slips(app)) == [('refund', 1003, 'done'), ('refund', 1006, 'done')] and order(1003)['order_status'] == 'cancelled'
+
+
+def test_the_picker_closes_again_and_keeps_what_was_ticked(app, team, business):
+    with get_session_factory(business)() as session:
+        seed(session, ORDERS)
+    team.says('lead', ('勾一下。', slip('refund')))
+    say(app, '有几笔想退')
+    listed = len(app.toggle)
+    press(app, next(b.label for b in app.button if b.label.startswith('显示其余')))
+    total = len(app.toggle)
+    press(app, '全选')
+    press(app, '收起来')
+    assert len(app.toggle) == listed and button(app, f'显示其余 {total - listed} 笔（已勾 {total - listed} 笔）')
+    assert f'已选 {total} 笔' in captions(app), '收起来的仍然算数'
+    press(app, next(b.label for b in app.button if b.label.startswith('显示其余')))
+    assert all(t.value for t in app.toggle) and len(app.toggle) == total
 
 
 def test_past_chats_can_be_renamed(app, svc, team):
