@@ -91,6 +91,10 @@ def test_home_questions_follow_this_customers_orders(svc, monkeypatch):
     mine, other = asked(ME), asked('customer_b')
     assert len(mine) == 12 and any('1003' in q for q in mine) and any('1002' in q for q in mine), '每个方向两句，换会话会换'
     assert any('1008' in q for q in other) and not any('1003' in q for q in other)
+    paid = svc.orders(ME)
+    paid[1003]['payment_status'] = 'paid'
+    paid[1005]['payment_status'] = 'pending'  # 已取消又没付款的订单，不能请客户去付
+    assert paid[1005]['order_status'] == 'cancelled' and not any('帮我付' in q['ask'] for n in range(40) for q in questions(svc, paid, f'case_{n}'))
     monkeypatch.setattr(svc, 'catalog', lambda: ['割草机'])
     assert any('割草机' in q for q in asked('newcomer')), '示例来自资料，不写死品类'
 

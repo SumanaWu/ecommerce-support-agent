@@ -8,9 +8,10 @@ import httpx
 from src.errors import ServiceError
 
 
-def private(query, order_ids, name=''):
-    """带有客户自己的订单号、姓名、邮箱或长串号码时不发送。"""
-    return bool(name and name in query or {str(i) for i in order_ids} & set(re.findall(r'\d+', query)) or re.search(r'\S@\S|\d{8,}', query))
+def private(query, order_ids, names=()):
+    """带有客户自己的订单号、姓名、邮箱或长串号码时不发送。1080p 这类型号和规格里的数字不算订单号。"""
+    lowered, numbers = query.lower(), set(re.findall(r'(?<![A-Za-z0-9])(?<!\d\.)\d+(?![A-Za-z0-9]|\.\d)', query))
+    return bool(any(n and n.lower() in lowered for n in names) or {str(i) for i in order_ids} & numbers or re.search(r'\S@\S|\d{8,}', query))
 
 
 def search_web(query):

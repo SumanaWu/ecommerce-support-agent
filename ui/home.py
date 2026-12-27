@@ -25,7 +25,8 @@ TONES = {'weather': 'fog', 'festival': 'kraft', 'day_off': 'kraft', 'orders': 'k
 def questions(svc, known, session_id):
     """六个方向各一句可以直接点的问题，用这位客户的真实订单生成。每个方向备两句，换一次会话换一句。"""
     order = lambda match: next((i for i, o in known.items() if match(o)), None)
-    shipped, unpaid = order(lambda o: o['order_status'] == 'shipped'), order(lambda o: o['payment_status'] == 'pending')
+    shipped = order(lambda o: o['order_status'] == 'shipped')
+    unpaid = order(lambda o: o['payment_status'] == 'pending' and o['order_status'] != 'cancelled')
     received = order(lambda o: o['order_status'] == 'delivered' and o['payment_status'] == 'paid')
     catalog, owned = svc.catalog(), known[received]['product'].get('category') if received else None
     product = tr('我买的{0}怎么保养？', tr(owned)) if owned else tr('{0}有哪些使用限制？', tr(catalog[0])) if catalog else tr('有哪些商品可以看？')

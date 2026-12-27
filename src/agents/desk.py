@@ -131,7 +131,8 @@ def _browse(desk, args):
 
 
 def _web(desk, args):
-    if web.private(args.query, [o['order_id'] for o in tools.orders(desk.user_id)], get_customers(desk.root).profile(desk.user_id).get('name', '')):
+    person = get_customers(desk.root).profile(desk.user_id)
+    if web.private(args.query, [o['order_id'] for o in tools.orders(desk.user_id)], [person.get('name'), person.get('name_en')]):
         raise ValueError('搜索内容带有客户信息，没有发送。换成不带订单号和联系方式的问题。')
     return desk.show(web.search_web(args.query)) or '网上没有找到相关内容。'
 
@@ -148,7 +149,7 @@ def _draft(desk, args):
     for order_id in (args.order_ids if args.kind != 'ticket' else []) or [None]:
         try:
             slip = slips.draft(desk.user_id, desk.session_id, desk.request_id, args.kind, order_id, args.reason, args.then)
-            lines.append(f"已出{slips.KINDS[slip['kind']]} {slip['slip_id'][:6]}" + (f"，订单 {slip['order_id']}，金额 {slip['amount']}" if slip['order_id'] else '') + '，等客户点按钮，还没有办理。' + (WAYS[slip['route']] if slip['kind'] == 'refund' else ''))
+            lines.append(f"已出{slips.KINDS[slip['kind']]} {slip['slip_id'][:slips.MARK]}" + (f"，订单 {slip['order_id']}，金额 {slip['amount']}" if slip['order_id'] else '') + '，等客户点按钮，还没有办理。' + (WAYS[slip['route']] if slip['kind'] == 'refund' else ''))
         except ValueError as exc:
             failed += 1
             lines.append((f'订单 {order_id}' if order_id else '') + f'没有出单子：{exc}。')

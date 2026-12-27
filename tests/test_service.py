@@ -94,6 +94,14 @@ def test_work_left_for_afterwards_continues_once_the_slip_is_done(svc, team):
     assert [t['kind'] for t in svc.snapshot(ME, HERE)['turns']] == ['chat', 'follow'] and len(team.seen['lead']) == 2
 
 
+def test_work_left_on_the_first_slip_continues_after_the_last_click(svc, team):
+    team.says('lead', (slip('refund', 1001, then='说一下还剩几笔能退', message='两张单子。'), slip('refund', 1006)), '还剩这些。')
+    first, second = svc.chat(ME, HERE, '1001 和 1006 都退，退完说还剩几笔')['slips']
+    then, other = (first, second) if first['then'] else (second, first)
+    assert not svc.decide(ME, HERE, then['slip_id'], 'confirm', 'a')['reply']
+    assert svc.decide(ME, HERE, other['slip_id'], 'confirm', 'b')['reply'] == '还剩这些。'
+
+
 def test_nothing_continues_after_a_cancelled_slip(svc, team):
     team.says('lead', ('先付款。', slip('payment', 1003, then='再退款')))
     entry = svc.chat(ME, HERE, '付完再退')['slips'][0]

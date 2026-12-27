@@ -87,6 +87,12 @@ def test_past_the_deadline_the_click_only_records_a_request():
     assert (order(1001)['refund_status'], order(1001)['payment_status'], order(1001)['refundable']) == ('requested', 'paid', False)
 
 
+def test_withdrawing_needs_enough_of_the_number():
+    slip = draft('refund', 1001)
+    assert not slips.withdraw(ME, HERE, [slip['slip_id'][:2], ''])
+    assert slips.withdraw(ME, HERE, [slip['slip_id'][:6]])
+
+
 def test_payment_needs_a_listed_method_and_records_it():
     slip = draft('payment', 1003)
     for method in (None, 'bitcoin'):

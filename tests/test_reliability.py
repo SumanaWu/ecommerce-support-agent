@@ -112,7 +112,11 @@ def test_web_results_get_stable_numbers_and_one_retry(monkeypatch):
 
 def test_private_queries_are_recognised():
     assert all(web.private(q, [1002]) for q in ('1002到哪了', 'a@b.com', '电话13800001111'))
-    assert not web.private('2026年耳机怎么选，1000元以内', [1002], '陈嘉宁') and web.private('陈嘉宁适合什么耳机', [], '陈嘉宁')
+    assert not web.private('2026年耳机怎么选，1000元以内', [1002], ['陈嘉宁']) and web.private('陈嘉宁适合什么耳机', [], ['陈嘉宁'])
+    assert web.private('earbuds for Jianing Chen', [], ['陈嘉宁', 'jianing chen']), '英文姓名也算'
+    # 型号和规格里的数字不是订单号。
+    assert not any(web.private(q, [1080], []) for q in ('1080p摄像头怎么选', 'RTX1080 够用吗', '屏幕 2.1080 英寸'))
+    assert all(web.private(q, [1080], []) for q in ('1080号订单', 'where is order 1080.', '订单#1080'))
 
 
 def test_amounts_periods_and_dates_must_come_from_the_facts():

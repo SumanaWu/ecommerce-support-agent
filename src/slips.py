@@ -8,6 +8,7 @@ from src import tools
 from src.backend.db import Order, Payment, Refund, Slip, Ticket
 from src.payment_methods import PAYMENT_METHODS
 
+MARK = 6  # 告诉模型的单子编号就是这么长
 KINDS = {'payment': '付款单', 'refund': '退款单', 'ticket': '人工工单', 'choose': '退款选单'}
 
 
@@ -127,10 +128,10 @@ def decide(user_id, session_id, slip_id, decision, order_ids=None, method=None):
 
 
 def withdraw(user_id, session_id, marks):
-    """撤掉还没办理的单子；marks 是单子编号的前几位。返回撤掉的单子。"""
+    """撤掉还没办理的单子；marks 是单子编号的前几位，至少六位，短了会一次撤掉好几张。返回撤掉的单子。"""
     with tools._session() as session, session.begin():
         _begin(session)
-        rows = [r for r in session.scalars(select(Slip).where(Slip.user_id == user_id, Slip.session_id == session_id, Slip.status == 'open')) if any(m and r.slip_id.startswith(m) for m in marks)]
+        rows = [r for r in session.scalars(select(Slip).where(Slip.user_id == user_id, Slip.session_id == session_id, Slip.status == 'open')) if any(len(m) >= MARK and r.slip_id.startswith(m) for m in marks)]
         for row in rows:
             row.status, row.result = 'cancelled', json.dumps({'reason': '按你的意思撤掉了'}, ensure_ascii=False)
         return [view(r) for r in rows]

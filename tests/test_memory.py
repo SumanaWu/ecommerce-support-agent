@@ -4,6 +4,7 @@ import json
 import pytest
 
 from src.agents.memory_agent import extract
+from src.errors import ServiceError
 from src.preferences import ASKS, CHOICES, CUSTOM_CHARS, clean, instruction, merge, readable, same
 from src.storage import SupportStore, now
 from tests.helpers import HERE, ME, day
@@ -160,6 +161,14 @@ def test_contact_details_are_not_sent_to_the_model(svc, team):
     svc.store.set(ME, 'contact', '微信 abc')
     svc.chat(ME, HERE, '你好')
     assert '微信 abc' not in team.prompts('lead')[0]
+
+
+def test_a_job_whose_turn_is_gone_does_not_block_the_queue(svc, team):
+    svc.store.postpone(ME, 'gone', 'BUSY')  # 删过业务库：记忆库里还排着，那轮对话已经没了
+    team.says('memory', ServiceError('忙', 'MODEL_BUSY'))
+    svc.chat(ME, HERE, '以后简短点', 'kept')
+    svc.learners.shutdown(wait=True)
+    assert svc.catch_up() == 1 and svc.store.due() == []
 
 
 def test_failed_learning_never_breaks_the_reply_and_is_caught_up_once(svc, team):

@@ -290,12 +290,13 @@ class SupportService:
                 self._open(user_id, session_id, request_id, 'decision', chosen)
             group = slips.listed(user_id, session_id, [slip['request_id']])
             follow = uuid5(NAMESPACE_URL, json.dumps([user_id, slip['request_id'], 'follow'])).hex
-            # 还有事要接着做，而且这一批单子都有了结果，才再请主控说一次。
-            if slip['then'] and any(s['status'] == 'done' for s in group) and all(s['status'] != 'open' for s in group):
+            # 办成的单子里还有事要接着做，而且这一批单子都有了结果，才再请主控说一次。最后点的不一定是带着后续的那张。
+            then = '；'.join(dict.fromkeys(s['then'] for s in group if s['status'] == 'done' and s['then']))
+            if then and all(s['status'] != 'open' for s in group):
                 if not self._load(user_id, follow):
                     self._open(user_id, session_id, follow, 'follow', '')
                     done = '；'.join(outcome(s) for s in group if s['kind'] != 'choose')
-                    self._answer(user_id, session_id, follow, language, event=f"客户刚点了按钮，结果：{done}。他之前交代办成之后要接着做：{slip['then']}。现在接着做，不用重复办理结果。", listener=listener)
+                    self._answer(user_id, session_id, follow, language, event=f"客户刚点了按钮，结果：{done}。他之前交代办成之后要接着做：{then}。现在接着做，不用重复办理结果。", listener=listener)
                 return self.get_request(user_id, session_id, follow) | {'slips': group}
             return {'status': 'completed', 'reply': '', 'request_id': slip['request_id'], 'session_id': session_id, 'user_id': user_id, 'slips': group}
 
@@ -390,7 +391,13 @@ class SupportService:
 
     def catch_up(self):
         """补学之前没学成的请求。同一请求只记一次，重复执行不会多算。"""
-        return sum(self._learn(j['user_id'], self._load(j['user_id'], j['request_id'])['session_id'], j['request_id']) for j in self.store.due())
+        learned = 0
+        for job in self.store.due():
+            if record := self._load(job['user_id'], job['request_id']):
+                learned += self._learn(job['user_id'], record['session_id'], job['request_id'])
+            else:
+                self.store.learned(job['user_id'], job['request_id'])  # 那轮对话已经不在了，没什么可补的
+        return learned
 
     # 观测 -----------------------------------------------------------------
     def request_metrics(self, user_id, session_id, request_id):
