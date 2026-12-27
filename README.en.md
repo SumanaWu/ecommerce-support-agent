@@ -78,7 +78,7 @@ The date and weather in the screenshots are simulated; the greeting and picks we
 
 **The belt dresses for festivals and weather.** Switching the language also switches the calendar: the English interface follows the main US holidays, the Chinese one follows Chinese festivals. A look starts a few days early and stays briefly after; solemn days get no fireworks. If it rains or snows on a festival, the sky shows the real weather. With “reduce motion” on, the picture stands still.
 
-![Festivals in the Chinese and English interfaces](docs/images/festivals.gif)
+![Festivals in the Chinese and English interfaces, and four kinds of weather](docs/images/festivals.gif)
 
 <details>
 <summary>The Chinese home page on Lunar New Year’s Eve</summary>
