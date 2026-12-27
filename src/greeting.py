@@ -11,13 +11,13 @@ from src import events, weather
 from src.agents import greeter
 from src.agents.team import enabled
 from src.customers import NAMED, TITLES, habits, portrait
-from src.preferences import NAMES, readable
+from src.preferences import NAMES, SHOPPING, instruction, readable
 
 logger = logging.getLogger('support_agent.greeting')
 SHOWN, LONGEST, REASON = 3, 90, 48  # 展示几件；问候和理由最长多少个字符（英文更占地方）
 REPEAT_DAYS, SAID_DAYS, SAID, SAID_CHARS = 60, 14, 4, 80  # 多少天内买过的品类不再推；对话往回看几天、最多几句、每句留多长
 ABOUT = ('interests', 'scene', 'home', 'family')  # 画像里能看出他用得上什么的几个方面
-LIKES = ('shopping_category', 'shopping_brand', 'shopping_budget')
+MANNER = ('emoji', 'tone', 'custom')  # 问候只有一两句，详略和内容组织用不上
 PART = ((5, '夜深了'), (9, '早上'), (11, '上午'), (13, '中午'), (18, '下午'), (23, '晚上'), (24, '夜深了'))
 HELLO = {'夜深了': '夜深了，有什么要帮忙的，直接说就好。', '早上': '早上好，有什么要帮忙的，直接说就好。', '上午': '上午好，有什么要帮忙的，直接说就好。',
     '中午': '中午好，有什么要帮忙的，直接说就好。', '下午': '下午好，有什么要帮忙的，直接说就好。', '晚上': '晚上好，有什么要帮忙的，直接说就好。'}
@@ -64,7 +64,7 @@ def reasons(orders, products, said, profile, settings, sky, festival, day_off, p
         add('orders', f"他买过的{category}：{'、'.join(f'{day} {name}' for day, name in kinds[category][:3])}", f'已经有{category}，平时搭配着用、用完要补的东西', kinds[category][0][1])
     for text in said:
         add('talk', f'他说过：{text}', text, text)
-    for key in LIKES:
+    for key in SHOPPING:
         if key in settings:
             value = readable(key, settings[key]['value'])
             add('profile', f'他定下的{NAMES[key]}：{value}', '' if key == 'shopping_budget' else value)
@@ -135,7 +135,8 @@ def compose(clock, language, edition, orders, said, profile, settings, library, 
     groups = [next(found, []) if r['query'] else [] for r in rows]
     hidden = [str(profile[k]) for k in (*NAMED, 'identity') if profile.get(k)] + ([f"{profile['age']}岁"] if profile.get('age') else [])
     try:
-        return check(greeter.greet(briefing(rows, groups, clock, profile, orders, products), language), rows, groups, hidden, seen, language)
+        manner = '\n'.join(f"- {NAMES[k]}：{instruction(k, settings[k]['value'])}" for k in MANNER if k in settings)
+        return check(greeter.greet(briefing(rows, groups, clock, profile, orders, products), language, manner), rows, groups, hidden, seen, language)
     except Exception as exc:
         logger.warning('greeting skipped: %s', type(exc).__name__)
         return blank

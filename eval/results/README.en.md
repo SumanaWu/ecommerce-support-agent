@@ -12,12 +12,32 @@ Within seven days of delivery, and with no special product requirement, the butt
 | --- | --- |
 | 8 new scenarios (10 turns), **first run** | **8/8** |
 | 24 old refund scenarios, first pass | **23/24**. “Refund it if it is still within seven days” was true, yet no slip was drawn up |
-| That scenario, 16 runs each | Before the change 15/16; rewording the facts only 6/16; adding “if the condition holds, do it” **16/16** |
+| That scenario, 16 runs each | Old code with the new documents 15/16; rewording the facts only 6/16; adding “if the condition holds, do it” **16/16** |
 | Last round: 49 old scenarios on refunds, asking, changing one’s mind and talking first | **49/49** |
 | Timed alone, the same 8 scenarios twice | Mean 1.97 s against 1.84 s before; the same number of model calls, a small gap that does not prove a slowdown |
 
 - **Why no slip appeared.** The order facts said “refunded once they press the button”, so the model assumed a button was already on screen. Rewording was not enough, so one general principle was added.
 - The rule changed, so 9 expectations in old scenarios moved from “requested” to “completed” and those scores cannot be compared with earlier ones. For the same reason the old version scores 4/8 in the timing run; only its time is used.
+- **Rerun after merging “preferences in effect everywhere”:** old refund and process scenarios 57/58, preferences 14/14, refund routes 8/8, “refund if within seven days” 16/16. The miss, `f4-18`, is a support ticket: the reply mentioned a button but no slip was drawn up. It scored 16/16 both before and after the merge, so it is occasional. Another 9 preference scenarios scored 7, missing one emoji and one polite “您”; they were not run again.
+- **One more problem found while merging:** switching the refund to another order drew up no slip in 3 of 17 runs, against 16/16 on the latest main. The lead had also mentioned an order nobody asked about, which misled the clerk; it now speaks only of the order being refunded, 16/16.
+
+## Phase 11 follow-up: long-term preferences in effect everywhere
+
+With emoji turned on, small talk had them but order lookups and payments often did not. The model was only given a short label, “emoji: available”, and treated it as optional. Each choice is now spelled out as what to do every time, and the home greeting follows it too. Data: [stage11_preferences.json](stage11_preferences.json).
+
+| Replies that complied | Before | After (two runs) |
+| --- | --- | --- |
+| Emoji on, reply has one | **4/15** | **29/30** |
+| Emoji off, or “not this time”, reply has none | 4/4 | 10/10 |
+| Formal tone, polite “您” | 6/8 | 16/16 |
+| Custom style | 7/8 | 16/16 |
+| Layout: bullets, steps, tables | 6/8 | 16/16 |
+
+- **New conversations:** 6 scenarios scored 22/22 on their first run with the first wording. After switching to the current one, 3 more were written and scored 12/13 on their first run; the miss never addressed the customer at all, so “您” did not appear.
+- **The first wording drafted the wrong slip and was dropped.** With the instructions after the customer's message, emoji appeared, but `f2-13` (paying for a cancelled order) got a payment slip for a different order in 18 of 18 runs. Moving them before the message made it right in 18 of 18.
+- **Process scenarios with preferences on:** 60 were rerun with emoji, brief and conclusion-first: 59/60, and 66 of 71 replies had emoji. The failure, `f1-24`, is unrelated: over 24 runs each, the old code got it right 10 times and the new code 18, so it is still unstable.
+- The other 48 process scenarios, without preferences: 48/48.
+- The model still misses an emoji now and then; code does not add one.
 
 ## Phase 11: 1,000 products and the home greeting
 
@@ -108,6 +128,7 @@ python eval/run_quality.py --jobs 4 --report /tmp/quality.json
 python eval/run_quality.py --jobs 4 --scenarios eval/flow_scenarios.json --report /tmp/flow.json
 python eval/run_quality.py --jobs 4 --scenarios eval/broad_scenarios.json --report /tmp/broad.json
 python eval/run_quality.py --jobs 4 --scenarios eval/unseen_scenarios.json --report /tmp/unseen.json
+python eval/run_quality.py --jobs 4 --scenarios eval/preference_scenarios.json --report /tmp/preferences.json
 python eval/run_quality.py --memory --report /tmp/memory.json
 ```
 

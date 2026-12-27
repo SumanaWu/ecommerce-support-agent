@@ -253,6 +253,7 @@ python -m scripts.ingest_knowledge --root ./my_knowledge
 
 - **Becoming long-term:** “remember this” takes effect at once. A habit mentioned in passing takes three separate messages, or one click on “Remember now”.
 - **Conflicts:** what is said this time wins over long-term settings. A setting the customer stated is never silently replaced by a habit, only pointed out.
+- **In effect everywhere:** order lookups, rules, payments, refunds, small talk and the home greeting all follow the preferences. They shape how things are said, never the facts or what may be done. Shopping preferences go to the lead and the experts together with the orders.
 - **Failure never affects the reply:** missed messages are learned later in the background and counted once.
 
 **The profile** covers 11 aspects, from gender, age and region to spending and how they decide:

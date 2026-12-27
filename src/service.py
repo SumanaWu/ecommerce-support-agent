@@ -234,9 +234,9 @@ class SupportService:
         try:
             value = None
             if not self.graph.get_state(config).values:
-                known = self.context(user_id, session_id)
+                known, wanted = self.context(user_id, session_id), (self.store.settings(user_id), self.store.session_wishes(user_id, session_id))
                 value = {'user_id': user_id, 'session_id': session_id, 'request_id': request_id, 'root': self.root, 'message': message, 'event': event,
-                    'language': self._reply_language(user_id, session_id, language), 'history': known['history'], 'earlier': known['earlier'], 'talked': known['talked'], 'opening': self.store.greeting(user_id, session_id), 'preferences': lead.wishes(self.store.settings(user_id), self.store.session_wishes(user_id, session_id))}
+                    'language': self._reply_language(user_id, session_id, language), 'history': known['history'], 'earlier': known['earlier'], 'talked': known['talked'], 'opening': self.store.greeting(user_id, session_id), 'preferences': lead.wishes(*wanted), 'likes': lead.likes(*wanted)}
             response = self.graph.invoke(value, config, durability='sync')['response']
             outcome = 'completed'
             self._save(user_id, request_id, {**response, 'tokens': run.tokens()})
@@ -310,7 +310,7 @@ class SupportService:
     def _greeting_mark(self, user_id, language):
         """日期、语言、订单、对话和偏好有一样变了，问候就要重写。"""
         now = [(o['order_id'], o['order_status'], o['payment_status'], o['refund_status']) for o in tools.orders(user_id)]
-        return uuid5(NAMESPACE_URL, json.dumps([f'{datetime.now():%Y-%m-%d}', language, self._reply_language(user_id, '', language), now, self._said(user_id), self.customers.profile(user_id), sorted(self.store.settings(user_id))], ensure_ascii=False)).hex
+        return uuid5(NAMESPACE_URL, json.dumps([f'{datetime.now():%Y-%m-%d}', language, self._reply_language(user_id, '', language), now, self._said(user_id), self.customers.profile(user_id), {k: v['value'] for k, v in sorted(self.store.settings(user_id).items())}], ensure_ascii=False)).hex
 
     def _said(self, user_id):
         """他最近两周说过的话，新的在前。清除过上下文的会话不算。"""

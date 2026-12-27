@@ -10,6 +10,7 @@ from src import events, greeting, weather, web
 from src.agents import greeter
 from src.customers import address
 from src.errors import ServiceError
+from src.preferences import instruction
 from tests.helpers import HERE, ME, open_app, say, shown
 from ui.belt import GATE, TOP, belt
 from ui.components import home as component
@@ -148,6 +149,17 @@ def test_greeting_is_written_once_and_again_when_things_change(shelved, team):
     svc.customers.set(ME, 'region', '上海')
     written(svc, language='英语')
     assert len(team.seen['greeter']) == 4, '新会话、换语言、画像变了都重写'
+
+
+def test_greeting_follows_how_he_wants_to_be_spoken_to(shelved, team):
+    team.says('greeter', *[choose] * 3)
+    written(shelved)
+    for value in ('on', 'off'):
+        shelved.store.set(ME, 'emoji', value)
+        assert written(shelved)['greeting'] == '早上好，记得喝水。'
+    sent = team.prompts('greeter')
+    assert len(sent) == 3, '同一项偏好换了值也要重写'
+    assert [instruction('emoji', v) in text for v, text in zip(('on', 'on', 'off'), sent)] == [False, True, True]
 
 
 def test_failed_or_disabled_greeting_never_blocks_the_home_page(svc, team, monkeypatch):

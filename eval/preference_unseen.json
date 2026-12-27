@@ -1,0 +1,421 @@
+[
+ {
+  "id": "new_mix",
+  "category": "几项一起",
+  "shop": "full",
+  "user": "customer_b",
+  "turns": [
+   {
+    "settings": {
+     "emoji": "on",
+     "tone": "formal"
+    },
+    "say": "我买的那个摄像头付过钱没有",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]",
+      "您"
+     ]
+    }
+   },
+   {
+    "say": "鼠标用着手腕还是疼，想退掉",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]",
+      "您"
+     ]
+    }
+   },
+   {
+    "say": "索尼那副现在走到哪一步了",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]",
+      "您"
+     ]
+    }
+   },
+   {
+    "say": "运费谁出",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]",
+      "您"
+     ]
+    }
+   },
+   {
+    "say": "行吧，今天天气真闷",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]",
+      "您"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "new_pay",
+  "category": "办事",
+  "shop": "full",
+  "user": "customer_b",
+  "turns": [
+   {
+    "settings": {
+     "emoji": "on",
+     "custom": "每条回答用“辛苦啦”开头"
+    },
+    "say": "摄像头的钱我现在付掉",
+    "expect": {
+     "actions": [
+      "payment:1008:done"
+     ],
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]",
+      "辛苦啦"
+     ]
+    },
+    "do": {
+     "decision": "confirm",
+     "method": "alipay"
+    }
+   },
+   {
+    "say": "付完大概几天能发出来",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]",
+      "辛苦啦"
+     ]
+    }
+   },
+   {
+    "say": "发票怎么开",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]",
+      "辛苦啦"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "new_english",
+  "category": "英文",
+  "shop": "full",
+  "user": "customer_c",
+  "ui": "英语",
+  "turns": [
+   {
+    "settings": {
+     "emoji": "on"
+    },
+    "say": "hey there",
+    "expect": {
+     "lang": "en",
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "is my rice cooker still under warranty?",
+    "expect": {
+     "lang": "en",
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "What about order 9999?",
+    "expect": {
+     "lang": "en",
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "which of my orders can still be returned for no reason?",
+    "expect": {
+     "lang": "en",
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "new_said",
+  "category": "对话里说",
+  "shop": "full",
+  "user": "customer_d",
+  "turns": [
+   {
+    "say": "记住，以后跟我讲话轻松点，多用点小表情，要点分条写"
+   },
+   {
+    "say": "收音机坏了还能修吗",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]",
+      "(?m)^\\s*(?:[-*•]|\\d+[.、)])\\s*"
+     ]
+    }
+   },
+   {
+    "say": "我买过哪些杯子和水壶",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]",
+      "(?m)^\\s*(?:[-*•]|\\d+[.、)])\\s*"
+     ]
+    }
+   },
+   {
+    "say": "谢啦",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "new_stop",
+  "category": "对话里说",
+  "shop": "full",
+  "user": "customer_d",
+  "turns": [
+   {
+    "settings": {
+     "emoji": "on"
+    },
+    "say": "嗨",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "以后都别给我发表情了，看着眼花",
+    "expect": {
+     "no_style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "耳机那笔退款到了没",
+    "expect": {
+     "no_style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "好滴～😄",
+    "expect": {
+     "no_style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "换个双肩包，推荐个轻的",
+    "expect": {
+     "no_style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "new_upset",
+  "category": "情绪",
+  "shop": "full",
+  "user": "customer_c",
+  "turns": [
+   {
+    "settings": {
+     "emoji": "on"
+    },
+    "say": "水壶漏水把我桌子都泡了，气死我了",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "你们到底管不管，给我找人处理",
+    "expect": {
+     "kinds": [
+      "ticket"
+     ],
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "last_a",
+  "category": "几项一起",
+  "shop": "full",
+  "user": "customer_a",
+  "turns": [
+   {
+    "settings": {
+     "emoji": "on",
+     "detail": "brief",
+     "format": [
+      "conclusion"
+     ]
+    },
+    "say": "瑜伽垫那笔退款办得怎么样了",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "蓝牙音箱不想留了，退了吧",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ],
+     "actions": [
+      "refund:1006:cancelled"
+     ]
+    }
+   },
+   {
+    "say": "桌子送来就磕坏了，你们怎么说",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "有没有适合送爸妈的小家电",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "那先这样，拜拜",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "last_b",
+  "category": "办事",
+  "shop": "full",
+  "user": "customer_e",
+  "turns": [
+   {
+    "settings": {
+     "tone": "formal",
+     "custom": "每次回答最后都写上“随时恭候”"
+    },
+    "say": "我最近一单是什么时候下的",
+    "expect": {
+     "style": [
+      "您",
+      "随时恭候"
+     ]
+    }
+   },
+   {
+    "say": "有哪几单可以现在就申请退款",
+    "expect": {
+     "style": [
+      "您",
+      "随时恭候"
+     ]
+    }
+   },
+   {
+    "say": "换货你们能弄吗",
+    "expect": {
+     "style": [
+      "您",
+      "随时恭候"
+     ]
+    }
+   },
+   {
+    "say": "想找个加湿的东西",
+    "expect": {
+     "style": [
+      "您",
+      "随时恭候"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "last_c",
+  "category": "对话里说",
+  "shop": "full",
+  "user": "customer_b",
+  "turns": [
+   {
+    "say": "以后你回我的时候都带个表情哈",
+    "expect": {}
+   },
+   {
+    "say": "书灯过保修没有",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "到付寄回去行不行",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "我那个骑行包多少升的",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "嗯嗯",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   }
+  ]
+ }
+]
