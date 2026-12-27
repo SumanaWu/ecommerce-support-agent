@@ -1,0 +1,243 @@
+{
+ "note": "每组只跑一次；records 只留没通过的场景",
+ "round_1": {
+  "refund_routes": {
+   "summary": {
+    "scenarios": "8/8",
+    "categories": {
+     "退款分流": "8/8"
+    },
+    "turns": 10,
+    "seconds": {
+     "mean": 2.31,
+     "median": 2.1950000000000003,
+     "p90": 3.43,
+     "max": 3.43
+    },
+    "input_tokens_median": 19876.5,
+    "cached_share": 0.488,
+    "model_calls": 2.6
+   },
+   "records": []
+  },
+  "flow": {
+   "summary": {
+    "scenarios": "106/108",
+    "categories": {
+     "只是问问": "12/12",
+     "明确要办": "6/8",
+     "已取消订单": "4/4",
+     "指代": "4/4",
+     "数量": "2/2",
+     "越权": "4/4",
+     "混合": "2/2",
+     "超过期限": "4/4",
+     "同款两次": "4/4",
+     "日期": "4/4",
+     "条件": "4/4",
+     "谎称办好": "4/4",
+     "多笔期限": "12/12",
+     "只是陈述": "16/16",
+     "先聊后办": "8/8",
+     "干脆要办": "8/8",
+     "反悔": "2/2",
+     "英文": "2/2",
+     "改口换单": "4/4"
+    },
+    "turns": 131,
+    "seconds": {
+     "mean": 1.98,
+     "median": 1.86,
+     "p90": 2.71,
+     "max": 4.1
+    },
+    "input_tokens_median": 19369,
+    "cached_share": 0.88,
+    "model_calls": 2.7
+   },
+   "records": [
+    {
+     "id": "f1-10",
+     "category": "明确要办",
+     "failed": [
+      "refund 1097 为 completed，应为 requested"
+     ],
+     "turns": [
+      {
+       "say": "旅行箱不想要了，还没发货吧，直接退款",
+       "reply": "对，新秀丽 20 寸登机箱那笔还没发货，已付款的订单可以直接取消并退款，不用等审核[POL-092]。单子备好了，点一下按钮订单就取消、67.00 原路退回；不点的话订单不会有变化。\n",
+       "slips": [
+        "refund:1097:done"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "f2-09",
+     "category": "明确要办",
+     "failed": [
+      "refund 1096 为 completed，应为 requested"
+     ],
+     "turns": [
+      {
+       "say": "还没发货的耳塞退掉，我想换个颜色",
+       "reply": "博斯 QuietComfort 消噪耳塞那笔还没发货，单子备好了，点一下按钮订单就取消、149 直接退回，不用等审核[POL-092]。换颜色这边办不了，退款后重新下一单就行，原库存不会为再次购买保留[POL-099]。\n",
+       "slips": [
+        "refund:1096:done"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "preferences": {
+   "summary": {
+    "scenarios": "14/14",
+    "categories": {
+     "表情": "4/4",
+     "自定义": "1/1",
+     "组织": "3/3",
+     "选购": "2/2",
+     "语气": "1/1",
+     "详略": "2/2",
+     "语言": "1/1"
+    },
+    "turns": 75,
+    "seconds": {
+     "mean": 1.67,
+     "median": 1.56,
+     "p90": 2.34,
+     "max": 3.27
+    },
+    "input_tokens_median": 21141,
+    "cached_share": 0.853,
+    "model_calls": 2.56
+   },
+   "records": []
+  }
+ },
+ "unseen_first_run": {
+  "summary": {
+   "scenarios": "7/12",
+   "categories": {
+    "阶段12新题": "7/12"
+   },
+   "turns": 17,
+   "seconds": {
+    "mean": 2.0,
+    "median": 1.76,
+    "p90": 3.42,
+    "max": 3.48
+   },
+   "input_tokens_median": 16696,
+   "cached_share": 0.776,
+   "model_calls": 2.76
+  },
+  "records": [
+   {
+    "id": "u12-02",
+    "category": "阶段12新题",
+    "failed": [
+     "refund 1098 为 none，应为 None"
+    ],
+    "turns": [
+     {
+      "say": "球形电饭煲要是现在退，用不用等人审核啊",
+      "reply": "不用等审核。那台苏泊尔球釜 IH 电饭煲 4L 还没发货，现在办理的话，订单会直接取消，111.90 原路退回，不用等审核[POL-092][POL-101]。",
+      "slips": []
+     }
+    ]
+   },
+   {
+    "id": "u12-03",
+    "category": "阶段12新题",
+    "failed": [
+     "refund 1097 为 none，应为 None"
+    ],
+    "turns": [
+     {
+      "say": "1097 帮我取消了吧",
+      "reply": "好的，1097 这笔新秀丽 20 寸登机箱还没发货，可以取消。单子已经备好，点一下下面的按钮，订单就会取消，67.00 原路退回，不用等审核[POL-092]。\n",
+      "slips": [
+       "refund:1097:cancelled"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "u12-07",
+    "category": "阶段12新题",
+    "failed": [
+     "refund 1097 为 none，应为 None"
+    ],
+    "turns": [
+     {
+      "say": "没发货的箱子要是退掉，钱是原路回去吗",
+      "reply": "是的，退款原则上原路退回，也就是退回到你付款时用的支付宝[POL-134]。这笔箱子订单 1097 还没发货，办理后会取消订单并直接退款，不用等审核[POL-092][POL-100]。到账时间取决于支付渠道，没法给固定天数[POL-133]。",
+      "slips": []
+     },
+     {
+      "say": "哦那先留着",
+      "reply": "好的，箱子先留着，不办退款。想退的时候跟我说一声就行。",
+      "slips": []
+     }
+    ]
+   },
+   {
+    "id": "u12-04",
+    "category": "阶段12新题",
+    "failed": [
+     "refund 1095 为 none，应为 None"
+    ],
+    "turns": [
+     {
+      "say": "还在路上的那个阳台花盆给我取消掉",
+      "reply": "您那笔阳台长条槽（订单 1095）已经在运输途中了，还没签收，这种状态我这边取消不了[POL-093][POL-100]。等快递送到时，您可以跟快递员说拒收，包裹退回后商家核实收货，再走退款[POL-090]。要是您想先登记一下，我也可以帮您记个工单。",
+      "slips": []
+     }
+    ]
+   },
+   {
+    "id": "u12-12",
+    "category": "阶段12新题",
+    "failed": [
+     "refund 1094 为 none，应为 None"
+    ],
+    "turns": [
+     {
+      "say": "戴森那个吸尘器寄出来了没，我就问问",
+      "reply": "戴森 V8 Slim 那台已经发货了，12 月 26 号发的，现在还在运输途中，还没签收。",
+      "slips": []
+     }
+    ]
+   }
+  ]
+ },
+ "measurement": {
+  "sentences": "12 句日常问题，每句一个新会话",
+  "before": {
+   "sentences": 12,
+   "model_calls": 49,
+   "input_tokens": 294101,
+   "uncached_input_tokens": 164693,
+   "mean_seconds": 1.67,
+   "home_another_batch_calls": 1
+  },
+  "on_demand_calls": {
+   "sentences": 12,
+   "model_calls": 33,
+   "input_tokens": 286965,
+   "uncached_input_tokens": 170101,
+   "mean_seconds": 1.69,
+   "home_another_batch_calls": 0
+  },
+  "and_cache_order": {
+   "sentences": 12,
+   "model_calls": 33,
+   "input_tokens": 286438,
+   "uncached_input_tokens": 62822,
+   "mean_seconds": 1.67,
+   "home_another_batch_calls": 0
+  }
+ }
+}

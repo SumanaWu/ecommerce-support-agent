@@ -2,7 +2,7 @@
 
 English · [中文](README.md)
 
-A multi-agent customer support app that runs locally. A lead agent talks to the customer and decides at every step what to look up, which specialist to ask and whether to draw up a slip, with no fixed plan or keyword matching; a memory agent listens for habits and changes in the customer’s life, and a greeter agent speaks first on the home page and suggests three products. Payments, refunds and tickets start as a slip and **run only after the customer presses its button**; code decides amounts, eligibility and ownership. The model is DeepSeek (`deepseek-flash` by default); questions and documents can be in Chinese or English.
+A multi-agent customer support app that runs locally. A lead agent talks to the customer and decides at every step what to look up, which specialist to ask and whether to draw up a slip, with no fixed plan or keyword matching; a memory agent listens for habits and changes in the customer’s life, and a greeter agent speaks first on the home page and suggests three products. Payments, refunds (including cancelling an unshipped order) and tickets start as a slip and **run only after the customer presses its button**; code decides amounts, eligibility and ownership. The model is DeepSeek (`deepseek-flash` by default); questions and documents can be in Chinese or English.
 
 > All customers, orders, payments and refunds are local samples. No real money or notifications are sent.
 
@@ -20,11 +20,11 @@ ui/
   citations.py art.py   Citation numbers and sources; hand-drawn icons
   i18n.py               Interface text in both languages
 src/
-  service.py            Deduplication, per-customer locks, button decisions, learning, titles
-  orchestrator.py       Graph: read facts → think (the clerk listens alongside) ⇄ act in parallel → check → finish
+  service.py            Deduplication, per-customer locks, button decisions, learning, titles and renaming
+  orchestrator.py       Graph: read facts → think ⇄ act in parallel (the clerk is asked before a slip) → check figures → finish
   agents/
     lead.py             Lead agent: its role and the facts sent with each message
-    clerk.py            Clerk: reads only the chat and judges whether the customer wants it done
+    clerk.py            Clerk: before a slip, reads only the chat and judges whether the customer wants it done
     team.py             The list of specialists; add one here
     desk.py             The tool registry; add one here
     runner.py           How every agent runs
@@ -42,8 +42,8 @@ src/
   telemetry.py llm.py errors.py    Metrics, model calls and error types
   backend/              Tables; samples/ holds the sample orders and profiles as two CSV files
 knowledge/              Manifest, 200 policies and 1,000 products
-tests/ eval/ scripts/   Offline tests; real-model evaluation and scores; import and page walkthrough
-docs/                   User guide and deep dive
+tests/ eval/ scripts/   Offline tests; real-model evaluation and scores; import, page walkthrough and diagrams
+docs/                   User guide, deep dive and diagrams
 ```
 
 **To extend it:** add a specialist to `EXPERTS` in `src/agents/team.py`; add a tool by writing its argument class and function in `src/agents/desk.py` and registering one line. The lead agent's instructions, progress and interface names pick it up automatically.
@@ -55,7 +55,7 @@ More: [rules for coding agents](AGENTS.md), [deep dive](docs/Ecommerce_Agent_Dee
 | Capability | Current behavior | Limits |
 | --- | --- | --- |
 | **Everyday wording** | Vague requests, changes of mind, typos, several requests at once and mixed languages are read against the whole conversation and the orders | Can be wrong; the worst case is a slip that never takes effect |
-| **Lookups and actions** | Every turn starts by reading all of the customer's orders. Payments, refunds and tickets become slips; the chat stays open and a slip can be withdrawn | Typing “confirm” never executes anything |
+| **Lookups and actions** | Every turn starts by reading all of the customer's orders. Payments, refunds, cancellations of unshipped orders and tickets become slips, which can be withdrawn | Typing “confirm” never executes anything |
 | **Speaks first** | Greets the customer from the time, weather, festivals, orders and past messages, and suggests three products with the reason for each | Once per conversation, on the home page; a new customer it knows nothing about just gets a hello |
 | **Rules and products** | The deduplicated rules are always at hand; products use local E5 and Qdrant. Sentences carry ①, with the original text one click away below | No OCR, hybrid search or reranking; stock is only on sale, out of stock or discontinued |
 | **Personal advice** | Recommends from real specifications, weighing this request, stated preferences, recent purchases and the profile, in that order | The profile is not applied when buying for someone else |
@@ -69,13 +69,15 @@ Customers' data is kept apart, but the customer ID can be switched freely: **the
 
 ### 2.1 Home page: greeting, picks and festivals
 
+![The home page on an ordinary day (Chinese interface)](docs/images/home_day.jpg)
+
 ![The English home page the day before Halloween](docs/images/home_en.jpg)
 
 The date and weather in the screenshots are simulated; the greeting and picks were written by the real model.
 
 - **Greeting.** The time comes from this computer; weather, days off and local events come from the customer’s city. The name never goes to the model; code adds it: first name under 33, otherwise Mr. or Ms. with the surname. The page does not wait for it, and it is not rewritten for 30 minutes unless something changes.
 - **Six directions.** One clickable question each, built from this customer’s own orders.
-- **Picks.** Each one says what it is based on: weather, a festival, an order, something said earlier or a habit. Click one to ask about it; “Show others” never repeats. Once the chat starts, this becomes its first message, so “how big is the second one?” works.
+- **Picks.** Each one says what it is based on: weather, a festival, an order, something said earlier or a habit. Hover to see which order, what weather or which sentence; click to ask about it. “Show others” never repeats and uses the spare picks before asking the model again. Once the chat starts, this becomes its first message, so “how big is the second one?” works.
 
 **The belt dresses for festivals and weather.** Switching the language also switches the calendar: the English interface follows the main US holidays, the Chinese one follows Chinese festivals. A look starts a few days early and stays briefly after; solemn days get no fireworks. If it rains or snows on a festival, the sky shows the real weather. With “reduce motion” on, the picture stands still.
 
@@ -139,7 +141,7 @@ A normal restart needs nothing deleted. To start over, stop the page and API, th
 | --- | --- | --- |
 | `business.sqlite` | Orders, payments, refunds, tickets, conversations and metrics | Yes; back to the 100 sample orders, chats cleared |
 | `customers.sqlite` | Profiles and the quote behind each change | Yes; back to the sample profiles |
-| `memory.sqlite` | Preferences, short-term memory, changes, titles and home greetings | Yes; preferences and memory cleared |
+| `memory.sqlite` | Preferences, short-term memory, changes, chat titles and names, home greetings | Yes; preferences and memory cleared |
 | `runs.sqlite` | Progress of requests being handled | Yes; unfinished requests cannot be resumed |
 | `knowledge.sqlite`, `qdrant/`, `models/` | Document text, vector index, E5 model | **No**; documents would have to be imported again |
 
@@ -165,31 +167,25 @@ The home greeting sends the customer’s **city name** to two places: the free w
 
 ## 5 How the agents work together
 
-```mermaid
-flowchart TD
-    U[Customer message] --> G[Facts: all orders, waiting slips, profile and habits, all rules, products found with the original words]
-    U -.at the same time.-> M[Memory agent]
-    G --> L[Lead agent]
-    G -.at the same time.-> K[Clerk: does the customer really want it done?]
-    K -.if not, no slip.-> T
-    L <-->|in parallel, repeatedly| T[Tools: search, browse, web, draft slip, withdraw slip]
-    L <-->|on demand, several at once| E[Specialists: researcher, after-sales, shopping]
-    E <--> T
-    L --> C{Are amounts, periods and dates in the evidence?}
-    C -->|no, rewrite once| L
-    C -->|yes| O[Reply: text, waybills, slips, sources]
-    O --> B[Customer presses a button]
-    B -->|checked again in the transaction| D[(Business database)]
-    B -->|something left to do| L
-    O -.afterwards.-> N[Conversation title updated in the background]
-```
+![How one message is handled](docs/images/figures/flow_en.png)
 
-- **Facts first.** The lead has the orders, all rules and the relevant products before it speaks, so it answers most questions in one pass.
+- **Facts first.** The lead has the orders, all rules and the relevant products before it speaks, so it answers most questions in one pass. The order list and the sheets of owned products sit ahead of the chat history, where the model service can cache them.
 - **Free to change course.** It thinks at most four times, each time using several tools or specialists at once, and must answer at the last.
-- **Slips are the only way to act.** Two checks come first: the model quotes the words in which the customer decided, which code verifies, and the clerk judges separately whether they want it done or are only asking or describing. When the button is pressed, ownership, amount and eligibility are checked again in the same transaction; pressing twice returns the existing result. A refund needs the customer’s own paid order with a balance, no earlier refund, and a status of placed or delivered.
-- **Within seven days, refunded at once; otherwise recorded.** Within seven days of delivery (day one is the day after) and with no special return requirement on the product, pressing the button completes the refund with no review. Orders past seven days, not yet shipped, or whose opened packaging, hygiene seal or device activation must be checked are only recorded and wait for a review reply. Product requirements live in the `退货要求` column of `knowledge/catalog/categories.csv`, which feeds both the code and the product documents.
+- **Slips are the only way to act.** Two checks come first: the model quotes the words in which the customer decided, which code verifies, and the clerk judges separately whether they want it done or are only asking or describing.
 - **Partial failure.** If the library or web is down, the answer uses the remaining facts and says what is missing. If the model is unavailable, the customer still sees their orders and can retry from the last step or give up.
 - **Limits.** At most 16 model calls per turn, and none started after 90 seconds. One customer’s requests run in order; different customers do not wait for each other.
+
+### 5.1 Calls only when needed
+
+![Model calls by situation](docs/images/figures/calls_en.png)
+
+Meaning has to be read, so the lead and the memory agent see every message; the clerk is asked only when the lead is about to prepare a slip, and judges while the lead is still writing it.
+
+### 5.2 Refund routes
+
+![How a refund is routed](docs/images/figures/refund_en.png)
+
+A refund needs the customer’s own paid order with a balance, no earlier refund, and either not shipped or delivered (day one is the day after delivery). Parcels in transit wait until they arrive. Product requirements live in the `退货要求` column of `knowledge/catalog/categories.csv`, which feeds both the code and the product documents.
 
 ## 6 Library
 
@@ -206,14 +202,7 @@ The project ships with 200 fictional policies and 1,000 products: 200 categories
 
 The model never sees the whole catalogue, only a few dozen search results, so the prompt stays the same size however many products there are.
 
-```mermaid
-flowchart LR
-    F[Facts: weather, festival, orders, past messages, preferences and profile] -->|one search each| S[The 5 closest categories]
-    S -->|without items already bought, categories bought recently, or out of stock| P[Up to 2 products per category]
-    P --> A[Greeter: writes the greeting, picks up to 6 with reasons]
-    A --> C{Code checks each pick}
-    C -->|among the candidates, right fact, no repeated category| H[3 shown on the home page]
-```
+![How the greeting and three picks are made](docs/images/figures/picks_en.png)
 
 A pick that fails is dropped rather than replaced by a guess. Without the vector store there is a greeting but no picks.
 
@@ -241,6 +230,8 @@ python -m scripts.ingest_knowledge --root ./my_knowledge
 **The manifest describes the whole library, not additions:** documents missing from it leave the index. Rules use `"kind": "policy"`.
 
 ## 7 Memory and profile
+
+![Three kinds of memory and the profile](docs/images/figures/memory_en.png)
 
 | Memory | What it is | How long it lasts |
 | --- | --- | --- |

@@ -4,6 +4,29 @@ English · [中文](README.md)
 
 The data file of each phase holds the summary and categories of every run, plus the prompt and reply of each failed scenario (in Chinese).
 
+## Phase 12: calls only when needed; unshipped orders refunded at once
+
+Data: [stage12.json](stage12.json); new questions: `eval/stage12_unseen.json`.
+
+| Content | Result |
+| --- | --- |
+| 8 refund-route scenarios | **8/8** |
+| 108 process scenarios (131 turns) | **106/108**. Two still expected the old rule, “unshipped is only recorded”; the replies cancelled and refunded as the new rule says. The expectations are updated |
+| 14 preference scenarios (75 turns) | **14/14** |
+| 12 new scenarios, **first run** | Scored **7/12** by code. All five misses are a wrong expected value in the questions (a missing refund is `none` in the database, the question said null); none of the five failed anything else. Not re-run |
+
+The same 12 everyday sentences, each in a new chat, timed on their own:
+
+| | Before | Calls on demand | Orders also moved ahead of history |
+| --- | --- | --- | --- |
+| Model calls | 49 | 33 | 33 |
+| Input not served from cache | 164,693 tokens | 170,101 | **62,822** |
+| Mean time | 1.67 s | 1.69 s | 1.67 s |
+
+- **This saves calls and cost, not time.** The clerk and title calls dropped already ran alongside the reply.
+- “Show others” on the home page went from 1 call to 0.
+- With the clerk only on demand, none of the three sets showed an unwanted or a missing slip.
+
 ## Refund routes: at once within seven days, otherwise recorded
 
 Within seven days of delivery, and with no special product requirement, the button completes the refund; everything else is only recorded. Data: [refund_routes.json](refund_routes.json); new questions: `eval/refund_scenarios.json`.

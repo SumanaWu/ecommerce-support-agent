@@ -6,6 +6,8 @@ How the current architecture came about: each entry gives what the app does now,
 
 ## Agents working together
 
+- **Called only when needed.** The clerk is asked only when the lead is about to prepare a slip, and judges while it is being written; titles are written after the first two turns and every fourth; “Show others” on the home page uses the spare picks first. Every turn used to make four calls. Twelve everyday sentences, each in a new chat, went from 49 calls to 33 at the same speed. (12)
+- **Stable parts go first.** The order list and the sheets of owned products sit ahead of the chat history so the model service can cache them; on the same twelve sentences, input not served from cache went from 170k to 63k tokens at the same speed. (12)
 - **The lead decides at every step.** Answer, look something up, search the web, ask a specialist or draw up a slip, and change course after seeing a result. It replaced a fixed plan that could not change midway, along with the word lists and regular expressions that guessed intent. (9)
 - **Specialists and tools are registered in one place.** The researcher, after-sales advisor and shopping advisor share one runner and have read-only tools. (7, 9)
 - **Facts first, usually one call.** All orders, the relevant products and the whole deduplicated rulebook are there before the first word. Retrieval used to miss a rule or two and search again; after-sales questions went from 8.2 s on average early in the rewrite to about 2 s. (9)
@@ -16,8 +18,9 @@ How the current architecture came about: each entry gives what the app does now,
 ## Actions and safety
 
 - **Slips are the only way to act.** Payments, refunds and tickets start as a slip and run only when its button is pressed, with ownership, amount and eligibility checked again in the same transaction; pressing twice counts once. The chat stays open meanwhile, and a slip can be withdrawn. (4, 9)
-- **Asking is not acting.** A slip needs two checks: the model quotes the words in which the customer decided, which code verifies, and the clerk judges separately whether they really want it done. Replaying the 50 slips drawn up before it, the clerk stopped one unwanted slip and none wrongly; the cost is 0.4 s more on average for after-sales questions. (10)
-- **A cancelled order cannot be paid.** Within seven days of delivery, and with no special product requirement, the button refunds at once; late, unshipped or need-to-check orders are only recorded and wait for a review reply. (10, revised later)
+- **Asking is not acting.** A slip needs two checks: the model quotes the words in which the customer decided, which code verifies, and the clerk judges separately whether they really want it done. Replaying the 50 slips drawn up before it, the clerk stopped one unwanted slip and none wrongly. (10, 12)
+- **A cancelled order cannot be paid.** For an order not shipped yet, the button cancels it and refunds; within seven days of delivery, with no special product requirement, it refunds at once; late or need-to-check orders are only recorded and wait for a review reply. Unshipped orders used to wait for review too. (10, 12)
+- **Fixed after reading through the code.** An order number could block a web search (“1080p” read as an order), the home page asked to pay a cancelled order, broken tool arguments from the model left an empty reply, a follow-up was lost after clicking a button, and one orphaned job stalled the whole catch-up queue. (12)
 
 ## Documents and answers
 
@@ -44,11 +47,13 @@ How the current architecture came about: each entry gives what the app does now,
 - **Five pages.** Chat, preferences, library, guide and back office share one set of colors and textures; orders are waybills, actions are receipts. (7, 9, 10)
 - **A visible process.** The chain of steps stays above each reply, and the process view lists the time of each step. The back office shows the live flow, the limits and usage by agent: measurements only, never the conversation. (7, 10)
 - **Details.** The home page fits one screen, the sidebar picks a customer and shows a line about them, and the language switch is at the top right. (10)
+- **Close and rename.** Opened lists, documents and earlier turns can be closed again; refundable orders can all be ticked, or only the instant ones; past chats can be renamed; hovering a pick shows what it is based on. (12)
+- **Diagrams.** The flow, call counts, refund routes, recommendations and memory are drawn as paper-style figures instead of text diagrams. (12)
 
 ## Evaluation
 
 - **Strict on processes, lenient on open questions.** Code judges slips, the database and access; open questions are judged by meaning. Only the first run counts for scenarios not used in debugging. (9, 10)
-- **Latest scores.** With five times the products, the old questions scored 34/35 and 20 new ones 19/20 on their first run, and both misses are fixed; everyday questions average 1.34 s (the previous version, timed right after: 1.52 s); 217 offline tests pass. Shortcomings are in the [verification record](eval/results/README.en.md). (11)
+- **Latest scores.** 106/108 process scenarios (the two misses expected the old rule), 14/14 preference, 8/8 refund routes; 12 new scenarios scored 7/12 on their first run, all five misses being wrong expected values in the questions; 248 offline tests pass. Home picks are still sometimes a poor fit. See the [verification record](eval/results/README.en.md). (12)
 
 ## Tried and removed
 
@@ -58,6 +63,7 @@ How the current architecture came about: each entry gives what the app does now,
 | Planning again when documents were insufficient | About 1 s slower, no measurable difference |
 | A separate check after a slip was drawn up | Stopped one legitimate change of mind and was slower; it now runs alongside the lead |
 | Sample reply preview in preferences | No measurable benefit |
+| Clerk and title on every turn | Most turns had no use for them |
 | Hot reloading of source code | Editing while running could read two versions of the customer's identity |
 | Six cards on the home page | Too crowded; now six plain lines without backgrounds, borders or rules |
 
@@ -74,5 +80,6 @@ How the current architecture came about: each entry gives what the app does now,
 | 9 | The lead replaces the fixed plan; three kinds of memory; a new look |
 | 10 | 100 orders and customer profiles; the clerk and return periods; back office |
 | 11 | Home greeting and picks; 1,000 real-brand products; festivals for each language |
+| 12 | Calls on demand and caching; unshipped orders refunded at once; reliability fixes; closing and renaming; diagrams |
 
 Earlier entries in full: `git show 68ea236:IMPROVE.en.md`.

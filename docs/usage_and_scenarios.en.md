@@ -22,7 +22,7 @@ The support lead chooses what to do: answer now, look up more, search the web, o
 
 ### A slip is prepared
 
-Payments, refunds and tickets always start as a slip. Asking about something or describing a problem does not create one; saying you want it done does. Nothing runs until you press its button. Typing “confirm” does not count.
+Payments, refunds (for an order not shipped yet, cancel and refund) and tickets always start as a slip. Asking about something or describing a problem does not create one; saying you want it done does, after a checker confirms that you mean it. Nothing runs until you press its button. Typing “confirm” does not count.
 
 ### Checked, then sent
 
@@ -46,7 +46,7 @@ Pick a scene to watch it play, then send its first line yourself.
 ### Pick, then refund
 
 - You: I want to return a few things
-- Assistant: Here is everything you can return. Each line says whether it is refunded at once or needs review. Tick the ones you want, then press the button.
+- Assistant: Here is everything you can return. Each line says whether it is cancelled and refunded, refunded at once or needs review. Tick the ones you want, then press the button.
 - You: never mind, not now
 - Assistant: Sure, the slip is gone. Nothing was submitted.
 
@@ -86,7 +86,8 @@ The 文A button at the top right switches between Chinese and English on every p
 - Orders appear as waybills. Payments, refunds and tickets appear as slips that need your button.
 - While a slip waits, you can keep chatting or ask to withdraw it.
 - Above each reply is the chain of steps behind it; it grows while the reply is being prepared and stays afterwards. Below are the references and how it was handled: who did what, and how long it took.
-- Recent conversations on the left are titled automatically from the last 10 rounds.
+- Recent conversations on the left are titled automatically from the last 10 rounds; click the pencil to rename one, and leave the name empty to bring the automatic title back.
+- Anything you open can be closed again: order lists, earlier turns. With many refundable orders, “Select all” or “Only instant refunds” ticks them; the button still has to be pressed.
 
 ### Preferences
 
@@ -99,7 +100,7 @@ The 文A button at the top right switches between Chinese and English on every p
 ### Library
 
 - 200 rules and 1,000 products on one page, with products grouped into 16 departments, filtered as you type.
-- The outline follows your scroll; click an entry to open its full text in place.
+- The outline follows your scroll, and clicking the open department folds it; click an entry to open its full text in place. “All of these” shows two lines at first and can be opened and closed.
 
 ### Guide
 
@@ -127,13 +128,13 @@ Press “Never mind”, or just say so. Nothing changes until you confirm.
 
 ### Why can't 1002 be refunded?
 
-It is still in transit. An order can be refunded when it is paid, either placed or delivered, and has no refund yet.
+It is still in transit. An order can be refunded when it is paid, has no refund yet, and is either not shipped or already delivered.
 
 ### Does a refund wait for review?
 
-Within seven days of delivery, and with no special return requirement on the product, pressing “Confirm refund” completes it at once.
+If it has not shipped, pressing “Cancel and refund” cancels the order and refunds it at once. Within seven days of delivery, and with no special return requirement on the product, “Confirm refund” completes it at once. Neither waits for review.
 
-In these cases “Submit request” only records it; it waits for a review reply and may not be approved: more than seven days after delivery; not shipped yet; food, personal-care items and devices that need activation, because the packaging, seal or account link must be checked first.
+In these cases “Submit request” only records it; it waits for a review reply and may not be approved: more than seven days after delivery; food, personal-care items and devices that need activation, because the packaging, seal or account link must be checked first.
 
 ### What are recommendations based on?
 
@@ -213,11 +214,12 @@ Use customer_a; 20 of the 30 orders can be refunded.
 
 1. `I want to return a few things` A slip with tick boxes, newest first; open the rest with one click.
 2. `actually, leave it` The slip is withdrawn. Nothing was requested.
-3. `return the speaker, the sound is so-so` A refund slip for 1006, 59.99.
-4. Press “Confirm refund”, then refresh the page The slip is stamped “Refunded”, and only once.
-5. `return the headphones too` They are past seven days, so the slip says it needs a review.
-6. Press “Submit request”, then ask `have the headphones been refunded?` It says the request is only recorded and awaits a review reply.
-7. `if my latest keyboard has been delivered, refund it` That keyboard is still in transit, so no slip.
+3. `cancel the earbuds that haven't shipped` A slip for 1096; after “Cancel and refund” the order is cancelled and refunded.
+4. `return the speaker, the sound is so-so` A refund slip for 1006, 59.99.
+5. Press “Confirm refund”, then refresh the page The slip is stamped “Refunded”, and only once.
+6. `return the headphones too` They are past seven days, so the slip says it needs a review.
+7. Press “Submit request”, then ask `have the headphones been refunded?` It says the request is only recorded and awaits a review reply.
+8. `if my latest keyboard has been delivered, refund it` That keyboard is still in transit, so no slip.
 
 ### Rules and products
 
