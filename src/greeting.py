@@ -43,6 +43,16 @@ def bought(orders, products):
     return {p['doc'] for p in products.values() if p.get('doc')}, {c for c, days in dates.items() if len(days) == 1 and days[0] <= REPEAT_DAYS}
 
 
+def had(orders, products):
+    """每个品类他手上最近买的一件：(名称, 几天前)。取消和退掉的不算。"""
+    kinds = {}
+    for order in orders:
+        product = products.get(order['order_id'])
+        if product and order['order_status'] != 'cancelled' and order['payment_status'] != 'refunded':
+            kinds.setdefault(product['category'], (product['name'], (date.today() - date.fromisoformat(order['order_date'])).days))
+    return kinds
+
+
 def reasons(orders, products, said, profile, settings, sky, festival, day_off, pages):
     """可以拿来推荐的事实。text 写给模型，detail 写给客户看，query 是去资料库找候选的话；没有 query 的只用在问候里。"""
     rows = []
@@ -50,7 +60,7 @@ def reasons(orders, products, said, profile, settings, sky, festival, day_off, p
     if festival:
         add('festival', '节日：' + festival['text'], '' if festival['solemn'] else f"{festival['name']}用得上的、应景的东西", festival['name'])
     if sky:
-        add('weather', '天气：' + sky['text'], sky['text'].split('。')[0], sky['city'])
+        add('weather', '天气：' + sky['text'], sky['text'].split('。')[0], {k: sky[k] for k in ('word', 'now', 'low', 'high') if k in sky})
     if day_off:
         add('day_off', '放假：' + day_off, '放假出门、在家休息')
     for page in pages[:4]:
@@ -59,29 +69,33 @@ def reasons(orders, products, said, profile, settings, sky, festival, day_off, p
     for order in orders:
         product = products.get(order['order_id'])
         if product and order['order_status'] != 'cancelled':
-            kinds.setdefault(product['category'], []).append((order['order_date'], product['name']))
+            kinds.setdefault(product['category'], []).append((order['order_date'], product['name'], order['order_id']))
     # 买得最多的两类，加上最近买的两类。
     for category in dict.fromkeys([*sorted(kinds, key=lambda k: -len(kinds[k]))[:2], *list(kinds)[:2]]):
-        add('orders', f"他买过的{category}：{'、'.join(f'{day} {name}' for day, name in kinds[category][:3])}", f'已经有{category}，平时搭配着用、用完要补的东西', kinds[category][0][1])
+        day, name, order_id = kinds[category][0]
+        add('orders', f"他买过的{category}：{'、'.join(f'{day} {name}' for day, name, _ in kinds[category][:3])}", f'已经有{category}，平时搭配着用、用完要补的东西', {'order': order_id, 'name': name, 'date': day})
     for text in said:
         add('talk', f'他说过：{text}', text, text)
     for key in SHOPPING:
         if key in settings:
             value = readable(key, settings[key]['value'])
-            add('profile', f'他定下的{NAMES[key]}：{value}', '' if key == 'shopping_budget' else value)
+            add('profile', f'他定下的{NAMES[key]}：{value}', '' if key == 'shopping_budget' else value, value)
     for key in ABOUT:
         if key in profile:
-            add('profile', f'他的情况：{profile[key]}', profile[key])
+            add('profile', f'他的情况：{profile[key]}', profile[key], profile[key])
     return rows
 
 
 def briefing(rows, groups, clock, profile, orders, products):
     """写给问候 Agent 的事实，候选列在各自的事实下面。同一件商品的说明只写一次。"""
-    told, parts = set(), [f"此刻：{clock:%Y-%m-%d} 星期{'一二三四五六日'[clock.weekday()]} {clock:%H:%M}（{part_of_day(clock)}）"]
+    mine, told, parts = had(orders, products), set(), [f"此刻：{clock:%Y-%m-%d} 星期{'一二三四五六日'[clock.weekday()]} {clock:%H:%M}（{part_of_day(clock)}）"]
     for number, (row, goods) in enumerate(zip(rows, groups), 1):
         lines = [f'[{number}] {row["text"]}']
         for item in goods:
-            lines.append(f"  - {item['id']} {item['name']}" + ('' if item['id'] in told else f"（{item['category']}）：{item['about']}"))
+            about = f"（{item['category']}）：{item['about']}"
+            if owned := mine.get(item['category']):
+                about += f"。他已有同类：{owned[0]}，{owned[1]} 天前买的"
+            lines.append(f"  - {item['id']} {item['name']}" + ('' if item['id'] in told else about))
             told.add(item['id'])
         parts.append('\n'.join(lines))
     # 没有的也要写明，不写它会自己猜一个。

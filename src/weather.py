@@ -56,4 +56,4 @@ def read(city, country, data, clock):
     text += '，紫外线很强' if clock.hour < 16 and uv >= STRONG_UV else ''
     text += f"。明天 {WORDS.get(daily['weather_code'][today + 1], '')}，{span(today + 1)}"
     sky = 'snow' if any(code in SNOW for _, code in rest) else 'rain' if wet else 'sun' if sunny else 'cold' if now <= FREEZING else ''
-    return {'city': city, 'country': country, 'text': text, 'sky': sky}
+    return {'city': city, 'country': country, 'text': text, 'sky': sky, 'word': WORDS.get(hourly['weather_code'][at], ''), 'now': now, 'low': low, 'high': high}

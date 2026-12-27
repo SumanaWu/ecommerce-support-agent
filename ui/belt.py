@@ -207,6 +207,8 @@ def wear(index, sky):
     if sky == 'rain':
         return line('M0 0v-20', DEEP, 2.5) + shape('M-30-14C-28-27-16-34 0-34S28-27 30-14C25-19 15-19 10-14 5-19-5-19-10-14-15-19-25-19-30-14z', (PEACH, SAGE, BLUE)[index % 3])
     if sky == 'sun':
+        if index % 2:  # 一半戴草帽，一半打遮阳伞
+            return line('M0 0L4-22', DEEP, 2.2) + '<g transform="translate(4 -22) rotate(11)">' + shape('M-29 0C-25-13-13-18 0-18S25-13 29 0z', PEACH) + shape('M-10 0C-9-12-4-18 0-18S9-12 10 0z', PAPER) + dot(0, -19, 2.2, DEEP) + '</g>'
         return shape('M-12-5C-12-15-8-19 0-19S12-15 12-5z', GOLD) + dot(0, -3, 26, GOLD, 4.5) + shape('M-12-7h24v3h-24z', RUST)
     return ''
 

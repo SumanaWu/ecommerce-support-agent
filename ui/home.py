@@ -46,6 +46,18 @@ def spoken(answer, profile):
     return tr('{0}，{1}', who, text) if who else text
 
 
+def evidence(pick, city):
+    """悬停时给客户看的依据：具体是哪笔订单、当时什么天气、哪句话或哪条偏好。"""
+    kind, detail = pick['kind'], pick.get('detail')
+    if kind == 'orders' and isinstance(detail, dict):
+        return tr('订单 {0}：{1}，{2} 下单', detail['order'], detail['name'], detail['date'])
+    if kind == 'weather' and isinstance(detail, dict) and detail:
+        return tr('{0}现在{1} {2}℃，今天 {3}～{4}℃', tr(city), tr(detail['word']), detail['now'], detail['low'], detail['high'])
+    if kind == 'talk':
+        return detail
+    return tr(detail) if kind == 'profile' and detail else ''
+
+
 def cards(svc, picks, city):
     """推荐的商品：名称、品牌和标价现从资料库取，模型只给了编号和理由。资料库里已经没有的跳过。"""
     rows, goods, end = [], svc.knowledge.goods([p['id'] for p in picks]), '_en' if english() else ''
@@ -53,7 +65,7 @@ def cards(svc, picks, city):
         name, brand = item['name' + end], item['brand' + end]
         rows.append({'icon': art.icon(item['category'], 34), 'tone': TONES[pick['kind']], 'name': name.removeprefix(brand).strip() or name, 'brand': brand, 'price': money(item['price']), 'reason': pick['reason'],
             'why': pick['detail'] if pick['kind'] == 'festival' else tr(WHY[pick['kind']], tr(city)) if pick['kind'] == 'weather' else tr(WHY[pick['kind']]),
-            'detail': pick['detail'] if pick['kind'] in ('orders', 'talk') else '', 'ask': tr('介绍一下 {0}', name)})
+            'detail': evidence(pick, city), 'ask': tr('介绍一下 {0}', name)})
     return rows
 
 

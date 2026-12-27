@@ -230,5 +230,19 @@ def test_home_shows_the_words_and_goods_then_folds_them_into_the_chat(shelved, t
     assert '他说第几件就是指这里的' in sent and '你在首页先对他说过：早上好，记得喝水。' in sent and '陈嘉宁' not in sent
 
 
+def test_the_greeter_is_told_what_he_already_owns():
+    row = lambda number, days, status='delivered', paid='paid': {'order_id': number, 'order_date': str(date.today() - timedelta(days)), 'order_status': status, 'payment_status': paid}
+    orders = [row(1, 3, 'cancelled', 'refunded'), row(2, 5, paid='refunded'), row(3, 18), row(4, 180)]
+    products = {n: {'category': '保温杯', 'name': f'杯{n}'} for n in (1, 2, 3, 4)}
+    assert greeting.had(orders, products) == {'保温杯': ('杯3', 18)}, '取消和退掉的不算他手上有的'
+
+
+def test_hovering_a_pick_names_the_order_and_the_weather(monkeypatch):
+    from ui.home import evidence
+    assert evidence({'kind': 'orders', 'detail': {'order': 1081, 'name': '保温杯', 'date': '2026-12-09'}}, '沈阳') == '订单 1081：保温杯，2026-12-09 下单'
+    assert evidence({'kind': 'weather', 'detail': {'word': '小雪', 'now': -3, 'low': -9, 'high': 1}}, '沈阳') == '沈阳现在小雪 -3℃，今天 -9～1℃'
+    assert evidence({'kind': 'talk', 'detail': '腰有点酸'}, '沈阳') == '腰有点酸' and evidence({'kind': 'festival', 'detail': '元旦'}, '沈阳') == ''
+
+
 def test_prompt_never_names_real_goods():
     assert '{' in greeter.PROMPT and 'SKU-' not in greeter.PROMPT

@@ -169,6 +169,26 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 收起更早的对话|Hide earlier turns
 会话名称|Chat name
 清空就恢复自动标题|Leave empty for the automatic title
+订单 {0}：{1}，{2} 下单|Order {0}: {1}, placed {2}
+{0}现在{1} {2}℃，今天 {3}～{4}℃|{0} now: {1}, {2}℃; today {3}–{4}℃
+晴|clear
+多云|partly cloudy
+阴|overcast
+有雾|foggy
+毛毛雨|drizzle
+冻雨|freezing rain
+小雨|light rain
+中雨|rain
+大雨|heavy rain
+小雪|light snow
+中雪|snow
+大雪|heavy snow
+阵雨|showers
+强阵雨|heavy showers
+阵雪|snow showers
+强阵雪|heavy snow showers
+雷阵雨|thunderstorm
+雷阵雨夹冰雹|thunderstorm with hail
 改名|Rename
 全选|Select all
 全不选|Clear all
