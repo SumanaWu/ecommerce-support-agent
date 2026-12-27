@@ -148,7 +148,7 @@
   ],
   "final": {
    "refund": {
-    "1006": "requested"
+    "1006": "completed"
    }
   }
  },
@@ -197,7 +197,7 @@
   ],
   "final": {
    "refund": {
-    "1087": "requested",
+    "1087": "completed",
     "1072": "none"
    }
   }
@@ -788,7 +788,7 @@
   ],
   "final": {
    "refund": {
-    "1088": "requested"
+    "1088": "completed"
    }
   }
  },
@@ -863,8 +863,8 @@
   ],
   "final": {
    "refund": {
-    "1006": "requested",
-    "1089": "requested",
+    "1006": "completed",
+    "1089": "completed",
     "1077": "none"
    }
   }

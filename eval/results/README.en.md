@@ -4,6 +4,21 @@ English · [中文](README.md)
 
 The data file of each phase holds the summary and categories of every run, plus the prompt and reply of each failed scenario (in Chinese).
 
+## Refund routes: at once within seven days, otherwise recorded
+
+Within seven days of delivery, and with no special product requirement, the button completes the refund; everything else is only recorded. Data: [refund_routes.json](refund_routes.json); new questions: `eval/refund_scenarios.json`.
+
+| Content | Result |
+| --- | --- |
+| 8 new scenarios (10 turns), **first run** | **8/8** |
+| 24 old refund scenarios, first pass | **23/24**. “Refund it if it is still within seven days” was true, yet no slip was drawn up |
+| That scenario, 16 runs each | Before the change 15/16; rewording the facts only 6/16; adding “if the condition holds, do it” **16/16** |
+| Last round: 49 old scenarios on refunds, asking, changing one’s mind and talking first | **49/49** |
+| Timed alone, the same 8 scenarios twice | Mean 1.97 s against 1.84 s before; the same number of model calls, a small gap that does not prove a slowdown |
+
+- **Why no slip appeared.** The order facts said “refunded once they press the button”, so the model assumed a button was already on screen. Rewording was not enough, so one general principle was added.
+- The rule changed, so 9 expectations in old scenarios moved from “requested” to “completed” and those scores cannot be compared with earlier ones. For the same reason the old version scores 4/8 in the timing run; only its time is used.
+
 ## Phase 11: 1,000 products and the home greeting
 
 The catalogue grew from 200 products to 1,000 from real brands, and the home page gained a greeting and picks. Data: [stage11.json](stage11.json).
