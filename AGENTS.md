@@ -9,7 +9,7 @@
 ## 命令
 
 ```bash
-source .venv/bin/activate                   # 有的机器上 python 是指向系统 Python 的别名，激活也换不过来，就写 .venv/bin/python
+source .venv/bin/activate                   # 激活后 python -V 应是 3.11；项目文件夹挪过位置激活会失效，要重建 .venv
 docker compose up -d qdrant                 # 资料库向量服务
 python -m streamlit run app.py              # 页面，默认 8501
 python -m pytest -q                         # 离线测试，不需要密钥
