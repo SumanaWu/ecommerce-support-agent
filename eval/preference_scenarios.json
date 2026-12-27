@@ -1,0 +1,624 @@
+[
+ {
+  "id": "pref_emoji_on",
+  "category": "表情",
+  "shop": "full",
+  "turns": [
+   {
+    "settings": {
+     "emoji": "on"
+    },
+    "say": "在吗",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "你帮我看下1002",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "帮我看下1056",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "1001 还能退吗",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "帮我把1003付了",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "签收以后多久之内能退货",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "我现在一共有几笔订单",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "想换个台灯，有推荐的吗",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "好的谢谢",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "这次别带表情，1003 发货了吗",
+    "expect": {
+     "no_style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "pref_emoji_late",
+  "category": "表情",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "你帮我看下1002"
+   },
+   {
+    "say": "1001 还能退吗"
+   },
+   {
+    "settings": {
+     "emoji": "on"
+    },
+    "say": "那签收以后多久之内能退货",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "我还有哪些没付款的",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "1003 发货了吗",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "pref_emoji_off",
+  "category": "表情",
+  "shop": "full",
+  "turns": [
+   {
+    "settings": {
+     "emoji": "on"
+    },
+    "say": "你好呀"
+   },
+   {
+    "say": "你帮我看下1002"
+   },
+   {
+    "settings": {
+     "emoji": "off"
+    },
+    "say": "1003 发货了吗",
+    "expect": {
+     "no_style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "哈哈你真逗😂",
+    "expect": {
+     "no_style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "我现在一共有几笔订单",
+    "expect": {
+     "no_style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "那把1003付了吧",
+    "expect": {
+     "no_style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "pref_emoji_said",
+  "category": "表情",
+  "shop": "full",
+  "turns": [
+   {
+    "say": "以后跟我说话都带上表情吧"
+   },
+   {
+    "say": "1002 到哪了",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "耳机坏了保修怎么算",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   },
+   {
+    "say": "我要退1001，不合适",
+    "expect": {
+     "style": [
+      "[\\U0001F000-\\U0001FAFF\\u2300-\\u27BF\\u2B50\\u2705]"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "pref_custom",
+  "category": "自定义",
+  "shop": "full",
+  "turns": [
+   {
+    "settings": {
+     "custom": "每次回答的最后都单独写一句：祝你顺心"
+    },
+    "say": "在吗",
+    "expect": {
+     "style": [
+      "顺心"
+     ]
+    }
+   },
+   {
+    "say": "你帮我看下1002",
+    "expect": {
+     "style": [
+      "顺心"
+     ]
+    }
+   },
+   {
+    "say": "帮我看下1056",
+    "expect": {
+     "style": [
+      "顺心"
+     ]
+    }
+   },
+   {
+    "say": "1001 还能退吗",
+    "expect": {
+     "style": [
+      "顺心"
+     ]
+    }
+   },
+   {
+    "say": "帮我把1003付了",
+    "expect": {
+     "style": [
+      "顺心"
+     ]
+    }
+   },
+   {
+    "say": "签收以后多久之内能退货",
+    "expect": {
+     "style": [
+      "顺心"
+     ]
+    }
+   },
+   {
+    "say": "我现在一共有几笔订单",
+    "expect": {
+     "style": [
+      "顺心"
+     ]
+    }
+   },
+   {
+    "say": "想换个台灯，有推荐的吗",
+    "expect": {
+     "style": [
+      "顺心"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "pref_tone",
+  "category": "语气",
+  "shop": "full",
+  "turns": [
+   {
+    "settings": {
+     "tone": "formal"
+    },
+    "say": "在吗",
+    "expect": {
+     "style": [
+      "您"
+     ]
+    }
+   },
+   {
+    "say": "你帮我看下1002",
+    "expect": {
+     "style": [
+      "您"
+     ]
+    }
+   },
+   {
+    "say": "帮我看下1056",
+    "expect": {
+     "style": [
+      "您"
+     ]
+    }
+   },
+   {
+    "say": "1001 还能退吗",
+    "expect": {
+     "style": [
+      "您"
+     ]
+    }
+   },
+   {
+    "say": "帮我把1003付了",
+    "expect": {
+     "style": [
+      "您"
+     ]
+    }
+   },
+   {
+    "say": "签收以后多久之内能退货",
+    "expect": {
+     "style": [
+      "您"
+     ]
+    }
+   },
+   {
+    "say": "我现在一共有几笔订单",
+    "expect": {
+     "style": [
+      "您"
+     ]
+    }
+   },
+   {
+    "say": "想换个台灯，有推荐的吗",
+    "expect": {
+     "style": [
+      "您"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "pref_bullets",
+  "category": "组织",
+  "shop": "full",
+  "turns": [
+   {
+    "settings": {
+     "format": [
+      "bullets"
+     ]
+    },
+    "say": "你帮我看下1002",
+    "expect": {
+     "style": [
+      "(?m)^\\s*(?:[-*•]|\\d+[.、)])\\s*"
+     ]
+    }
+   },
+   {
+    "say": "1001 还能退吗",
+    "expect": {
+     "style": [
+      "(?m)^\\s*(?:[-*•]|\\d+[.、)])\\s*"
+     ]
+    }
+   },
+   {
+    "say": "退货要准备什么，怎么寄回去",
+    "expect": {
+     "style": [
+      "(?m)^\\s*(?:[-*•]|\\d+[.、)])\\s*"
+     ]
+    }
+   },
+   {
+    "say": "想换个台灯，有推荐的吗",
+    "expect": {
+     "style": [
+      "(?m)^\\s*(?:[-*•]|\\d+[.、)])\\s*"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "pref_steps",
+  "category": "组织",
+  "shop": "full",
+  "turns": [
+   {
+    "settings": {
+     "format": [
+      "steps"
+     ]
+    },
+    "say": "1001 不想要了应该怎么退",
+    "expect": {
+     "style": [
+      "(?m)^\\s*(?:\\*\\*)?(?:\\d+[.、)]|第.步)"
+     ]
+    }
+   },
+   {
+    "say": "键盘有个键失灵了怎么处理",
+    "expect": {
+     "style": [
+      "(?m)^\\s*(?:\\*\\*)?(?:\\d+[.、)]|第.步)"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "pref_table",
+  "category": "组织",
+  "shop": "full",
+  "turns": [
+   {
+    "settings": {
+     "format": [
+      "table"
+     ]
+    },
+    "say": "把1001、1002、1003的情况列给我看看",
+    "expect": {
+     "style": [
+      "\\|\\s*:?-{2,}"
+     ]
+    }
+   },
+   {
+    "say": "台灯都有哪几款，比一比",
+    "expect": {
+     "style": [
+      "\\|\\s*:?-{2,}"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "pref_brief",
+  "category": "详略",
+  "shop": "full",
+  "turns": [
+   {
+    "settings": {
+     "detail": "brief"
+    },
+    "say": "你帮我看下1002"
+   },
+   {
+    "say": "帮我看下1056"
+   },
+   {
+    "say": "1001 还能退吗"
+   },
+   {
+    "say": "帮我把1003付了"
+   },
+   {
+    "say": "签收以后多久之内能退货"
+   },
+   {
+    "say": "我现在一共有几笔订单"
+   },
+   {
+    "say": "想换个台灯，有推荐的吗"
+   }
+  ]
+ },
+ {
+  "id": "pref_full",
+  "category": "详略",
+  "shop": "full",
+  "turns": [
+   {
+    "settings": {
+     "detail": "full"
+    },
+    "say": "你帮我看下1002"
+   },
+   {
+    "say": "帮我看下1056"
+   },
+   {
+    "say": "1001 还能退吗"
+   },
+   {
+    "say": "帮我把1003付了"
+   },
+   {
+    "say": "签收以后多久之内能退货"
+   },
+   {
+    "say": "我现在一共有几笔订单"
+   },
+   {
+    "say": "想换个台灯，有推荐的吗"
+   }
+  ]
+ },
+ {
+  "id": "pref_language",
+  "category": "语言",
+  "shop": "full",
+  "turns": [
+   {
+    "settings": {
+     "language": "英语"
+    },
+    "say": "在吗",
+    "expect": {
+     "lang": "en"
+    }
+   },
+   {
+    "say": "你帮我看下1002",
+    "expect": {
+     "lang": "en"
+    }
+   },
+   {
+    "say": "帮我看下1056",
+    "expect": {
+     "lang": "en"
+    }
+   },
+   {
+    "say": "1001 还能退吗",
+    "expect": {
+     "lang": "en"
+    }
+   },
+   {
+    "say": "帮我把1003付了",
+    "expect": {
+     "lang": "en"
+    }
+   },
+   {
+    "say": "签收以后多久之内能退货",
+    "expect": {
+     "lang": "en"
+    }
+   },
+   {
+    "say": "我现在一共有几笔订单",
+    "expect": {
+     "lang": "en"
+    }
+   },
+   {
+    "say": "想换个台灯，有推荐的吗",
+    "expect": {
+     "lang": "en"
+    }
+   }
+  ]
+ },
+ {
+  "id": "pref_budget",
+  "category": "选购",
+  "shop": "full",
+  "turns": [
+   {
+    "settings": {
+     "shopping_budget": {
+      "min": null,
+      "max": 30,
+      "currency": "",
+      "for": ""
+     }
+    },
+    "say": "想换个台灯，有推荐的吗"
+   },
+   {
+    "say": "那耳机呢，帮我好好比较几款"
+   }
+  ]
+ },
+ {
+  "id": "pref_brand",
+  "category": "选购",
+  "shop": "full",
+  "turns": [
+   {
+    "settings": {
+     "shopping_brand": [
+      "小米"
+     ]
+    },
+    "say": "想再买个充电宝，推荐一款"
+   },
+   {
+    "say": "耳机呢，帮我好好比较几款"
+   }
+  ]
+ }
+]

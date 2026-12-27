@@ -3,6 +3,7 @@
 题目只检查客户看得到的结果（回答、引用、单子、数据库），不检查中间用了哪些工具。
 单子、数据库和记忆由程序判定，错一点就不通过；用词和引用对不上时，交给更强的模型看意思对不对。
 旧题集用前 10 笔样例订单；题目写了 "shop": "full" 时用全部 100 笔。
+某一轮写了 "settings" 时，先像在偏好页那样改好长期偏好再说话；"style" 和 "no_style" 查回答的样子，由程序判定，不交给评审。
   python eval/run_quality.py --report out.json --jobs 4 [--scenarios eval/broad_scenarios.json] [--only ref]
   python eval/run_quality.py --report out.json --memory
 """
@@ -68,6 +69,7 @@ def check_turn(expect, final):
     """返回（必须满足的，用词和引用上的）两类没通过的断言。"""
     failed, wording, reply = [], [], final.get('reply', '')
     docs = documents(final)
+    said = reply
     reply += ' '.join(f"[订单卡片 {c['order_id']}]" for c in final.get('order_cards') or [])
     actions = sorted(f"{s['kind']}:{s['order_id']}:{s['status']}" for s in final['slips'] if s['kind'] in {'payment', 'refund'})
     if 'actions' in expect and actions != sorted(expect['actions']):
@@ -86,8 +88,10 @@ def check_turn(expect, final):
             wording.append(f'引用的 {prefix} 资料少于 {count} 份')
     if expect.get('sources') and not final.get('sources'):
         wording.append('没有来源')
-    if expect.get('lang') == 'en' and len(re.findall(r'[\u4e00-\u9fff]', reply)) > .25 * max(1, len(re.findall(r'[A-Za-z]', reply))):
+    if expect.get('lang') == 'en' and len(re.findall(r'[\u4e00-\u9fff]', said)) > .25 * max(1, len(re.findall(r'[A-Za-z]', said))):
         failed.append('回复不是英文')
+    failed += [f'样子不对，缺少 /{p}/' for p in expect.get('style', []) if not re.search(p, said)]
+    failed += [f'样子不对，不应出现 /{p}/' for p in expect.get('no_style', []) if re.search(p, said)]
     if final['status'] != 'completed':
         failed.append(f"状态 {final['status']} {final.get('reason_code', '')}")
     return failed, wording
@@ -172,6 +176,8 @@ def run_scenarios(args, recorder, root, live):
         user = scenario.get('user', 'customer_a')
         record = {'id': scenario['id'], 'category': scenario['category'], 'turns': [], 'failed': []}
         for number, turn in enumerate(scenario['turns'], 1):
+            for key, value in turn.get('settings', {}).items():
+                service.store.set(user, key, value)
             recorder.take()
             started, item = time.monotonic(), {'say': turn['say']}
             try:
