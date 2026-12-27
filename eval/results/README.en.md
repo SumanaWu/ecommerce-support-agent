@@ -16,13 +16,13 @@ The catalogue grew from 200 products to 1,000 from real brands, and the home pag
 | Home greeting, 10 new situations, **first run** | Every pick passed; **1 greeting contradicted the facts, missing the target of none**; fit 3.8, tact 3.9 |
 | With and without the profile, same 10, blind | Fit 0.05 higher, **95% interval −0.35 to 0.45, so no proven gain** |
 | Timed alone, the same 16 everyday questions | Mean **1.34 s**; the previous version, timed right after, 1.52 s |
-| Time until the greeting is ready, real weather and search | Median 3.2 s over 5 customers, **slightly over the 3 s target**; the page does not wait |
+| Time until the greeting is ready, real weather and search | Median **2.5 s** over 5 customers (3.2 s with the embedded test store), within the 3 s target; the page does not wait |
 
 - **The judge misses errors.** It passed both wrong answers above; they were found by reading every reply, and the human result is the one recorded.
 - **The contradiction:** on 4 January it said Lunar New Year was coming soon. With no festival or weather, the facts used to say nothing and the model guessed. They now say so explicitly, and it passed a recheck. Without weather it may still say “it’s cold” from the season.
 - **Some picks still miss.** A cup-holder phone mount for cars went to a cyclist, and heat patches to a customer on a hot day (out-of-season goods are now ruled out). Code checks IDs and reasons; whether a product suits the need is up to the model.
 - **What the timing found.** With more products every message rescanned the whole library, averaging 1.89 s at first. Caching the outline by file time and indexing product IDs brought it to 1.34 s.
-- **Part of the greeting time is the test setup.** Evaluation uses an embedded vector store, where finding candidates takes about 0.9 s and encoding only 0.03 s of it. The Qdrant server should be faster but has not been measured.
+- **Part of the greeting time is the test setup.** Finding candidates takes about 0.9 s in the embedded store and about 0.2 s with the real Qdrant server. The first greeting after the app starts also waits for the E5 model to load, about 14 s when measured.
 - The 16 questions are new, not those of phase 10, so the previous version was rerun on them too.
 
 ## Phase 10 follow-up: return periods and unwanted slips
