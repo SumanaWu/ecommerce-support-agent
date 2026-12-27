@@ -30,6 +30,14 @@ def test_simple_question_takes_one_call_with_fresh_orders_in_hand(svc, team):
     assert '1002｜' in facts and '已发货，运输中' in facts and '1009' not in facts and '键盘呢' in facts
 
 
+def test_orders_sit_before_the_history_so_the_model_service_can_cache_them(svc, team):
+    ask(svc, '第一句')
+    ask(svc, '第二句')
+    messages = team.seen['lead'][-1]
+    assert '他的全部订单' in messages[1].content and '第一句' in messages[2].content
+    assert '他的全部订单' not in messages[-1].content and '第二句' in messages[-1].content
+
+
 def test_lead_can_look_again_after_seeing_results(stocked, team):
     team.says('lead', call('search_library', queries=['退货期限']), call('browse_products', categories=['升降桌']), '七天内可以退[POL-001]，桌子承重10千克[CAT-01]。编的[POL-999]')
     turn = ask(stocked, '桌子能退吗')

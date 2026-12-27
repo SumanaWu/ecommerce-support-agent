@@ -93,8 +93,9 @@ def tally(orders):
 
 
 def facts(orders, products, open_slips, talked, earlier, owned, found, library_note, person='', opening='', likes=''):
-    """这条消息附带的事实。"""
+    """返回两段事实：很少变的（订单、买过的商品）和随这句话走的。"""
     parts = [f'今天：{date.today().isoformat()}', (f'他的全部订单（刚读取，最近下单的在前；{tally(orders)}）：\n' if orders else '他的全部订单：') + ('\n'.join(describe_order(o, products.get(o['item'])) for o in orders) or '没有订单')]
+    steady, parts = parts, []
     parts.append('屏幕上等客户点按钮的单子：\n' + '\n'.join(f"{s['slip_id'][:6]} {slips.KINDS[s['kind']]}" + (f" 订单 {s['order_id']} 金额 {s['amount']}" if s['order_id'] else '') + '：客户还没点按钮，没有办理' for s in open_slips) if open_slips else '屏幕上没有等客户点按钮的单子')
     if talked:
         parts.append('这次会话里依次谈过的订单（先谈的在前）：' + '、'.join(map(str, talked)))
@@ -103,19 +104,24 @@ def facts(orders, products, open_slips, talked, earlier, owned, found, library_n
     if opening:
         parts.append(opening)
     if owned:
-        parts.append('他买过的商品的说明：\n' + owned)
+        steady.append('他买过的商品的说明：\n' + owned)
     if likes:
         parts.append('他定下的购物偏好（推荐商品时照着选）：\n' + likes)
     if person:
         parts.append('他是什么样的人（只在推荐商品时参考）：\n' + person)
     parts.append('用他这句话查到的资料：\n' + (found or library_note or '没有'))
-    return '\n\n'.join(parts)
+    return '\n\n'.join(steady), '\n\n'.join(parts)
 
 
 def opened(opening, offered):
     """这次会话开头首页上说过的话和摆出来的商品，客户会说“第二件”。"""
     said = f"你在首页先对他说过：{opening['greeting']}\n" if opening.get('greeting') else ''
     return said + ('首页上按这个顺序给他看了几件商品，他说第几件就是指这里的：\n' + offered if offered else '')
+
+
+def known(steady):
+    """很少变的事实放在对话历史前面，模型服务才能缓存；所以要说明它比历史里的旧说法新。"""
+    return HumanMessage(content=f'下面是刚从系统读出来的现状，后面对话里更早的说法和它不一致时，以它为准。\n\n{steady}')
 
 
 def ask(message, briefing, preferences, language, event=''):
