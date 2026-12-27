@@ -187,6 +187,12 @@ Stop the app, edit the `knowledge` folder, run `python -m scripts.ingest_knowled
 
 The message was not finished, usually because the network or the model was busy. Try again continues from where it stopped, or you can simply send something new.
 
+### Why is python still the system version after activating the environment?
+
+Most likely the project folder was moved or renamed. A virtual environment stores the path it was created in, so activating it stops working somewhere else. After activating, run `python -V`; if it is not 3.11, rebuild the environment in the new place.
+
+Stop the app, then run these in the project folder, in order: `rm -rf .venv`, `python3.11 -m venv .venv`, `source .venv/bin/activate`, `python -m pip install -r requirements.txt`. Orders, chats and the library are not affected, and nothing needs importing again.
+
 ## Scripts
 
 To get to know the multi-agent store assistant, follow the steps below and tick each one when it is done. Progress is saved in this browser.

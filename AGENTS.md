@@ -9,7 +9,7 @@
 ## 命令
 
 ```bash
-source .venv/bin/activate                   # 激活后 python -V 应是 3.11；项目文件夹挪过位置激活会失效，要重建 .venv
+source .venv/bin/activate                   # 激活后 python -V 应是 3.11；不是就重建 .venv，多半是项目文件夹挪过位置，步骤见使用说明的常见问题
 docker compose up -d qdrant                 # 资料库向量服务
 python -m streamlit run app.py              # 页面，默认 8501
 python -m pytest -q                         # 离线测试，不需要密钥
