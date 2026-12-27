@@ -12,7 +12,9 @@ TABLES = ('settings (user_id TEXT, key TEXT, value TEXT, source TEXT, quote TEXT
     'learning_jobs (user_id TEXT, request_id TEXT, attempts INTEGER DEFAULT 0, next_at TEXT, error TEXT, PRIMARY KEY(user_id,request_id))',
     'current_sessions (user_id TEXT PRIMARY KEY, session_id TEXT NOT NULL)',
     'titles (user_id TEXT, session_id TEXT, title TEXT, PRIMARY KEY(user_id,session_id))',
-    'cleared (user_id TEXT, session_id TEXT, cleared_at TEXT, PRIMARY KEY(user_id,session_id))')
+    'cleared (user_id TEXT, session_id TEXT, cleared_at TEXT, PRIMARY KEY(user_id,session_id))',
+    'greetings (user_id TEXT, session_id TEXT, mark TEXT, payload TEXT, created_at TEXT, PRIMARY KEY(user_id,session_id))',
+    'city_news (city TEXT, day TEXT, searches INTEGER, last_at TEXT, pages TEXT, PRIMARY KEY(city,day))')
 
 
 def now():
@@ -36,6 +38,31 @@ class SupportStore:
         db = sqlite3.connect(self.path, timeout=20)
         db.row_factory = sqlite3.Row
         return db
+
+    # 首页问候 --------------------------------------------------------------
+    def greeting(self, user_id, session_id):
+        with self.connect() as db:
+            row = db.execute('SELECT * FROM greetings WHERE user_id=? AND session_id=?', (user_id, session_id)).fetchone()
+        return {**json.loads(row['payload']), 'mark': row['mark'], 'created_at': row['created_at']} if row else {}
+
+    def keep_greeting(self, user_id, session_id, mark, payload):
+        with self.connect() as db:
+            db.execute('INSERT OR REPLACE INTO greetings VALUES (?,?,?,?,?)', (user_id, session_id, mark, dump(payload), now()))
+
+    def claim_search(self, city, at, most, hours):
+        """返回（当天搜到过的网页，这次该用第几个话题去搜）。次数用完或刚搜过时不再搜，第二项是空的。"""
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT * FROM city_news WHERE city=? AND day=?', (city, at[:10])).fetchone()
+            done, pages = (row['searches'], json.loads(row['pages'])) if row else (0, [])
+            if done >= most or row and moment(at) - moment(row['last_at']) < timedelta(hours=hours):
+                return pages, None
+            db.execute('INSERT OR REPLACE INTO city_news VALUES (?,?,?,?,?)', (city, at[:10], done + 1, at, dump(pages)))
+        return pages, done
+
+    def keep_pages(self, city, at, pages):
+        with self.connect() as db:
+            db.execute('UPDATE city_news SET pages=? WHERE city=? AND day=?', (dump(pages), city, at[:10]))
 
     # 长期 -----------------------------------------------------------------
     def settings(self, user_id):
