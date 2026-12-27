@@ -41,6 +41,7 @@ class State(TypedDict, total=False):
     talk: list
     wants: bool
     preferences: str
+    likes: str
     language: str
     briefing: str
     messages: Annotated[list, operator.add]
@@ -80,7 +81,7 @@ def gather(state):
     offered = desk.show(filter(None, (desk.library.sheet(p['id']) for p in opening.get('picks', []))))
     waiting = [s for s in slips.listed(state['user_id'], state['session_id']) if s['status'] == 'open']
     person = portrait(get_customers(state['root']).profile(state['user_id']), habits(orders, products)) if enabled('profile') else ''
-    briefing = lead.facts(orders, products, waiting, state.get('talked') or [], state.get('earlier') or [], owned, found, note, person, lead.opened(opening, offered))
+    briefing = lead.facts(orders, products, waiting, state.get('talked') or [], state.get('earlier') or [], owned, found, note, person, lead.opened(opening, offered), state.get('likes', ''))
     said = '\n'.join([*(str(m.content) for m in state.get('history') or [] if m.type == 'human'), *(state.get('earlier') or []), state.get('event', ''), state['message']])
     talk = [{'客户' if m.type == 'human' else '客服': str(m.content) or ' '.join(str(c['args'].get('message', '')) for c in m.tool_calls)} for m in state.get('history') or [] if m.type in ('human', 'ai')]
     talk.append({'系统通知': state['event']} if state.get('event') else {'客户': state['message']})

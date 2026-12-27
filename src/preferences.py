@@ -11,6 +11,13 @@ MANY = {'format', 'shopping_category', 'shopping_brand'}
 NAMES = {'detail': '回答详略', 'language': '回复语言', 'emoji': '表情符号', 'format': '内容组织', 'tone': '语气', 'shopping_category': '关注品类', 'shopping_brand': '常选品牌',
     'shopping_budget': '购物预算', 'contact': '联系方式', 'custom': '自定义风格'}
 
+# 页面上的短标签写给客户看，模型读了会当成“可以这样”；给模型的要写明每次怎么做。
+ASKS = {'detail': {'brief': '尽量短，一两句说完，只留结论和他必须知道的', 'full': '就他问的这件事讲详细，原因、条件和接下来怎么做都说清楚'},
+    'emoji': {'on': '每条回答都放一两个贴切的表情符号，只是报状态或讲规则时也要有', 'off': '一个表情符号都不用'},
+    'tone': {'friendly': '亲切热情', 'formal': '正式礼貌，中文里始终用“您”称呼他', 'casual': '自然随意，像朋友聊天'},
+    'format': {'conclusion': '第一句就是结论', 'steps': '要他动手做的事，按 1. 2. 3. 分步写', 'bullets': '有两点以上就用“- ”分条列出', 'table': '几样东西并列或比较时用表格'}}
+SHOPPING = ('shopping_category', 'shopping_brand', 'shopping_budget')
+
 
 def clean(key, value):
     """返回这一项的规范值；填不了就抛出 ValueError。"""
@@ -58,6 +65,11 @@ def readable(key, value):
         return (value.get('for', '') + ' ' + text).strip()
     names = CHOICES.get(key, {})
     return '、'.join(names.get(v, v) for v in value) if isinstance(value, list) else names.get(value, value)
+
+
+def instruction(key, value):
+    """把一项回答偏好写成给模型的明确要求。"""
+    return '；'.join(ASKS[key][v] for v in (value if isinstance(value, list) else [value])) if key in ASKS else value
 
 
 def merge(key, old, new):

@@ -4,9 +4,10 @@ import json
 import pytest
 
 from src.agents.memory_agent import extract
-from src.preferences import CUSTOM_CHARS, clean, merge, readable, same
+from src.preferences import ASKS, CHOICES, CUSTOM_CHARS, clean, instruction, merge, readable, same
 from src.storage import SupportStore, now
 from tests.helpers import HERE, ME, day
+from tests.team import call, slip
 
 
 @pytest.fixture
@@ -124,9 +125,35 @@ def test_preferences_reach_the_next_reply_and_this_time_wins(svc, team):
     svc.chat(ME, HERE, '这次详细')
     svc.chat(ME, HERE, '你好')
     svc.chat(ME, 'new', '你好')
-    assert '回答详略：简洁' in team.prompts('lead')[1]
-    assert '回答详略：详细' in team.prompts('lead')[3] and '回答详略：简洁' not in team.prompts('lead')[3]
-    assert '回答详略：简洁' in team.prompts('lead')[4]
+    brief, full = (f"回答详略：{instruction('detail', v)}" for v in ('brief', 'full'))
+    assert brief in team.prompts('lead')[1]
+    assert full in team.prompts('lead')[3] and brief not in team.prompts('lead')[3]
+    assert brief in team.prompts('lead')[4]
+
+
+def test_wishes_apply_to_business_and_to_what_is_said_after_a_button(svc, team):
+    svc.store.set(ME, 'emoji', 'on')
+    svc.store.set(ME, 'custom', '结尾署名')
+    team.says('lead', slip('payment', 1003, then='说说多久发货', message='单子备好了'))
+    team.notes(note('once', 'custom', '先报金额', '付款'))
+    card = svc.chat(ME, HERE, '付款')['slips'][0]
+    svc.decide(ME, HERE, card['slip_id'], 'confirm', method='alipay')
+    svc.chat(ME, HERE, '到哪了')
+    sent = team.prompts('lead')
+    assert len(sent) == 3 and all(f"表情符号：{instruction('emoji', 'on')}" in text and '结尾署名' in text for text in sent)
+    assert '结尾署名' in sent[2] and '先报金额' in sent[2], '自定义风格各说各的事，不互相顶掉'
+    assert sent[2].index('结尾署名') < sent[2].rindex('客户说：到哪了'), '客户的话要留在最后，不然容易办错单子'
+
+
+def test_every_choice_is_spelled_out_for_the_model():
+    assert {k: set(v) for k, v in ASKS.items()} == {k: set(v) for k, v in CHOICES.items()}
+
+
+def test_shopping_likes_reach_the_expert_and_count_as_facts(svc, team):
+    svc.store.set(ME, 'shopping_budget', {'max': 432})
+    team.says('lead', call('ask_colleague', name='shopper', task='帮他挑一把键盘'), '在你 432 元的预算内。')
+    assert svc.chat(ME, HERE, '推荐键盘')['reply'] == '在你 432 元的预算内。'
+    assert '购物预算：最多 432' in team.prompts('shopper')[0] and len(team.prompts('lead')) == 2, '预算有出处，不用再改一遍'
 
 
 def test_contact_details_are_not_sent_to_the_model(svc, team):
