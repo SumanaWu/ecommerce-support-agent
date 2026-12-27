@@ -142,6 +142,7 @@ def test_greeting_is_written_once_and_again_when_things_change(shelved, team):
     sent = team.prompts('greeter')[0]
     person = svc.customers.profile(ME)
     assert person['name'] not in sent and person['name_en'] not in sent and '此刻：' in sent and '他买过的' in sent
+    assert '天气：没查到' in sent, '没有的事实要写明，免得模型自己猜'
     written(svc, session='two')
     written(svc, language='英语')
     svc.customers.set(ME, 'region', '上海')

@@ -83,6 +83,8 @@ def briefing(rows, groups, clock, profile, orders, products):
             lines.append(f"  - {item['id']} {item['name']}" + ('' if item['id'] in told else f"（{item['category']}）：{item['about']}"))
             told.add(item['id'])
         parts.append('\n'.join(lines))
+    # 没有的也要写明，不写它会自己猜一个。
+    parts += [f'{name}：{none}' for kind, name, none in (('festival', '节日', '最近没有节日'), ('weather', '天气', '没查到')) if kind not in {r['kind'] for r in rows}]
     person = portrait(profile, habits(orders, {o['item']: products.get(o['order_id']) for o in orders}))
     return '\n\n'.join(parts + ['他是什么样的人（只供你把握语气和挑选，不要说出来）：\n' + person] if person else parts)
 
