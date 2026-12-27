@@ -2,7 +2,7 @@
 
 English · [中文](README.md)
 
-A multi-agent customer support app that runs locally. A lead agent talks to the customer and decides at every step what to look up, which specialist to ask and whether to draw up a slip, with no fixed plan or keyword matching; a memory agent listens for habits and changes in the customer’s life. Payments, refunds and tickets start as a slip and **run only after the customer presses its button**; code decides amounts, eligibility and ownership. The model is DeepSeek (`deepseek-flash` by default); questions and documents can be in Chinese or English.
+A multi-agent customer support app that runs locally. A lead agent talks to the customer and decides at every step what to look up, which specialist to ask and whether to draw up a slip, with no fixed plan or keyword matching; a memory agent listens for habits and changes in the customer’s life, and a greeter agent speaks first on the home page and suggests three products. Payments, refunds and tickets start as a slip and **run only after the customer presses its button**; code decides amounts, eligibility and ownership. The model is DeepSeek (`deepseek-flash` by default); questions and documents can be in Chinese or English.
 
 > All customers, orders, payments and refunds are local samples. No real money or notifications are sent.
 
@@ -14,9 +14,10 @@ ui/
   theme.css             Every color in the app is defined here
   style.css cards.py    Waybills, slips, bubbles: styles and content
   pages/                Chat, preferences, library, guide, back office
-  components/           HTML/JS components for library, preferences, guide and back office
+  home.py belt.py       Home greeting, six directions and picks; the belt with its festival and weather looks
+  components/           HTML/JS components for home, library, preferences, guide and back office
   progress.py           The chain of steps: grows while working, stays above the reply
-  citations.py art.py   Citation numbers and sources; hand-drawn icons and the conveyor belt
+  citations.py art.py   Citation numbers and sources; hand-drawn icons
   i18n.py               Interface text in both languages
 src/
   service.py            Deduplication, per-customer locks, button decisions, learning, titles
@@ -29,6 +30,9 @@ src/
     runner.py           How every agent runs
     memory_agent.py     Finds preferences and personal facts in the customer's own words
     title.py            Titles conversations
+    greeter.py          Writes the home greeting and picks from the candidates
+  greeting.py           Home greeting: gathers facts, searches candidates, checks each pick
+  weather.py events.py  Weather; festivals, days off and local events (two date tables in dates/)
   customers.py          Customer profiles; shopping habits computed from orders
   slips.py tools.py     Slips and transactions; ownership, amounts, refund eligibility, return period
   preferences.py storage.py    Preference formats; storage of the three kinds of memory
@@ -36,7 +40,7 @@ src/
   verify.py context.py  Checks amounts and periods; history length and citations
   telemetry.py llm.py errors.py    Metrics, model calls and error types
   backend/              Tables; samples/ holds the sample orders and profiles as two CSV files
-knowledge/              Manifest, 200 policies and 200 products
+knowledge/              Manifest, 200 policies and 1,000 products
 tests/ eval/ scripts/   Offline tests; real-model evaluation and scores; import and page walkthrough
 docs/                   User guide and deep dive
 ```
@@ -51,7 +55,8 @@ More: [rules for coding agents](AGENTS.md), [deep dive](docs/Ecommerce_Agent_Dee
 | --- | --- | --- |
 | **Everyday wording** | Vague requests, changes of mind, typos, several requests at once and mixed languages are read against the whole conversation and the orders | Can be wrong; the worst case is a slip that never takes effect |
 | **Lookups and actions** | Every turn starts by reading all of the customer's orders. Payments, refunds and tickets become slips; the chat stays open and a slip can be withdrawn | Typing “confirm” never executes anything |
-| **Rules and products** | The deduplicated rules are always at hand; products use local E5 and Qdrant. Sentences carry ①, with the original text one click away below | No OCR, hybrid search or reranking; no prices or stock in the documents |
+| **Speaks first** | Greets the customer from the time, weather, festivals, orders and past messages, and suggests three products with the reason for each | Once per conversation, on the home page; a new customer it knows nothing about just gets a hello |
+| **Rules and products** | The deduplicated rules are always at hand; products use local E5 and Qdrant. Sentences carry ①, with the original text one click away below | No OCR, hybrid search or reranking; stock is only on sale, out of stock or discontinued |
 | **Personal advice** | Recommends from real specifications, weighing this request, stated preferences, recent purchases and the profile, in that order | The profile is not applied when buying for someone else |
 | **Specialists** | Researcher, after-sales advisor and shopping advisor, asked by the lead when needed, several at once if useful | Read-only tools, at most three steps |
 | **Beyond the documents** | Web search or general knowledge when needed, described as not coming from the store | Not a promise by the store |
@@ -60,6 +65,29 @@ More: [rules for coding agents](AGENTS.md), [deep dive](docs/Ecommerce_Agent_Dee
 | **Metrics** | Duration, tokens and outcome of every step; the back office page shows the current step and limits live | No conversation content; no external monitoring |
 
 Customers' data is kept apart, but the customer ID can be switched freely: **there is no login**. Do not use this project for real customers' orders.
+
+### 2.1 Home page: greeting, picks and festivals
+
+![The English home page the day before Halloween](docs/images/home_en.jpg)
+
+The date and weather in the screenshots are simulated; the greeting and picks were written by the real model.
+
+- **Greeting.** The time comes from this computer; weather, days off and local events come from the customer’s city. The name never goes to the model; code adds it: first name under 33, otherwise Mr. or Ms. with the surname. The page does not wait for it, and it is not rewritten for 30 minutes unless something changes.
+- **Six directions.** One clickable question each, built from this customer’s own orders.
+- **Picks.** Each one says what it is based on: weather, a festival, an order, something said earlier or a habit. Click one to ask about it; “Show others” never repeats. Once the chat starts, this becomes its first message, so “how big is the second one?” works.
+
+**The belt dresses for festivals and weather.** Switching the language also switches the calendar: the English interface follows the main US holidays, the Chinese one follows Chinese festivals. A look starts a few days early and stays briefly after; solemn days get no fireworks. If it rains or snows on a festival, the sky shows the real weather. With “reduce motion” on, the picture stands still.
+
+![Festivals in the Chinese and English interfaces](docs/images/festivals.gif)
+
+<details>
+<summary>The Chinese home page on Lunar New Year’s Eve</summary>
+
+![Chinese home page](docs/images/home_zh.jpg)
+
+</details>
+
+How three products are chosen out of a thousand is in [6.2](#62-how-the-picks-are-chosen).
 
 ## 3 Quick start
 
@@ -77,7 +105,7 @@ python -m scripts.ingest_knowledge --root ./knowledge
 python -m streamlit run app.py
 ```
 
-The import downloads the E5 model and creates vectors. **Start the page only after it prints** `{"documents": 400, "products": 200, "status": "ready"}`, then open `http://localhost:8501`. The [guide](docs/usage_and_scenarios.en.md) covers how to use it and what to try.
+The import downloads the E5 model and creates vectors. **Start the page only after it prints** `{"documents": 1200, "products": 1000, "status": "ready"}`, then open `http://localhost:8501`. The [guide](docs/usage_and_scenarios.en.md) covers how to use it and what to try.
 
 **Every start after that** takes two commands in the project folder:
 
@@ -110,7 +138,7 @@ A normal restart needs nothing deleted. To start over, stop the page and API, th
 | --- | --- | --- |
 | `business.sqlite` | Orders, payments, refunds, tickets, conversations and metrics | Yes; back to the 100 sample orders, chats cleared |
 | `customers.sqlite` | Profiles and the quote behind each change | Yes; back to the sample profiles |
-| `memory.sqlite` | Preferences, short-term memory, changes and titles | Yes; preferences and memory cleared |
+| `memory.sqlite` | Preferences, short-term memory, changes, titles and home greetings | Yes; preferences and memory cleared |
 | `runs.sqlite` | Progress of requests being handled | Yes; unfinished requests cannot be resumed |
 | `knowledge.sqlite`, `qdrant/`, `models/` | Document text, vector index, E5 model | **No**; documents would have to be imported again |
 
@@ -126,11 +154,13 @@ A normal restart needs nothing deleted. To start over, stop the page and API, th
 | `SUPPORT_QDRANT_URL` | `http://127.0.0.1:6333` |
 | `SUPPORT_HISTORY_TOKENS` | `10000`; limit on conversation text sent to the model |
 | `SUPPORT_HABIT_DAYS` | `60`; days within which a habit is counted |
-| `SUPPORT_DISABLE` | Empty; any of `experts`, `memory`, `web`, `profile`, comma-separated, for comparison or emergencies |
+| `SUPPORT_DISABLE` | Empty; any of `experts`, `memory`, `web`, `profile`, `greeting`, comma-separated, for comparison or emergencies |
 
 **Export `SUPPORT_DATA_DIR`, `SUPPORT_AGENT_DB_URL` and `SUPPORT_QDRANT_URL` before starting Python**; editing `.env` alone is not reliable, and import and app must use the same settings. The Compose volume `./data/qdrant` is set separately.
 
 Web search uses the same key through `/v1/tools/search` and is billed separately; other compatible services may not support it. Queries containing a name, order number, email or phone number are not sent.
+
+The home greeting sends the customer’s **city name** to two places: the free weather service Open-Meteo, and the search above (for local events, at most 5 times a day per city). Put `greeting` in `SUPPORT_DISABLE` to send neither; `web` alone stops the search but not the weather.
 
 ## 5 How the agents work together
 
@@ -163,14 +193,29 @@ flowchart TD
 
 ### 6.1 How answers are found
 
-The project ships with 200 fictional policies and 200 products. E5 Small creates vectors locally, Qdrant searches them, and SQLite keeps full text, catalog and aliases.
+The project ships with 200 fictional policies and 1,000 products: 200 categories with five each, from different brands. Brands and models are real; list prices, stock and some details are simulated, so rely on the brand’s own information. E5 Small creates vectors locally, Qdrant searches them, and SQLite keeps full text, catalog and aliases.
 
 - **The whole rulebook is always at hand.** Removing boilerplate by counting repetition leaves about 3,100 tokens at the start of the prompt, cached by the model service, so nothing is missed when a question involves several rules. Above 6,000 tokens the rules are searched instead.
-- **Products are searched by meaning.** Each message is searched once in the customer’s own words, and a match brings the specifications of the whole category, so no model number is needed.
+- **Products are found in two steps.** Each message, in the customer’s own words, first finds categories and then products inside them. Every category has a line on when it is useful, so nothing has to be named; a match brings the whole category’s specifications, cheapest first. Asking what a brand sells lists all of it.
 - **Citations.** The model marks document IDs after a sentence; code checks that they exist and groups them into ① and ②, one number per sentence.
-- **Not in the documents.** It says so, and searches the web when general knowledge helps. Prices, stock, parcel location and delivery dates are not recorded, so it does not guess them.
+- **Not in the documents.** It says so, and searches the web when general knowledge helps. Parcel location and delivery dates are not recorded, so it does not guess them. List prices are current; an order’s amount is what was paid at the time.
 
-### 6.2 Importing your own documents
+### 6.2 How the picks are chosen
+
+The model never sees the whole catalogue, only a few dozen search results, so the prompt stays the same size however many products there are.
+
+```mermaid
+flowchart LR
+    F[Facts: weather, festival, orders, past messages, preferences and profile] -->|one search each| S[The 5 closest categories]
+    S -->|without items already bought, categories bought recently, or out of stock| P[Up to 2 products per category]
+    P --> A[Greeter: writes the greeting, picks up to 6 with reasons]
+    A --> C{Code checks each pick}
+    C -->|among the candidates, right fact, no repeated category| H[3 shown on the home page]
+```
+
+A pick that fails is dropped rather than replaced by a guess. Without the vector store there is a greeting but no picks.
+
+### 6.3 Importing your own documents
 
 UTF-8 TXT, Markdown, text PDFs and DOCX are supported. Put them in one directory with a `manifest.json`; paths are relative to it:
 
@@ -185,7 +230,7 @@ UTF-8 TXT, Markdown, text PDFs and DOCX are supported. Put them in one directory
 }
 ```
 
-To link a product to orders, register the order’s item name as an alias. Stop the page and API, keep Qdrant running, import, then restart:
+Products can also carry `name_en`, `brand`, `brand_en`, `price` and `status` (在售, 缺货 or 停售); recommendations need `shelves`, one line per category on when it is useful, as in `knowledge/manifest.json`. To link a product to orders, register the order’s item name as an alias. Stop the page and API, keep Qdrant running, import, then restart:
 
 ```bash
 python -m scripts.ingest_knowledge --root ./my_knowledge
@@ -200,7 +245,7 @@ python -m scripts.ingest_knowledge --root ./my_knowledge
 | **Short-term** | How the customer explicitly wants to be answered this time, plus habits seen fewer than three times | The former for this conversation; the latter counted within 60 days |
 | **Long-term** | Preferences in effect for every reply | Until changed or forgotten |
 | **Context** | Orders, completed actions and messages in this conversation | This conversation; can be cleared with one click |
-| **Profile** | What kind of person the customer is, used only when recommending products | Kept and updated from the chat; can be edited and undone |
+| **Profile** | What kind of person the customer is, used only for recommendations and the home greeting | Kept and updated from the chat; can be edited and undone |
 
 **How memory behaves:**
 
@@ -249,7 +294,7 @@ python -m pytest -q             # offline, no key needed
 python -m scripts.check_ui      # offline walkthrough of every page, payment and refund
 ```
 
-`eval/` calls the real model and costs money: `simulate.py` plays customers, `run_quality.py` runs fixed scenarios, and `advice.py` compares recommendations with and without the profile. Scores and known issues are in the [verification record](eval/results/README.en.md).
+`eval/` calls the real model and costs money: `simulate.py` plays customers, `run_quality.py` runs fixed scenarios, and `advice.py` compares recommendations with and without the profile, and `greeting.py` evaluates the home greeting. Scores and known issues are in the [verification record](eval/results/README.en.md).
 
 ## 10 Deployment
 
@@ -261,6 +306,7 @@ The per-customer lock works within one process, so several instances first need 
 
 - **Identity and money:** needs login; real payments also need idempotency keys, callback verification and reconciliation.
 - **Retrieval:** policies repeat a lot, so their vectors are similar; try embedding only titles and rules.
-- **Personal advice:** slightly better on 30 new questions, but within normal variation, so the gain is not proven.
+- **Personal advice:** slightly better on 30 new chat questions and almost no different in 10 new home page situations, so the gain is not proven. The home page occasionally suggests something that does not quite fit the need.
+- **Date tables:** days off cover China in 2027 only, and festival dates need adding every year.
 - **Evaluation:** both the customers and the judge are models; human review is still needed.
 - **Unverified:** the full container flow, native Windows and several instances; web answers use search summaries only.
