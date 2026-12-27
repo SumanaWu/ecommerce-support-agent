@@ -21,7 +21,8 @@ How the current architecture came about: each entry gives what the app does now,
 
 ## Documents and answers
 
-- **Local retrieval.** 200 rules and 200 products, encoded by E5 on this machine and searched in Qdrant; one manifest describes the whole library. (5)
+- **Local retrieval.** 200 rules and 1,000 products, encoded by E5 on this machine and searched in Qdrant; one manifest describes the whole library. Products used to be 40 categories of five similar made-up versions; now there are 200 categories of real brands, five distinct products each, with list prices and stock states. (5, 11)
+- **Categories first, then products.** Each category has a line on when it is useful, so nothing has to be named; products are ordered by price, and asking about a brand lists all of it. (11)
 - **Vague questions get answers.** No model number is needed to find a whole category, and categories are read from the library rather than hard-coded. (8)
 - **The web fills gaps,** described as not the store's own information. Names, order numbers, emails and phone numbers never enter a query. (8, 10)
 - **Grouped citations.** All documents behind one sentence share one ①, with IDs checked by code; amounts, periods and dates without evidence are rewritten once. (7, 9)
@@ -32,6 +33,12 @@ How the current architecture came about: each entry gives what the app does now,
 - **Replies follow the interface language** unless the customer has chosen another; it is never guessed from what they write. (9)
 - **Customer profile.** 11 aspects, updated from what customers say about themselves and used only for recommendations. On 30 new questions it averaged 0.27 points higher, but the interval crosses 0, so **the gain is not proven**; the repository owner chose to keep it. (10)
 
+## Home greeting and picks
+
+- **The assistant speaks first.** It writes a greeting from the time, weather, festivals, orders and past messages and suggests three products, in the background so the page never waits. The home page used to show only fixed example questions. (11)
+- **Search, then choose.** Each fact is searched once for candidates, the model sees a few dozen products, and code checks each pick's ID, reason and category. The first idea, putting the whole catalogue in the prompt, does not scale. (11)
+- **The belt celebrates.** Each interface language follows its own calendar: 18 festival looks and 4 kinds of weather, starting a few days early. (11)
+
 ## Interface and metrics
 
 - **Five pages.** Chat, preferences, library, guide and back office share one set of colors and textures; orders are waybills, actions are receipts. (7, 9, 10)
@@ -41,7 +48,7 @@ How the current architecture came about: each entry gives what the app does now,
 ## Evaluation
 
 - **Strict on processes, lenient on open questions.** Code judges slips, the database and access; open questions are judged by meaning. Only the first run counts for scenarios not used in debugging. (9, 10)
-- **Latest scores.** 24 held-out process scenarios scored 24/24 on their first run; everyday questions average 1.52 s and after-sales questions 2.40 s; 180 offline tests pass. Shortcomings are in the [verification record](eval/results/README.en.md). (10)
+- **Latest scores.** With five times the products, the old questions scored 34/35 and 20 new ones 19/20 on their first run, and both misses are fixed; everyday questions average 1.34 s (the previous version, timed right after: 1.52 s); 217 offline tests pass. Shortcomings are in the [verification record](eval/results/README.en.md). (11)
 
 ## Tried and removed
 
@@ -52,6 +59,7 @@ How the current architecture came about: each entry gives what the app does now,
 | A separate check after a slip was drawn up | Stopped one legitimate change of mind and was slower; it now runs alongside the lead |
 | Sample reply preview in preferences | No measurable benefit |
 | Hot reloading of source code | Editing while running could read two versions of the customer's identity |
+| Six cards on the home page | Too crowded; now six plain lines without backgrounds, borders or rules |
 
 ## Phases at a glance
 
@@ -65,5 +73,6 @@ How the current architecture came about: each entry gives what the app does now,
 | 8 | Vague questions answered directly; the web beyond the documents |
 | 9 | The lead replaces the fixed plan; three kinds of memory; a new look |
 | 10 | 100 orders and customer profiles; the clerk and return periods; back office |
+| 11 | Home greeting and picks; 1,000 real-brand products; festivals for each language |
 
 Earlier entries in full: `git show 68ea236:IMPROVE.en.md`.

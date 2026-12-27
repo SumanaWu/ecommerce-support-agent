@@ -80,7 +80,9 @@ The 文A button at the top right switches between Chinese and English on every p
 
 ### Chat
 
-- Just type. An empty chat shows examples grouped by ability; one click sends them.
+- When you open it, the assistant speaks first: a greeting that fits the time, weather and festivals, then three products with the reason for each. Click one to ask about it; “Show others” brings three new ones.
+- The six lines above are six directions, each with a question written from your own orders. One click sends it.
+- The belt dresses for the weather and festivals: US holidays in the English interface, Chinese festivals in the Chinese one.
 - Orders appear as waybills. Payments, refunds and tickets appear as slips that need your button.
 - While a slip waits, you can keep chatting or ask to withdraw it.
 - Above each reply is the chain of steps behind it; it grows while the reply is being prepared and stays afterwards. Below are the references and how it was handled: who did what, and how long it took.
@@ -95,7 +97,7 @@ The 文A button at the top right switches between Chinese and English on every p
 
 ### Library
 
-- 200 rules and 200 products on one page, filtered as you type.
+- 200 rules and 1,000 products on one page, with products grouped into 16 departments, filtered as you type.
 - The outline follows your scroll; click an entry to open its full text in place.
 
 ### Guide
@@ -104,7 +106,7 @@ The 文A button at the top right switches between Chinese and English on every p
 
 ### Back office
 
-- The profile, in three rows of basics, lifestyle and shopping, is only used when recommending products. It updates when the customer mentions a change in the chat; click an entry to edit it, and changes can be undone.
+- The profile, in three rows of basics, lifestyle and shopping, is only used for recommendations and the home greeting. It updates when the customer mentions a change in the chat; click an entry to edit it, and changes can be undone.
 - The live flow updates every second. Chat in another tab and watch which step it has reached and who is working. Click a step to see what it does.
 - Limits show the caps on thinking, model calls and time, and how much the latest turn used. Recent usage is broken down by agent.
 
@@ -133,6 +135,18 @@ You can submit a request, but it is past the no-reason return period. The assist
 ### What are recommendations based on?
 
 In this order: what you need now, the preferences you have set, what you bought recently, and last your profile. When you buy for someone else, your own situation is left out.
+
+### What does the home greeting know about me?
+
+Your orders, what you said in the last two weeks, your preferences, and the city and habits in your profile, plus local weather, days off and events. Your name is not sent to the model. Only the city name leaves this computer for weather and events.
+
+### Why don't I see the festival look from the screenshots?
+
+It appears a few days before a festival and goes away after. The two interface languages follow different calendars, so try switching.
+
+### Are the prices real?
+
+Brands and models are real; list prices, stock and some details are simulated. A list price is today's; an order's amount is what was paid at the time, so they can differ.
 
 ### Why doesn't it know where my parcel is?
 
@@ -209,7 +223,19 @@ Any customer will do.
 2. `and custom-made items?` It follows on and explains the exception.
 3. `how much can the standing desk and the laptop stand hold?` 70 kg and 5 kg, each with a reference.
 4. `does the webcam do 4K?` No, it is 1080p at 30 fps.
-5. `how much is that webcam?` The documents have no prices, and it says so.
+5. `which umbrella is the cheapest?` It names the lowest list price, and says that one is for children.
+6. `what Dyson products do you sell?` All four are listed, across four categories.
+7. `I'd like the Miji Home D5 Radiant Cooktop` It is out of stock, and a few that are on sale are suggested.
+
+### Home greeting
+
+Change the customer or the language and see what changes.
+
+1. Open the home page as customer_a The greeting mentions the weather in Hangzhou or a coming festival, and each of the three picks has a reason.
+2. Press “Show others” The greeting stays; all three picks are new.
+3. `is the second one good for business trips?` It knows which one is second.
+4. Switch to customer_d The greeting says Mr. Wang, and the picks lean towards site work and cold weather.
+5. Start a new conversation and press 文A The greeting changes language, and the belt follows the other calendar.
 
 ### Personal recommendations
 
