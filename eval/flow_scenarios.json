@@ -222,7 +222,7 @@
   ],
   "final": {
    "refund": {
-    "1097": "requested"
+    "1097": "completed"
    }
   }
  },
@@ -837,7 +837,7 @@
   ],
   "final": {
    "refund": {
-    "1096": "requested",
+    "1096": "completed",
     "1040": "completed"
    }
   }
