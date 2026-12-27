@@ -270,4 +270,4 @@ Use customer_b; order 1001 belongs to someone else.
 
 ## When something looks wrong
 
-Open “How this was handled” to see what was looked up; “Developer view” shows the raw parameters. The most useful report has the customer ID, your exact words and the actual reply.
+Open “How this was handled” to see what was looked up; “Developer view” shows the raw record: the whole reply, tool parameters and every model call. `steps` is empty when no tool was needed, which is normal. Failed replies have it too. The most useful report has the customer ID, your exact words and the actual reply.
