@@ -80,8 +80,8 @@ class search_library(BaseModel):
 
 
 class browse_products(BaseModel):
-    """列出一个或几个品类里全部在售商品的规格与限制，用于推荐、对比，或回答某类商品的具体参数。"""
-    categories: list[str] = Field(min_length=1, max_length=6, description='在售品类的原名')
+    """列出一个或几个品类里全部在售商品的规格与限制，用于推荐、对比，或回答某类商品的参数、标价和有没有货。"""
+    categories: list[str] = Field(min_length=1, max_length=6, description='在售品类的原名；不确定有没有时写客户想要的东西，会按意思找最接近的')
 
 
 class search_web(BaseModel):
@@ -114,10 +114,12 @@ def _search(desk, args):
 
 
 def _browse(desk, args):
-    names, found, unknown = desk.library.categories('product'), [], []
-    for wanted in args.categories:
-        found.append(desk.library.shelf(wanted)) if wanted in names else unknown.append(wanted)
-    return desk.show(found) + (f"\n没有这些品类：{'、'.join(unknown)}。在售品类：{'、'.join(names)}" if unknown else '')
+    names = desk.library.categories('product')
+    known, unknown = [c for c in args.categories if c in names], [c for c in args.categories if c not in names]
+    text = desk.show(map(desk.library.shelf, known))
+    if unknown:
+        text += f"\n没有叫“{'、'.join(unknown)}”的品类，意思最接近的是下面这些，不合适就是没有卖：\n" + desk.show(desk.find(unknown, 'product', shelves=2))
+    return text.strip()
 
 
 def _web(desk, args):

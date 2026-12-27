@@ -1,11 +1,13 @@
 """资料库：导入、检索、按品类合并、读取各种文件。"""
 import fcntl
 import json
+from collections import Counter
 from pathlib import Path
 
 import pytest
 
 from src.knowledge import KnowledgeStore, parse_document
+from tests.conftest import GOODS
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,7 +21,7 @@ def test_search_returns_single_rules_and_whole_categories(library):
 
 
 def test_products_are_matched_by_any_of_their_names(library):
-    assert {library.product(n)['id'] for n in ('升降桌', 'standing  desk', 'M1', 'P1')} == {'P1'}
+    assert {library.product(n)['id'] for n in ('升降桌', GOODS['升降桌'].upper().replace(' ', '  '), 'M1', 'P1')} == {'P1'}
     assert library.product('没有的东西') == {}
     with pytest.raises(ValueError):
         library.shelf('没有的品类')
@@ -70,6 +72,8 @@ def test_shipped_corpus_is_complete_and_covers_the_sample_orders():
     from src.backend.seed import ORDERS
     data = json.loads((ROOT / 'knowledge/manifest.json').read_text())
     kinds = [d['kind'] for d in data['documents']]
-    assert (len(data['products']), kinds.count('policy'), kinds.count('product'), len({d['id'] for d in data['documents']})) == (200, 200, 200, 400)
+    assert (len(data['products']), kinds.count('policy'), kinds.count('product'), len({d['id'] for d in data['documents']})) == (1000, 200, 1000, 1200)
+    shelves = Counter(d['category'] for d in data['documents'] if d['kind'] == 'product')
+    assert len(shelves) == 200 and set(shelves.values()) == {5}
     assert {r['sku'] for r in ORDERS} <= {r['id'] for r in data['products']}
     assert all(parse_document(ROOT / 'knowledge' / d['file']) for d in data['documents'])

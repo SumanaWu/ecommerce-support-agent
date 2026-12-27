@@ -15,7 +15,8 @@ from src.service import SupportService
 from tests.team import Model, Team
 
 RULES = {'退货期限': '签收后七日内可以申请无理由退货。', '配送时效': '普通配送参考三至五个工作日。', '发票': '订单完成后可以申请电子发票。'}
-GOODS = {'升降桌': 'Standing Desk', '键盘': 'Mechanical Keyboard'}
+GOODS = {'升降桌': 1004, '键盘': 1002}
+GOODS = {name: next(o['item'] for o in ORDERS if o['order_id'] == number) for name, number in GOODS.items()}  # 别名跟着样例订单走
 
 
 @pytest.fixture(autouse=True)
@@ -83,7 +84,8 @@ def shelf(tmp_path):
         (folder / f's{n}.md').write_text(f'# {name}\n\n## 规格\n\n{name}承重{n}0千克。')
         products.append({'id': f'P{n}', 'name': name, 'model': f'M{n}', 'aliases': [alias]})
         documents.append({'id': f'SKU-{n:03d}', 'file': f's{n}.md', 'title': name, 'kind': 'product', 'category': name, 'version': '1', 'product_id': f'P{n}'})
-    (folder / 'manifest.json').write_text(json.dumps({'products': products, 'documents': documents}))
+    needs = [{'category': '升降桌', 'text': '久坐腰酸，想站着办公时。'}, {'category': '键盘', 'text': '打字多，想要手感好一点时。'}]
+    (folder / 'manifest.json').write_text(json.dumps({'products': products, 'shelves': needs, 'documents': documents}))
     return folder
 
 

@@ -49,7 +49,7 @@ def digest(catalog):
         for doc, sections, clauses in parsed:
             category, model = doc['category'], re.search(r'型号[：:]?\s*([A-Za-z0-9][A-Za-z0-9-]+)', ' '.join(b for _, b in sections))
             model = model[1] if model else ''
-            group = groups.setdefault(category, {'category': category, 'shared': [], 'docs': []})
+            group = groups.setdefault(category, {'category': category, 'department': doc.get('department', ''), 'shared': [], 'docs': []})
             lead = []
             for title, clause, same in clauses:
                 if repeated(same):
@@ -65,6 +65,10 @@ def digest(catalog):
                         lead.append('，'.join(parts).rstrip('，；;') + ('' if parts[-1][-1] in '。！？!?' else '；'))
             name = re.sub(r'^' + re.escape(doc['id']) + r'\s*', '', doc['title'])
             text = ''.join(lead).rstrip('；')
-            group['docs'].append({'id': doc['id'], 'name': name, 'model': model, 'lead': text or name, 'version': doc.get('version', ''), 'sections': [[ref(t), ref(b)] for t, b in sections]})
+            group['docs'].append({'id': doc['id'], 'name': name, 'model': model, 'lead': text or name, 'version': doc.get('version', ''), 'price': doc.get('price'), 'sections': [[ref(t), ref(b)] for t, b in sections]})
+        first = {}
+        for group in groups.values():
+            first.setdefault(group['department'], len(first))
+        groups = dict(sorted(groups.items(), key=lambda g: first[g[1]['department']]))
         result.append({'kind': kind, 'common': [[t, ''.join(c)] for t, c in common.items()], 'groups': list(groups.values())})
     return {'kinds': result, 'texts': texts}

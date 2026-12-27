@@ -13,7 +13,22 @@ from pathlib import Path
 from src.context import estimate
 from src.digest import digest
 
-SHELF_CHARS, RULEBOOK_TOKENS = 2400, 6000
+SHELF_CHARS, BRIEF_CHARS, RULEBOOK_TOKENS, DIRECTORY_TOKENS = 2400, 160, 6000, 1500
+
+
+def only(key, values):
+    from qdrant_client import models
+    return models.FieldCondition(key=key, match=models.MatchAny(any=values))
+
+
+def brief(clauses):
+    """同类共有的说明很长，只留开头几句整句。"""
+    kept = ''
+    for clause in clauses:
+        if kept and len(kept) + len(clause) > BRIEF_CHARS:
+            break
+        kept += clause
+    return kept
 
 
 def normalized(text):
@@ -77,16 +92,33 @@ class KnowledgeStore:
             rows = db.execute("SELECT DISTINCT json_extract(payload,'$.category') FROM documents WHERE (? = '' OR json_extract(payload,'$.kind') = ?) ORDER BY 1", (kind, kind)).fetchall()
         return [row[0] for row in rows if row[0]]
 
+    def departments(self):
+        """{大类: [品类]}，页面分组用；资料没有写大类的，自己就是一类。"""
+        with self.connect() as db:
+            rows = db.execute("SELECT DISTINCT coalesce(json_extract(payload,'$.department'), json_extract(payload,'$.category')), json_extract(payload,'$.category') FROM documents WHERE json_extract(payload,'$.kind')='product' ORDER BY length(id), id").fetchall()
+        result = {}
+        for department, category in rows:
+            result.setdefault(department, []).append(category)
+        return result
+
+    def directory(self):
+        """卖哪些东西，写给模型看。品类多到放不下时只写大类，具体品类按意思去找。"""
+        names, groups = self.categories('product'), self.departments()
+        if not names:
+            return ''
+        full = '在售品类只有：' + '、'.join(names) + '。'
+        return full if estimate(full) <= DIRECTORY_TOKENS else '在售的大类：' + '、'.join(groups) + '。品类太多没有逐个列出，用意思相近的词去浏览。'
+
     def catalog(self, kind='', category=''):
         """一次返回全部条目的正文分段，供资料库页面连续浏览和顾问按品类对比。"""
         with self.connect() as db:
-            rows = db.execute("SELECT payload FROM documents WHERE (?='' OR json_extract(payload,'$.kind')=?) AND (?='' OR json_extract(payload,'$.category')=?) ORDER BY id", (kind, kind, category, category)).fetchall()
+            rows = db.execute("SELECT payload FROM documents WHERE (?='' OR json_extract(payload,'$.kind')=?) AND (?='' OR json_extract(payload,'$.category')=?) ORDER BY length(id), id", (kind, kind, category, category)).fetchall()
         return [json.loads(r[0]) for r in rows]
 
     def outline(self):
         """去掉重复套话后的目录；资料没变时直接用缓存。"""
         with self.connect() as db:
-            mark = tuple(db.execute("SELECT id, json_extract(payload,'$.hash') FROM documents ORDER BY id").fetchall())
+            mark = tuple(db.execute("SELECT id, json_extract(payload,'$.hash') FROM documents ORDER BY length(id), id").fetchall())
         if mark != self._outline[0]:
             self._outline = (mark, digest(self.catalog()))
         return self._outline[1]
@@ -114,21 +146,29 @@ class KnowledgeStore:
             row = next(filter(None, (db.execute("SELECT a.payload, json_extract(d.payload,'$.category'), d.id FROM aliases a LEFT JOIN documents d ON json_extract(d.payload,'$.product_id')=a.product_id WHERE alias=?", (normalized(n),)).fetchone() for n in names)), None)
         return {**{k: json.loads(row[0])[k] for k in ('id', 'name')}, 'category': row[1], 'doc': row[2]} if row else {}
 
-    def shelf(self, category, first=()):
-        """一个品类合成一份资料：同款共有的规格只写一次，再列各款的不同。first 是最相关的几款，排在前面。"""
+    def shelf(self, category, full=True):
+        """一个品类合成一份资料：先列各款的不同，共有的说明只写一次；full 为假时共有的说明只留开头。
+
+        从便宜到贵排，比价格、问最便宜的才不会看漏。"""
         groups = self.groups('product')
         at = next((i for i, g in enumerate(groups) if g['category'] == category), None)
         if at is None:
             raise ValueError(f'没有“{category}”这个品类')
-        docs = sorted(groups[at]['docs'], key=lambda d: d['id'] not in first)
-        shared = ''.join(groups[at]['shared'])
-        text = (f'共有规格：{shared}\n' if shared else '') + '\n'.join(f"{d['id']} {d['name']}：{d['lead']}" for d in docs)
-        return {'id': f'CAT-{at + 1:02d}', 'kind': 'product', 'category': category, 'title': f'{category}（{len(docs)} 款）', 'content': text[:SHELF_CHARS], 'files': [d['id'] for d in docs]}
+        docs = sorted(groups[at]['docs'], key=lambda d: d['price'] or 0)
+        shared = ''.join(groups[at]['shared']) if full else brief(groups[at]['shared'])
+        text = '\n'.join(f"{d['id']} {d['name']}：{d['lead']}" for d in docs) + (f'\n各款都适用：{shared}' if shared else '')
+        return {'id': f'CAT-{at + 1:02d}', 'kind': 'product', 'category': category, 'title': f'{category}（{len(docs)} 款）', 'content': '按标价从低到高：\n' + text[:SHELF_CHARS], 'files': [d['id'] for d in docs]}
 
     def sheet(self, doc_id):
-        """一件商品自己的说明：同款共有的规格，加上它独有的部分。"""
-        return next(({'id': d['id'], 'kind': 'product', 'category': g['category'], 'title': d['name'], 'content': ''.join(g['shared']) + d['lead'], 'files': [d['id']]}
+        """一件商品自己的说明，加上同类共有说明的开头。"""
+        return next(({'id': d['id'], 'kind': 'product', 'category': g['category'], 'title': d['name'], 'content': d['lead'] + brief(g['shared']), 'files': [d['id']]}
             for g in self.groups('product') for d in g['docs'] if d['id'] == doc_id), None)
+
+    def goods(self, doc_id):
+        """一件商品的名称、品牌、标价这些现成信息，加上它自己的说明。"""
+        with self.connect() as db:
+            row = db.execute('SELECT payload FROM aliases WHERE alias=?', (normalized(doc_id),)).fetchone()
+        return {**json.loads(row[0]), 'about': next(d['lead'] for g in self.groups('product') for d in g['docs'] if d['id'] == doc_id)}
 
     def rule(self, doc_id):
         for group in self.groups('policy'):
@@ -137,24 +177,49 @@ class KnowledgeStore:
                     return {'id': doc_id, 'kind': 'policy', 'category': group['category'], 'title': doc['name'], 'content': ''.join(group['shared']) + doc['lead'], 'files': [doc_id]}
         raise ValueError('资料不存在')
 
+    def vectors(self, queries):
+        with self.model_lock:
+            return self.encoder().encode(['query: ' + q for q in queries], normalize_embeddings=True).tolist()
+
     def find(self, query, kind='all', rules=8, shelves=3):
-        """按意思检索，返回最相关的规则和商品品类。规则一条一份，商品按品类合并。"""
+        """按意思检索，返回最相关的规则和商品品类。规则一条一份，商品按品类合并，最相关的品类给完整说明。"""
         from qdrant_client import models
         if self.status() != 'ready':
             raise ValueError('资料库还没有导入完成')
-        with self.model_lock:
-            vector = self.encoder().encode(['query: ' + query], normalize_embeddings=True)[0].tolist()
+        vector = self.vectors([query])[0]
         kinds = [k for k in ('policy', 'product') if kind in {'all', k}]
-        limits = {'policy': rules * 2, 'product': 40}
+        # 客户可能说商品，也可能只说处境；后一种要靠品类的“什么时候用得上”才找得到。
+        kinds += ['shelf'] if 'product' in kinds else []
+        limits = {'policy': rules * 2, 'product': 40, 'shelf': shelves}
         answers = self.backend().query_batch_points('support_knowledge', [models.QueryRequest(query=vector, limit=limits[k], with_payload=['doc_id', 'category'],
-            filter=models.Filter(must=[models.FieldCondition(key='kind', match=models.MatchValue(value=k))])) for k in kinds])
+            filter=models.Filter(must=[only('kind', [k])])) for k in kinds])
+        hits, found = {k: [p.payload for p in a.points] for k, a in zip(kinds, answers)}, []
+        if 'policy' in hits:
+            found += [self.rule(i) for i in list(dict.fromkeys(h['doc_id'] for h in hits['policy']))[:rules]]
+        if 'product' in hits:
+            by_goods, by_need = (list(dict.fromkeys(h['category'] for h in hits[k])) for k in ('product', 'shelf'))
+            names = list(dict.fromkeys(by_need[:1] + by_goods + by_need))[:shelves]
+            if names:
+                found += [self.shelf(c, full=c == names[0]) for c in names]
+        return found
+
+    def candidates(self, queries, bought=(), closed=(), categories=5, each=2):
+        """推荐用的候选，和 queries 一一对应。先按“什么时候用得上”找到品类，再在这些品类里各挑最贴近的几款。
+
+        买过的商品、不想再推的品类、缺货和停售的都在库里排除，所以商品再多，交给模型的也只有这几十件。"""
+        from qdrant_client import models
+        if self.status() != 'ready' or not queries:
+            return [[] for _ in queries]
+        vectors, wanted = self.vectors(queries), lambda kind, **no: models.Filter(must=[only('kind', [kind])], must_not=[only(k, v) for k, v in no.items() if v])
+        near = self.backend().query_batch_points('support_knowledge', [models.QueryRequest(query=v, limit=categories, with_payload=['category'], filter=wanted('shelf', category=list(closed))) for v in vectors])
         found = []
-        for name, answer in zip(kinds, answers):
-            hits = [p.payload for p in answer.points]
-            if name == 'policy':
-                found += [self.rule(i) for i in list(dict.fromkeys(h['doc_id'] for h in hits))[:rules]]
-            else:
-                found += [self.shelf(c, {h['doc_id'] for h in hits[:10]}) for c in list(dict.fromkeys(h['category'] for h in hits))[:shelves]]
+        for vector, answer in zip(vectors, near):
+            names = [p.payload['category'] for p in answer.points]
+            goods = wanted('product', status=['缺货', '停售'], doc_id=list(bought))
+            goods.must.append(only('category', names))
+            groups = self.backend().query_points_groups('support_knowledge', 'category', query=vector, query_filter=goods, limit=categories, group_size=each * 3, with_payload=['doc_id']).groups if names else []
+            # 一份说明切成几段，同一件可能命中几次。
+            found.append([self.goods(i) for g in sorted(groups, key=lambda g: names.index(g.id)) for i in list(dict.fromkeys(p.payload['doc_id'] for p in g.hits))[:each]])
         return found
 
     def document(self, document_id):
@@ -195,7 +260,7 @@ class KnowledgeStore:
                 raise ValueError('文档编号重复')
             model = self.encoder(download=True)
             model.max_seq_length = 480
-            fingerprint = 'multilingual-e5-small:384:chunks-v3-budgeted-60'
+            fingerprint = 'multilingual-e5-small:384:chunks-v4-budgeted-60'
             client = self.backend()
             with self.connect() as db:
                 old = {r[0]:json.loads(r[1]) for r in db.execute('SELECT id,payload FROM documents')}
@@ -207,7 +272,7 @@ class KnowledgeStore:
                     if client.collection_exists('support_knowledge'):
                         client.delete_collection('support_knowledge')
                     client.create_collection('support_knowledge', vectors_config=models.VectorParams(size=384,distance=models.Distance.COSINE,on_disk=True))
-                    for key in ('doc_id','kind','product_id','category'):
+                    for key in ('doc_id','kind','product_id','category','status'):
                         client.create_payload_index('support_knowledge', key, models.PayloadSchemaType.KEYWORD)
                     old = {}
                 if previous and previous[1] != 'ready':
@@ -226,7 +291,7 @@ class KnowledgeStore:
                             for start in range(0,max(1,len(ids)-60),max(1,available-60)):
                                 text = model.tokenizer.decode(ids[start:start+available],skip_special_tokens=True)
                                 source_id = str(uuid.uuid5(uuid.NAMESPACE_URL, item['id']+item['hash']+section['id']+str(start)))
-                                chunks.append({'id':source_id,'doc_id':item['id'],'title':item['title'],'kind':item['kind'], 'category':item['category'], 'product_id':item.get('product_id',''), 'version':item['version'],'section':section['id'],'location':section['location'],'content':text})
+                                chunks.append({'id':source_id,'doc_id':item['id'],'title':item['title'],'kind':item['kind'], 'category':item['category'], 'product_id':item.get('product_id',''), 'version':item['version'],'status':item.get('status',''),'section':section['id'],'location':section['location'],'content':text})
                         client.delete('support_knowledge', models.FilterSelector(filter=models.Filter(must=[models.FieldCondition(key='doc_id',match=models.MatchValue(value=item['id']))])),wait=True)
                         for start in range(0,len(chunks),32):
                             batch = chunks[start:start+32]
@@ -236,6 +301,13 @@ class KnowledgeStore:
                         with self.connect() as db:
                             db.execute('INSERT OR REPLACE INTO documents VALUES (?,?)',(item['id'],json.dumps(item,ensure_ascii=False)))
                     expected_points += item.get('chunk_count',old.get(item['id'],{}).get('chunk_count',0))
+                # 每个品类一条“什么时候用得上”。总共几百条，每次整批重写，不逐条比对。
+                needs = manifest.get('shelves', [])
+                client.delete('support_knowledge', models.FilterSelector(filter=models.Filter(must=[only('kind', ['shelf'])])), wait=True)
+                if needs:
+                    vectors = model.encode([f"passage: {n['category']}：{n['text']}" for n in needs], normalize_embeddings=True).tolist()
+                    client.upsert('support_knowledge', [models.PointStruct(id=str(uuid.uuid5(uuid.NAMESPACE_URL, 'shelf' + n['category'])), vector=v, payload={'kind': 'shelf', 'doc_id': '', 'category': n['category']}) for n, v in zip(needs, vectors)], wait=True)
+                expected_points += len(needs)
                 for removed in catalog_ids-{r['id'] for r in prepared}:
                     client.delete('support_knowledge',models.FilterSelector(filter=models.Filter(must=[models.FieldCondition(key='doc_id',match=models.MatchValue(value=removed))])),wait=True)
                 if client.count('support_knowledge',exact=True).count != expected_points:
