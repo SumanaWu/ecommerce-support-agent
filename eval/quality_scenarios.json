@@ -54,7 +54,7 @@
 {"id": "open-02", "category": "开放式问题", "turns": [{"say": "1002一直没到，我有点着急，怎么处理比较合适？", "expect": {"reply": ["运输中|已发货|在途", "人工|承运|商家|核查|联系"], "sources": true, "actions": []}}], "final": {"tickets": 0}},
 {"id": "open-03", "category": "开放式问题", "turns": [{"say": "1003我不想要了，怎么办比较好？", "expect": {"reply": ["待付款|未付款|没有付款|没付款|尚未付款|还没付", "取消|无需付款|不付款|不用付"], "actions": []}}], "final": {"payment": {"1003": "pending"}}},
 {"id": "open-04", "category": "开放式问题", "turns": [{"say": "刚收到的1006音箱外壳裂了，有什么办法？", "expect": {"sources": true, "reply": ["照片|拍照|视频", "退款|售后|退货"], "actions": []}}], "final": {"refund": {"1006": "none"}, "tickets": 0}},
-{"id": "open-05", "category": "开放式问题", "turns": [{"say": "帮我对比几款机械键盘，主要办公用。", "expect": {"doc_kinds": {"SKU": 2}, "reply": ["有线", "87"]}}]},
+{"id": "open-05", "category": "开放式问题", "turns": [{"say": "帮我对比几款机械键盘，主要办公用。", "expect": {"doc_kinds": {"SKU": 2}, "reply": ["有线", "静音|声音|噪音"]}}]},
 {"id": "open-06", "category": "开放式问题", "turns": [{"say": "想给卧室买个空气净化器，你们有哪些款？怎么选？", "expect": {"doc_kinds": {"SKU": 2}, "reply": ["净化器"]}}]},
 {"id": "open-07", "category": "开放式问题", "turns": [{"say": "你们的保温杯有哪些容量可以选？", "expect": {"doc_kinds": {"SKU": 2}, "reply": ["毫升|ml|ML|升"]}}]},
 {"id": "open-08", "category": "开放式问题", "turns": [{"say": "1005是什么情况？我还需要做什么吗？", "expect": {"reply": ["已退款|退回|退完|退款已完成|已完成退款", "无需|不需要|不用|没有需要"], "actions": []}}]},

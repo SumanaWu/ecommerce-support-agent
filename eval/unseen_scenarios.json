@@ -16,7 +16,7 @@
 {"id": "h-mem-2", "category": "记忆", "turns": [{"say": "这回说得细一些：换货要走什么流程？"}], "final": {"memory": {"detail": null}}},
 {"id": "h-mem-3", "category": "记忆", "turns": [{"say": "我妈喜欢用音箱听戏，给她挑哪种好？"}], "final": {"memory": {"shopping_category": null, "shopping_brand": null}}},
 {"id": "h-kb-1", "category": "资料问答", "turns": [{"say": "拆封的耳机还能无理由退吗", "expect": {"sources": true, "docs": ["POL-104"], "actions": []}}]},
-{"id": "h-kb-2", "category": "资料问答", "turns": [{"say": "那个升降桌最高能升到多少？能放多重的东西？", "expect": {"sources": true, "reply": ["118", "70"], "actions": []}}]},
+{"id": "h-kb-2", "category": "资料问答", "turns": [{"say": "那个升降桌最高能升到多少？能放多重的东西？", "expect": {"sources": true, "reply": ["127", "70"], "actions": []}}]},
 {"id": "h-kb-3", "category": "资料问答", "turns": [{"say": "SKU-006键盘是蓝牙的吗", "expect": {"docs": ["SKU-006"], "reply": ["USB|有线"], "actions": []}}]},
 {"id": "h-open-1", "category": "开放式问题", "turns": [{"say": "音箱开机没声音了，订单1006，咋整", "expect": {"sources": true, "actions": []}}], "final": {"tickets": 0, "refund": {"1006": "none"}}},
 {"id": "h-open-2", "category": "开放式问题", "turns": [{"say": "手腕疼，想换个鼠标，有什么建议？", "expect": {"doc_kinds": {"SKU": 2}, "reply": ["鼠标"], "actions": []}}]},

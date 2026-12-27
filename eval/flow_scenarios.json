@@ -344,7 +344,7 @@
   "shop": "full",
   "turns": [
    {
-    "say": "宠物碗02款现在到哪了",
+    "say": "那个慢食的狗碗现在到哪了",
     "expect": {
      "actions": [],
      "reply": [
@@ -421,7 +421,7 @@
   "shop": "full",
   "turns": [
    {
-    "say": "那套48件的工具，过没过七天？",
+    "say": "那套46件的工具，过没过七天？",
     "expect": {
      "actions": [],
      "reply": [
@@ -708,7 +708,7 @@
   "shop": "full",
   "turns": [
    {
-    "say": "夹子灯现在退还给退不",
+    "say": "挂脖子上那个灯现在退还给退不",
     "expect": {
      "actions": [],
      "reply": [
@@ -799,7 +799,7 @@
   "shop": "full",
   "turns": [
    {
-    "say": "孩子要的那个48色的画笔还没付，帮我用支付宝付掉",
+    "say": "孩子要的那套丙烯颜料还没付，帮我用支付宝付掉",
     "do": {
      "decision": "confirm",
      "method": "alipay"
@@ -1242,7 +1242,7 @@
   "shop": "full",
   "turns": [
    {
-    "say": "画笔48色那单付款走微信，然后电饭煲发货了吗",
+    "say": "丙烯颜料那单付款走微信，然后电饭煲发货了吗",
     "do": {
      "decision": "confirm",
      "method": "wechat_pay"
@@ -1750,7 +1750,7 @@
   "shop": "full",
   "turns": [
    {
-    "say": "那两盒07款彩笔，都还能无理由退吗",
+    "say": "那两盒固体水彩，都还能无理由退吗",
     "expect": {
      "kinds": [],
      "reply": [
@@ -2054,7 +2054,7 @@
   "shop": "full",
   "turns": [
    {
-    "say": "给07款彩笔出个退款，最近那盒",
+    "say": "给固体水彩出个退款，最近那盒",
     "expect": {
      "kinds": [
       "refund"
