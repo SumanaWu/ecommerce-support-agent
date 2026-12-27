@@ -4,6 +4,27 @@ English · [中文](README.md)
 
 The data file of each phase holds the summary and categories of every run, plus the prompt and reply of each failed scenario (in Chinese).
 
+## Phase 11: 1,000 products and the home greeting
+
+The catalogue grew from 200 products to 1,000 from real brands, and the home page gained a greeting and picks. Data: [stage11.json](stage11.json).
+
+| Content | Result |
+| --- | --- |
+| The 35 old questions with the new products | **34/35**. “The cheapest headphones” named the wrong one; it passed after products were ordered by price |
+| 20 new product questions, **first run** | **19/20**. “What Dyson products do you sell” named two of four; after brands could be listed in full, 5 brand questions were all complete |
+| Home greeting, 12 tuning situations | Every pick passed the checks, nothing contradicted the facts; fit 3.75, tact 4.25 |
+| Home greeting, 10 new situations, **first run** | Every pick passed; **1 greeting contradicted the facts, missing the target of none**; fit 3.8, tact 3.9 |
+| With and without the profile, same 10, blind | Fit 0.05 higher, **95% interval −0.35 to 0.45, so no proven gain** |
+| Timed alone, the same 16 everyday questions | Mean **1.34 s**; the previous version, timed right after, 1.52 s |
+| Time until the greeting is ready, real weather and search | Median 3.2 s over 5 customers, **slightly over the 3 s target**; the page does not wait |
+
+- **The judge misses errors.** It passed both wrong answers above; they were found by reading every reply, and the human result is the one recorded.
+- **The contradiction:** on 4 January it said Lunar New Year was coming soon. With no festival or weather, the facts used to say nothing and the model guessed. They now say so explicitly, and it passed a recheck. Without weather it may still say “it’s cold” from the season.
+- **Some picks still miss.** A cup-holder phone mount for cars went to a cyclist, and heat patches to a customer on a hot day (out-of-season goods are now ruled out). Code checks IDs and reasons; whether a product suits the need is up to the model.
+- **What the timing found.** With more products every message rescanned the whole library, averaging 1.89 s at first. Caching the outline by file time and indexing product IDs brought it to 1.34 s.
+- **Part of the greeting time is the test setup.** Evaluation uses an embedded vector store, where finding candidates takes about 0.9 s and encoding only 0.03 s of it. The Qdrant server should be faster but has not been measured.
+- The 16 questions are new, not those of phase 10, so the previous version was rerun on them too.
+
 ## Phase 10 follow-up: return periods and unwanted slips
 
 Phase 10 left two problems: an order delivered 36 days ago was called “within seven days”, and describing a problem could produce a slip. There are 48 new process scenarios (60 turns): 24 for debugging, 24 kept until the changes were done. Data: [stage10_followup.json](stage10_followup.json).
