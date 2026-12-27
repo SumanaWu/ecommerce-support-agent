@@ -1,4 +1,7 @@
 """界面文案的英文翻译。只翻译界面文字，客户原话、业务数据和资料原文保持不变。"""
+import csv
+from pathlib import Path
+
 import streamlit as st
 
 from src.preferences import CHOICES, amount
@@ -249,31 +252,6 @@ token|tokens
 商品描述与兼容|Descriptions & compatibility
 评价与内容|Reviews & content
 客服与争议|Support & disputes
-无线耳机|Wireless headphones
-机械键盘|Mechanical keyboards
-USB-C扩展坞|USB-C hubs
-升降桌|Standing desks
-台灯|Desk lamps
-蓝牙音箱|Bluetooth speakers
-笔记本支架|Laptop stands
-1080p摄像头|1080p webcams
-人体工学鼠标|Ergonomic mice
-降噪耳塞|Noise-cancelling earbuds
-电饭煲|Rice cookers
-电热水壶|Electric kettles
-空气炸锅|Air fryers
-吸尘器|Vacuum cleaners
-空气净化器|Air purifiers
-保温杯|Insulated bottles
-运动背包|Sports backpacks
-瑜伽垫|Yoga mats
-旅行箱|Suitcases
-棉质床单|Cotton sheets
-阅读灯|Reading lights
-手工具套装|Tool sets
-宠物食盆|Pet bowls
-绘画套装|Art sets
-园艺花盆|Planters
 专家边查边给建议|Advice backed by lookups
 这条还没处理完。|This has not finished yet.
 你的订单目前是这样，重试后会接着处理：|Here is where your orders stand. Retrying picks up where it stopped:
@@ -438,6 +416,10 @@ Visa卡|Visa
 请求不存在|Request not found
 退款选单|Refund picker
 预算需要写成最低和最高|A budget needs a minimum and a maximum'''.splitlines())
+# 商品大类和品类的英文名跟着商品表走，加品类时不用再来这里登记。
+with (Path(__file__).resolve().parents[1] / 'knowledge/catalog/categories.csv').open(encoding='utf-8', newline='') as file:
+    for row in csv.DictReader(file):
+        EN |= {row['大类']: row['大类英文'], row['品类']: row['品类英文']}
 
 
 def english():

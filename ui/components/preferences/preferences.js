@@ -92,8 +92,13 @@ const controls = {
       own.replaceWith(input);
       input.focus();
     }, {});
+    // 选项按大类分开：一次只摊开一个大类，选中的始终看得见，自己写的不属于任何大类也留着。
+    const tabs = (item.groups || []).length < 2 ? [] : item.groups.map(([text], index) => button('tab', text, () => { item.at = index; fold(); }, {}));
+    const inside = (id) => !tabs.length || item.groups[item.at || 0][1].includes(id) || !item.groups.some(([, names]) => names.includes(id));
+    if (tabs.length) box.prepend(el('div', 'tabs', tabs));
     const fold = () => {
-      chips.forEach((c, i) => { c.hidden = !item.unfolded && !chosen.has(item.options[i][0]); });
+      chips.forEach((c, i) => { const id = item.options[i][0]; c.hidden = !chosen.has(id) && !(item.unfolded && inside(id)); });
+      tabs.forEach((tab, i) => { tab.hidden = !item.unfolded; tab.setAttribute('aria-pressed', i === (item.at || 0)); });
       own.hidden = !item.unfolded || chosen.size >= item.most;
       box.classList.toggle('grid', !!item.unfolded);
       box.closest('.row')?.classList.toggle('wide', !!item.unfolded); // 直接标在行上，点下去当时就是最终的版面

@@ -26,6 +26,8 @@
 .chips.grid { display: grid; flex: 1; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--w) * 1em + 1.9rem), 1fr)); }
 /* 展开时占满一整行，格子才排得成紧凑的矩形 */
 .row.wide .control { grid-column: 2 / -1; grid-row: 2; }
+.tabs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .15rem .9rem; padding-bottom: .35rem; } .tabs:not(:has(.tab:not([hidden]))) { display: none; }
+.tab { padding: .2rem 0; color: var(--muted); border-bottom: 2px solid transparent; } .tab[hidden] { display: none; } .tab:hover { color: var(--leaf); } .tab[aria-pressed=true] { color: var(--leaf-deep); font-weight: 600; border-color: var(--peach); }
 .grid .chip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chips input.chip-input { width: 100%; min-width: 0; padding: .3rem .85rem; background: var(--paper); border: 1px solid var(--sage); text-align: center; }
 .chip { padding: .3rem .85rem; border-radius: 10px; background: var(--mist); color: var(--muted); border: 1px solid transparent; transition: background-color .2s, color .2s, transform .12s; }

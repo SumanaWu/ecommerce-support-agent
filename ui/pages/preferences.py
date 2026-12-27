@@ -66,7 +66,7 @@ for key, (kind, about, options) in ROWS.items():
     if kind == 'many' and value:
         options = {**options, **{v: v for v in value if v not in options}}
     items.append({'key': key, 'type': kind, 'name': tr(NAMES[key]), 'about': tr(about), 'value': value, 'text': phrase(key, value) if value else '', 'hint': tr(HINTS.get(key, '')), 'limit': CUSTOM_CHARS, 'most': MOST, 'fixed': len(ROWS[key][2] or {}), 'list': key == 'shopping_brand',
-        'options': [[k, tr(v)] for k, v in (options or {}).items()], 'other': bool(kind == 'switch' and value and value not in options)})
+        'options': [[k, tr(v)] for k, v in (options or {}).items()], 'groups': [[tr(d), names] for d, names in svc.knowledge.departments().items()] if key == 'shopping_category' else [], 'other': bool(kind == 'switch' and value and value not in options)})
 data = {'who': f'{user_id}/{session_id}', 'items': items,
     'wishes': [{**note(n), 'quote': n['quote']} for n in store.session_wishes(user_id, session_id).values()],
     'habits': [{**note(h), 'count': min(h['count'], h['need']), 'need': h['need'], 'current': h['current'] and phrase(h['key'], h['current']), 'notes': [{'quote': n['quote'], 'day': day(n['created_at'])} for n in h['notes'][-h['need']:]],

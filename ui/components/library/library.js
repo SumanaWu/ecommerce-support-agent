@@ -27,7 +27,7 @@ export default function ({ data, parentElement }) {
   const state = (root._state ||= { kind: data.kinds[0]?.kind, query: '' });
   if (!data.kinds.some((k) => k.kind === state.kind)) state.kind = data.kinds[0]?.kind;
   for (const kind of data.kinds) for (const group of kind.groups) for (const doc of group.docs) {
-    doc.text = [doc.id, doc.name, doc.model, group.category, name(group.category), ...doc.sections.map(([, b]) => data.texts[b])].join(' ').toLowerCase();
+    doc.text = [doc.id, doc.name, doc.model, group.category, name(group.category), group.department, name(group.department), ...doc.sections.map(([, b]) => data.texts[b])].join(' ').toLowerCase();
     doc.head = [doc.id, doc.name, doc.model, group.category, doc.lead, ...group.shared].join(' ');
   }
 
@@ -43,7 +43,7 @@ export default function ({ data, parentElement }) {
   nav.setAttribute('aria-label', L.categories);
   root.replaceChildren(el('div', 'top', search, kinds), nav, list);
   const here = el('div', 'here');
-  let buttons = [], groups = [], jumping = 0;
+  let buttons = [], groups = [], heads = [], jumping = 0;
 
   const count = (kind) => kind.groups.reduce((n, g) => n + g.docs.length, 0);
   const drawKinds = (hits) => kinds.replaceChildren(...data.kinds.map((kind) => {
@@ -72,7 +72,7 @@ export default function ({ data, parentElement }) {
 
   function row(doc, kind, words) {
     const line = kind.kind === 'product'
-      ? [el('span', 'name', ...highlight(doc.name, words)), doc.lead === doc.name ? null : el('span', '', ...highlight(doc.lead, words)), doc.model ? el('span', 'model', ' ', doc.model) : null]
+      ? [el('span', 'name', ...highlight(doc.name, words)), doc.lead === doc.name ? null : el('span', 'lead', ...highlight(doc.lead, words)), doc.model ? el('span', 'model', ' ', doc.model) : null]
       : highlight(doc.lead, words);
     const button = el('button', '', el('span', 'no', doc.id.replace(/^[A-Z]+-/, '')), el('span', '', ...line.filter(Boolean)), svg('0 0 12 12', '<path d="M2 4l4 4 4-4"/>', 'chev', 12));
     button.title = doc.id;
@@ -104,7 +104,17 @@ export default function ({ data, parentElement }) {
       button.onclick = () => { jumping = Date.now(); const target = groups[buttons.indexOf(button)]; list.scrollTo({ top: target.offsetTop }); mark(buttons.indexOf(button)); };
       return button;
     });
-    nav.replaceChildren(here, ...buttons);
+    // 品类很多时按大类收起来，只展开正在看的那一类；搜索时结果不多，全部展开。
+    heads = [];
+    nav.classList.toggle('all', searching);
+    nav.replaceChildren(here, ...shown.flatMap((group, i) => {
+      if (!group.department || group.department === shown[i - 1]?.department) return [buttons[i]];
+      const head = el('button', 'dept', el('span', '', name(group.department)), el('i', '', String(shown.filter((g) => g.department === group.department).length)));
+      head.onclick = () => buttons[i].click();
+      heads.push([group.department, head]);
+      return [head, buttons[i]];
+    }));
+    buttons.forEach((b, i) => { b.dataset.dept = shown[i].department || ''; });
     groups = shown.map((group) => {
       const header = el('header', '', data.icons[group.category] ? svg('0 0 48 48', data.icons[group.category], 'icon', 34) : null, el('h2', '', name(group.category)), el('i', '', fill(L.count, group.docs.length)));
       const shared = group.shared.length ? el('p', 'shared', el('b', '', L.shared), ...highlight(group.shared.join(''), words)) : null;
@@ -119,8 +129,9 @@ export default function ({ data, parentElement }) {
   }
 
   function mark(index) {
-    buttons.forEach((b, i) => b.classList.toggle('on', i === index));
     const button = buttons[index];
+    buttons.forEach((b, i) => { b.classList.toggle('on', i === index); b.classList.toggle('folded', !!b.dataset.dept && b.dataset.dept !== button?.dataset.dept); });
+    heads.forEach(([dept, head]) => head.setAttribute('aria-expanded', dept === button?.dataset.dept));
     here.style.height = button ? `${button.offsetHeight}px` : '0';
     if (!button) return;
     here.style.transform = `translateY(${button.offsetTop}px)`;
