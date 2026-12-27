@@ -1,6 +1,7 @@
 """多 Agent 流程：主控按进展自己决定下一步，程序只管并行、复核、步数上限和故障。"""
 import threading
 
+from langchain_core.messages import AIMessage
 import pytest
 
 from src import web
@@ -227,6 +228,36 @@ def test_a_second_pair_of_eyes_checks_that_he_wants_it_done(svc, team):
     assert '现在还能退' in team.prompts('clerk')[-1], '要看得到上一句客服说了什么，才知道他在答应什么'
     team.says('lead', slip('refund', 1006, message='单子备好了。')).says('clerk', ServiceError('忙', 'BUSY'))
     assert ask(svc, '音箱也退')['slips'], '核对不了时不挡住客户，反正还要点按钮'
+
+
+def test_the_checker_comes_only_when_a_slip_is_being_prepared(svc, team):
+    team.says('lead', call('app_help'), '点按钮。')
+    ask(svc, '怎么用')
+    ask(svc, '你好')
+    assert team.seen['clerk'] == [], '聊天、查询不请核对员'
+    team.says('lead', slip('refund', 1006, message='单子备好了。'))
+    assert ask(svc, '音箱退了')['slips'] and len(team.seen['clerk']) == 1
+    team.says('lead', '好的。<draft_slip>{"decision": "耳机也退", "kind": "refund", "order_ids": [1001]}</draft_slip>', '备好了。')
+    assert ask(svc, '耳机也退')['slips'] and len(team.seen['clerk']) == 2, '写在正文里的调用同样要过核对员'
+
+
+def test_broken_or_too_many_tool_calls_still_get_answered(svc, team):
+    broken = AIMessage(content='', invalid_tool_calls=[{'name': 'search_library', 'args': '{"queries": [', 'id': 'bad', 'error': '', 'type': 'invalid_tool_call'}])
+    team.says('lead', lambda messages: broken, '换个说法再问一次？')
+    turn = ask(svc, '运费')
+    assert turn['reply'] == '换个说法再问一次？' and turn['steps'][0]['ok'] is False
+    team.says('lead', [call('app_help') for _ in range(10)], '说完了。')
+    assert ask(svc, '怎么用')['reply'] == '说完了。'
+    answered = {m.tool_call_id for m in team.seen['lead'][-1] if m.type == 'tool'}
+    asked = {c['id'] for m in team.seen['lead'][-1] if m.type == 'ai' for c in m.tool_calls}
+    assert len(asked) == 10 and answered == asked, '每个调用都有回执'
+
+
+def test_an_empty_answer_is_a_failure_that_can_be_retried(svc, team):
+    team.says('lead', '', '好了。')
+    turn = svc.chat(ME, HERE, '在吗', 'r')
+    assert turn['status'] == 'failed' and turn['retryable'] and turn['reason_code'] == 'EMPTY_REPLY'
+    assert svc.retry(ME, HERE, 'r')['reply'] == '好了。'
 
 
 def test_facts_say_who_is_inside_the_return_period(svc, team):

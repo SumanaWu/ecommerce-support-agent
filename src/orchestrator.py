@@ -1,7 +1,10 @@
 """一次请求的流程图：读事实 → 主控思考 ⇄ 并行动手 → 核对 → 收尾。
 
 主控每一步自己决定做什么；图只负责并行、核对数字、步数上限和断点续跑。
+核对员按需到场：主控一开口要出单子就请他听，没他点头单子出不来。
 """
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 import operator
 from typing import Annotated, TypedDict
 
@@ -12,7 +15,7 @@ from pydantic import ValidationError
 
 from src import slips, telemetry, tools
 from src.agents import clerk, lead
-from src.agents.desk import TOOLS, Desk, use
+from src.agents.desk import TOOLS, Desk, draft_slip, use
 from src.agents.runner import WRAP_UP, consult, notify, specs, think
 from src.agents.team import EXPERTS, enabled
 from src.context import plain, references
@@ -57,7 +60,7 @@ class State(TypedDict, total=False):
 
 
 def desk_of(state):
-    return Desk(state['user_id'], state['session_id'], state['request_id'], state['root'], state.get('said', ''), state.get('wants', True))
+    return Desk(state['user_id'], state['session_id'], state['request_id'], state['root'], state.get('said', ''), state.get('wants') is not False)
 
 
 def known(state):
@@ -86,12 +89,16 @@ def gather(state):
     talk = [{'客户' if m.type == 'human' else '客服': str(m.content) or ' '.join(str(c['args'].get('message', '')) for c in m.tool_calls)} for m in state.get('history') or [] if m.type in ('human', 'ai')]
     talk.append({'系统通知': state['event']} if state.get('event') else {'客户': state['message']})
     messages = [lead.system(desk.library), *(state.get('history') or []), lead.ask(state['message'], briefing, state.get('preferences', ''), state['language'], state.get('event', ''))]
-    return {'briefing': briefing, 'messages': messages, 'sources': desk.sources, 'steps': [], 'rounds': 0, 'said': said, 'talk': talk}
+    # 点按钮之后接着办的事客户早已说定，不用再请核对员。
+    return {'briefing': briefing, 'messages': messages, 'sources': desk.sources, 'steps': [], 'rounds': 0, 'said': said, 'talk': talk} | ({'wants': True} if state.get('event') else {})
 
 
-def listen(state):
-    """和主控的第一次思考同时进行；点按钮之后接着办的事客户早已说定，不用再听。"""
-    return {'wants': bool(state.get('event')) or clerk.wants(state['talk'])}
+def listening(talk):
+    """请核对员在另一条线上听，主控不用等他。"""
+    pool = ThreadPoolExecutor(1)
+    job = pool.submit(copy_context().run, clerk.wants, talk)
+    pool.shutdown(wait=False)
+    return job
 
 
 def think_step(state):
@@ -110,15 +117,28 @@ def think_step(state):
         if text != shown['text']:
             shown['text'] = text
             notify(stage='write', text=text)
-    run = telemetry.active_run.get()
-    answer = think(lead.NAME, state['messages'] + extra, () if last else spec, stream if run and run.listener else None)
+    run, heard, unasked = telemetry.active_run.get(), [], state.get('wants') is None
+
+    def overhear(tool):
+        # 工具名一出来就开始核对，主控写参数的这段时间正好用上。
+        if tool == draft_slip.__name__ and not heard:
+            heard.append(listening(state['talk']))
+    answer = think(lead.NAME, state['messages'] + extra, () if last else spec, stream if run and run.listener else None, overhear if unasked and not last else None)
     calls = [] if last else list(answer.tool_calls)[:8]
-    return {'messages': [*extra, answer], 'rounds': state['rounds'] + 1, 'calls': calls, 'draft': lead.spoken(as_text(answer.content), calls), 'suspects': []}
+    # 每个工具调用都要有回执，没执行的也一样，否则下一步会被接口拒绝。
+    skipped = [ToolMessage(content='这一步没有执行，一次最多八项', tool_call_id=c['id'], name=c['name']) for c in answer.tool_calls[len(calls):]]
+    draft = lead.spoken(as_text(answer.content), calls)
+    if not (calls or draft.strip() or any(s['ok'] and s['tool'] in TOOLS and TOOLS[s['tool']].settles for s in state['steps'])):
+        raise ServiceError('这次没有生成出回复，请重试。', 'EMPTY_REPLY')
+    wants = {}
+    if unasked and any(c['name'] == draft_slip.__name__ for c in calls):
+        wants = {'wants': heard[0].result() if heard else clerk.wants(state['talk'])}
+    return {'messages': [*extra, answer, *skipped], 'rounds': state['rounds'] + 1, 'calls': calls, 'draft': draft, 'suspects': []} | wants
 
 
 def after_thinking(state):
     if state['calls']:
-        shared = {k: state[k] for k in ('user_id', 'session_id', 'request_id', 'root', 'briefing', 'said', 'rounds')} | {'wants': state.get('wants', True)}
+        shared = {k: state[k] for k in ('user_id', 'session_id', 'request_id', 'root', 'briefing', 'said', 'rounds')} | {'wants': state.get('wants')}
         return [Send('act', {**shared, 'call': call}) for call in state['calls']]
     return 'check'
 
@@ -178,15 +198,12 @@ def finish(state):
 
 def build_workflow(checkpointer):
     graph = StateGraph(State)
-    for name, node in (('gather', gather), ('listen', listen), ('think', think_step), ('act', act), ('check', check), ('finish', finish)):
+    for name, node in (('gather', gather), ('think', think_step), ('act', act), ('check', check), ('finish', finish)):
         graph.add_node(name, node)
-    graph.add_node('meet', lambda state: {})  # 等核对员也听完，出单子时才看得到它的结论
     graph.add_node('settle', lambda state: {})
     graph.add_edge(START, 'gather')
     graph.add_edge('gather', 'think')
-    graph.add_edge('gather', 'listen')
-    graph.add_edge('think', 'meet')
-    graph.add_conditional_edges('meet', after_thinking, ['act', 'check'])
+    graph.add_conditional_edges('think', after_thinking, ['act', 'check'])
     graph.add_edge('act', 'settle')
     graph.add_conditional_edges('settle', after_acting, ['think', 'check'])
     graph.add_conditional_edges('check', lambda state: 'think' if state['suspects'] else 'finish', ['think', 'finish'])

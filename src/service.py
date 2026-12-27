@@ -32,6 +32,7 @@ logger = logging.getLogger('support_agent.service')
 SAID = ('chat', 'follow')
 GREETING_KEPT, GREETING_RETRY = timedelta(minutes=30), timedelta(minutes=1)  # 情况没变时问候用多久；没写成时隔多久再试
 MEMORY_WAIT = .5  # 回复已经写好时，最多再等记忆 Agent 这么久
+TITLE_EVERY = 4  # 前两轮之后，隔这么多轮才重起一次标题
 STATES = {'open': '客户还没点按钮，没有办理', 'done': '客户点了确认，已办理', 'cancelled': '没有办理，已取消', 'rejected': '没有办成'}
 REFUNDED = {'direct': '客户点了确认，已经直接退款，到账时间看付款渠道', 'review': '客户点了确认，申请已记录，等审核回复，还没有退款'}
 
@@ -193,8 +194,9 @@ class SupportService:
                 self._open(user_id, session_id, request_id, 'chat', message)
             learning = self._learn_soon(user_id, session_id, request_id)
             self._answer(user_id, session_id, request_id, language, message=message, listener=listener)
-            self.naming.add((user_id, session_id))
-            self.learners.submit(self._name_session, user_id, session_id, request_id, language)
+            if self._title_due(user_id, session_id):
+                self.naming.add((user_id, session_id))
+                self.learners.submit(self._name_session, user_id, session_id, request_id, language)
             if learning:
                 try:
                     learning.result(MEMORY_WAIT)
@@ -206,6 +208,12 @@ class SupportService:
         """客户明确指定过的语言优先，否则跟界面一致。"""
         chosen = self.store.session_wishes(user_id, session_id).get('language') or self.store.settings(user_id).get('language')
         return chosen['value'] if chosen else language
+
+    def _title_due(self, user_id, session_id):
+        """话题多在头两轮就定了，之后隔几轮看一次；还没有标题时每轮都试。"""
+        with tools._session() as db:
+            turns = db.scalar(select(func.count()).select_from(Turn).where(Turn.user_id == user_id, Turn.session_id == session_id, Turn.kind == 'chat'))
+        return session_id not in self.store.titles(user_id) or turns <= 2 or turns % TITLE_EVERY == 0
 
     def _name_session(self, user_id, session_id, request_id, language):
         """回复之后在后台更新会话标题。没起成就留着原来的，下一轮再试。"""
@@ -301,8 +309,14 @@ class SupportService:
         if key not in self.greeting_now:
             saved, mark = self.store.greeting(*key), self._greeting_mark(user_id, language)
             age = datetime.now(timezone.utc) - moment(saved['created_at']) if saved else None
-            if saved and saved['mark'] == mark and age < (GREETING_KEPT if saved['greeting'] else GREETING_RETRY) and not again:
+            fresh = saved and saved['mark'] == mark and age < (GREETING_KEPT if saved['greeting'] else GREETING_RETRY)
+            if fresh and not again:
                 return {**saved, 'ready': True}
+            # 上次多挑的还够用，换一批就不用再请模型。
+            if fresh and len(spare := saved.get('spare', [])) >= greeting.ENOUGH:
+                swapped = {'greeting': saved['greeting'], 'picks': spare[:greeting.SHOWN], 'spare': spare[greeting.SHOWN:], 'seen': [*saved.get('seen', []), *(p['id'] for p in saved['picks'])]}
+                self.store.keep_greeting(user_id, session_id, mark, swapped)
+                return {**swapped, 'ready': True}
             self.greeting_now[key] = before = saved if again else {}
             self.learners.submit(self._greet, user_id, session_id, language, mark, before)
         return {**nothing, 'greeting': self.greeting_now.get(key, {}).get('greeting', ''), 'ready': False}

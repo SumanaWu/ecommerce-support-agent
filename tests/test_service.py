@@ -135,14 +135,18 @@ def test_sessions_are_listed_per_customer(svc, team):
         svc.get_request('customer_b', HERE, svc.snapshot(ME, HERE)['turns'][0]['request_id'])
 
 
-def test_session_titles_summarise_the_last_ten_turns(svc, team):
+def test_session_titles_are_refreshed_on_some_turns_only(svc, team):
     team.says('title', '键盘物流', BUSY, '“键盘物流与退款”')
+    named = []
     for index in range(12):
+        before = len(team.seen['title'])
         svc.chat(ME, HERE, f'第{index}句')
         while svc.naming:
             time.sleep(.005)
+        named += [index + 1] if len(team.seen['title']) > before else []
         title = svc.sessions(ME)[0]['title']
-        assert title == {0: '键盘物流', 1: '键盘物流', 2: '键盘物流与退款'}.get(index, title), '没起成就留着原来的'
+        assert title == {0: '键盘物流', 1: '键盘物流', 2: '键盘物流'}.get(index, title), '没起成就留着原来的'
+    assert named == [1, 2, 4, 8, 12], '前两轮和每第四轮'
     asked = json.loads(team.seen['title'][-1][-1].content)
     assert [t['user'] for t in asked['conversation']] == [f'第{i}句' for i in range(2, 12)] and asked['current']
 

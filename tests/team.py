@@ -64,6 +64,8 @@ class Model:
             line = line(messages)
         if isinstance(line, Exception):
             raise line
+        if isinstance(line, AIMessage):
+            return line
         parts = line if isinstance(line, (tuple, list)) else (line,)
         for part in parts:
             if isinstance(part, dict) and part['name'] == 'draft_slip':
@@ -75,4 +77,5 @@ class Model:
         whole = self.invoke(messages)
         for index in range(0, len(whole.content), 4):
             yield AIMessageChunk(content=whole.content[index:index + 4])
-        yield AIMessageChunk(content='', tool_call_chunks=[{'name': c['name'], 'args': json.dumps(c['args']), 'id': c['id'], 'index': i, 'type': 'tool_call_chunk'} for i, c in enumerate(whole.tool_calls)], usage_metadata=whole.usage_metadata)
+        calls = [(c['name'], json.dumps(c['args']), c['id']) for c in whole.tool_calls] + [(c['name'], c['args'], c['id']) for c in whole.invalid_tool_calls]
+        yield AIMessageChunk(content='', tool_call_chunks=[{'name': name, 'args': args, 'id': i_d, 'index': i, 'type': 'tool_call_chunk'} for i, (name, args, i_d) in enumerate(calls)], usage_metadata=whole.usage_metadata)

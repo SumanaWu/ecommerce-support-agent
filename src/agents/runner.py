@@ -21,15 +21,19 @@ def specs(names):
     return [convert_to_openai_tool(TOOLS[n].spec) for n in names]
 
 
-def think(name, messages, tools=(), on_text=None):
+def think(name, messages, tools=(), on_text=None, on_call=None):
     """让某位 Agent 想一步。没有工具时它只能直接回答。"""
-    return recover(call_model(get_llm(), messages, name, tools=list(tools) or None, on_text=on_text), {t['function']['name'] if isinstance(t, dict) else t.__name__ for t in tools})
+    return recover(call_model(get_llm(), messages, name, tools=list(tools) or None, on_text=on_text, on_call=on_call),
+        {t['function']['name'] if isinstance(t, dict) else t.__name__ for t in tools})
 
 
 def recover(answer, offered):
     """写进正文的工具调用（<工具名>参数</工具名>）还原成真的调用；不然客户只看到一段代码，事情却没有办。
-    参数读不出来也照样还原，由工具自己的校验把问题告诉模型。"""
-    text, calls = as_text(answer.content), []
+    参数读不出来也照样还原，由工具自己的校验把问题告诉模型。
+    接口认不出参数的调用同样按工具调用处理：丢掉它，回复会是空的，下一步还会因为缺回执被拒绝。"""
+    text = as_text(answer.content)
+    broken = getattr(answer, 'invalid_tool_calls', [])
+    calls = [{'name': c['name'], 'args': arguments(c['args'] or ''), 'id': c['id'] or f'call_{uuid4().hex}', 'type': 'tool_call'} for c in broken if c['name'] in offered]
     names = '|'.join([*TOOLS, *(n for n in offered if n not in TOOLS)])
 
     def lift(found):
@@ -37,7 +41,9 @@ def recover(answer, offered):
             calls.append({'name': found[1], 'args': arguments(found[2]), 'id': f'call_{uuid4().hex}', 'type': 'tool_call'})
         return ''
     text = re.sub(rf'<\s*({names})\s*>(.*?)(?:<\s*/\s*\1\s*>|(?=<\s*(?:{names})\s*>)|$)', lift, text, flags=re.S)
-    return answer.model_copy(update={'content': text.strip(), 'tool_calls': [*answer.tool_calls, *calls]}) if text != as_text(answer.content) else answer
+    if text == as_text(answer.content) and not broken:
+        return answer
+    return answer.model_copy(update={'content': text.strip(), 'tool_calls': [*answer.tool_calls, *calls], 'invalid_tool_calls': []})
 
 
 def arguments(text):

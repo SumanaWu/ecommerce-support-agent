@@ -26,9 +26,9 @@ STEPS = {'facts': ['parcel', 'green', '主管开口前先读好全部订单、�
     'lead': ['advice', 'orange', '直接面对客户，自己决定查什么、请谁、出不出单子；看到结果还能改主意'],
     'check': ['book', 'blue', '金额、期限和日期在依据里找不到时，让主管改一次'],
     'reply': ['slip', 'green', '付款、退款和工单只出单子，客户点了按钮才办'],
-    'clerk': ['slip', 'yellow', '只看对话，判断客户是真的要办，还是在打听或说情况；不是要办就不出单子'],
+    'clerk': ['slip', 'yellow', '主管要出单子时才到场，只看对话，判断客户是真的要办，还是在打听或说情况；没他点头单子出不来'],
     'memory': ['habit', 'rose', '留意客户的习惯、对回答的要求和近况，更新记忆和画像'],
-    'title': ['habit', 'blue', '回复之后在后台概括，不占等待时间']}
+    'title': ['habit', 'blue', '第 1、2 轮和每第 4 轮在回复之后概括，不占等待时间']}
 # 画像按三类排成三行：[名字, 色系, 各个方面]。
 GROUPS = [['基本情况', 'green', ['gender', 'age', 'region', 'identity']], ['生活', 'yellow', ['family', 'home', 'scene', 'interests']], ['购物', 'orange', ['spending', 'priority', 'decision']]]
 NAMES = {'facts': '备好事实', 'check': '核对数字', 'reply': '回复客户'}
@@ -110,7 +110,7 @@ def live():
     totals = [[tr('处理了几轮'), str(count)], [tr('一半的回复快于'), seconds(past['duration_ms']['p50'])], [tr('九成的回复快于'), seconds(past['duration_ms']['p90'])], [tr('每轮输入 token'), f'{tokens // count:,}'],
         [tr('其中来自缓存'), f"{past['cached_tokens'] / max(1, tokens):.0%}"], [tr('出错次数'), str(past['errors'])]] if count else []
     return {'part': 'live', 'who': user_id, 'status': status, 'state': 'idle' if not turn else 'run' if busy else 'done' if turn['outcome'] == 'completed' else 'fail',
-        'lanes': [{'kind': 'main', 'name': tr('主线'), 'nodes': [step(k) for k in ('facts', 'lead', 'check', 'reply')]}, {'kind': 'beside', 'name': tr('同时进行'), 'nodes': [step(k) for k in ('clerk', 'memory')]},
+        'lanes': [{'kind': 'main', 'name': tr('主线'), 'nodes': [step(k) for k in ('facts', 'lead', 'check', 'reply')]}, {'kind': 'beside', 'name': tr('同时进行'), 'nodes': [step('memory')]}, {'kind': 'ask', 'name': tr('出单子时'), 'nodes': [step('clerk')]},
             {'kind': 'ask', 'name': tr('按需请专家'), 'nodes': experts}, {'kind': 'ask', 'name': tr('按需用工具'), 'nodes': tools}, {'kind': 'after', 'name': tr('回复之后'), 'nodes': [step('title')]}],
         'limits': limits, 'numbers': totals, 'agents': [[label(name), str(a['calls']), seconds(a['duration_ms'] / a['calls']), f"{a['input_tokens'] // a['calls']:,}", f"{a['output_tokens'] // a['calls']:,}", str(a['errors'])] for name, a in sorted(past['agents'].items(), key=lambda x: -x[1]['calls'])],
         'labels': {**{k: tr(v) for k, v in {'flow': '实时流程', 'flowAbout': '跟着这位客户最近的一轮走，每秒更新。点一个环节看它做什么。', 'limits': '运行限制', 'limitsAbout': '由程序执行，模型改不了。进度条是最近一轮用了多少。', 'recent': '最近用量', 'none': '还没有记录。', 'on': '开', 'off': '关'}.items()},

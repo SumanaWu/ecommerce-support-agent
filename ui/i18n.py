@@ -38,9 +38,9 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 直接面对客户，自己决定查什么、请谁、出不出单子；看到结果还能改主意|Talks to the customer and decides what to look up, whom to ask and whether to prepare a slip; can change course after seeing results
 金额、期限和日期在依据里找不到时，让主管改一次|If an amount, period or date is not in the evidence, the lead rewrites once
 付款、退款和工单只出单子，客户点了按钮才办|Payments, refunds and tickets are only slips until the customer presses the button
-只看对话，判断客户是真的要办，还是在打听或说情况；不是要办就不出单子|Reads only the chat and judges whether the customer wants it done or is asking or describing; if not, no slip
+主管要出单子时才到场，只看对话，判断客户是真的要办，还是在打听或说情况；没他点头单子出不来|Comes in only when a slip is being prepared, reads only the chat, and judges whether the customer wants it done or is asking or describing; without a yes there is no slip
 留意客户的习惯、对回答的要求和近况，更新记忆和画像|Notices habits, wishes about replies and changes in the customer's life, and updates memory and profile
-回复之后在后台概括，不占等待时间|Written in the background after the reply, so nobody waits for it
+第 1、2 轮和每第 4 轮在回复之后概括，不占等待时间|Written after the reply on turns 1 and 2 and every 4th one, so nobody waits for it
 问题要从好几个角度查证，或平台资料和公开知识要一起看|For questions that need checking from several angles, or both store documents and public knowledge
 售后情况牵涉好几笔订单、好几条规则或相互矛盾的说法，要逐项查清才能判断|For after-sales cases with several orders, several rules or conflicting accounts
 客户想挑东西、比较几款，或描述了一个用途想知道买什么|For choosing or comparing products, or finding one for a purpose
@@ -80,6 +80,7 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 出错次数|Errors
 主线|Main line
 同时进行|At the same time
+出单子时|When preparing a slip
 按需请专家|Experts, if needed
 按需用工具|Tools, if needed
 回复之后|After the reply

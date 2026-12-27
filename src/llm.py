@@ -37,8 +37,10 @@ def as_text(content) -> str:
     return str(content)
 
 
-def call_model(model, messages, agent, json_mode=False, tools=None, on_text=None):
-    """所有 Agent 的唯一模型入口：预算、重试、JSON 模式与度量都在这里处理。on_text 收到边生成边更新的全文。"""
+def call_model(model, messages, agent, json_mode=False, tools=None, on_text=None, on_call=None):
+    """所有 Agent 的唯一模型入口：预算、重试、JSON 模式与度量都在这里处理。
+
+    on_text 收到边生成边更新的全文；on_call 在工具名一生成出来就收到它，参数还在写。"""
     from src.context import estimate_messages
     run = telemetry.active_run.get()
     if run and not run.reserve_model_call():
@@ -53,13 +55,16 @@ def call_model(model, messages, agent, json_mode=False, tools=None, on_text=None
             record['retries'] = record.get('retries', 0) + 1
 
         def request():
-            if not on_text:
+            if not (on_text or on_call):
                 return model.invoke(messages)
             whole = None
             for chunk in model.stream(messages):
                 whole = chunk if whole is None else whole + chunk
-                if chunk.content:
+                if chunk.content and on_text:
                     on_text(as_text(whole.content))
+                for part in chunk.tool_call_chunks if on_call else ():
+                    if part.get('name'):
+                        on_call(part['name'])
             return message_chunk_to_message(whole)
         response = call_with_retry(request, deadline=run and run.deadline, on_retry=retried)
         meta = getattr(response, 'usage_metadata', None) or {}

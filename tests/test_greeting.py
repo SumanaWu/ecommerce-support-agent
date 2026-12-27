@@ -110,7 +110,7 @@ def test_each_pick_is_checked_against_its_own_fact():
 
 @pytest.mark.parametrize('text', ['张先生，早上好。', '早上好，陈嘉宁。', '好' * 200, ''])
 def test_greeting_with_a_made_up_or_real_name_is_dropped(text):
-    assert greeting.check({'greeting': text, 'picks': [pick(1, 'S10', '适合上班族')]}, ROWS, GROUPS, ['陈嘉宁', '上班族']) == {'greeting': '', 'picks': []}
+    assert greeting.check({'greeting': text, 'picks': [pick(1, 'S10', '适合上班族')]}, ROWS, GROUPS, ['陈嘉宁', '上班族']) == {'greeting': '', 'picks': [], 'spare': []}
 
 
 def written(svc, user=ME, session=HERE, language='中文', **options):
@@ -149,6 +149,31 @@ def test_greeting_is_written_once_and_again_when_things_change(shelved, team):
     svc.customers.set(ME, 'region', '上海')
     written(svc, language='英语')
     assert len(team.seen['greeter']) == 4, '新会话、换语言、画像变了都重写'
+
+
+def test_another_batch_uses_the_spares_before_asking_the_model_again(shelved, team, monkeypatch):
+    svc = shelved
+    # 测试资料库只有两件客户都买过的商品，这里给每条事实一件各不同品类的候选。
+    monkeypatch.setattr(svc.knowledge, 'candidates', lambda queries, *rest: [[{'id': f'G{n}', 'name': f'货{n}', 'category': f'类{n}', 'about': '好用'}] for n, _ in enumerate(queries)])
+
+    def six(messages):
+        """每个品类的第一件都挑上。"""
+        picks, number, taken = [], 0, set()
+        for line in messages[-1].content.splitlines():
+            if line.startswith('['):
+                number = int(line[1:line.index(']')])
+            if line.startswith('  - ') and line.split()[1] not in taken:
+                taken.add(line.split()[1])
+                picks.append(pick(number, line.split()[1]))
+        return json.dumps({'greeting': '早上好，记得喝水。', 'picks': picks[:6]}, ensure_ascii=False)
+    team.says('greeter', six, six)
+    first = written(svc)
+    assert len(first['picks']) == 3 and len(first['spare']) >= greeting.ENOUGH, first
+    second = svc.welcome(ME, HERE, again=True)
+    assert second['ready'] and second['greeting'] == first['greeting'] and len(team.seen['greeter']) == 1, '备选够用，不再请模型'
+    assert second['picks'] == first['spare'][:3] and {p['id'] for p in first['picks']} <= set(second['seen'])
+    written(svc, again=True)
+    assert len(team.seen['greeter']) == 2, '备选用完才请模型'
 
 
 def test_greeting_follows_how_he_wants_to_be_spoken_to(shelved, team):

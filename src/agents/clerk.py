@@ -1,4 +1,4 @@
-"""出单前的核对：另一双眼睛只看对话，判断客户现在是不是要办事。和主控同时开始，不占等待时间。"""
+"""出单前的核对：另一双眼睛只看对话，判断客户现在是不是要办事。主控要出单子时才请他，和主控写单子同时进行。"""
 import json
 
 from langchain_core.messages import HumanMessage, SystemMessage

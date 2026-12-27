@@ -15,6 +15,7 @@ from src.preferences import NAMES, SHOPPING, instruction, readable
 
 logger = logging.getLogger('support_agent.greeting')
 SHOWN, LONGEST, REASON = 3, 90, 48  # 展示几件；问候和理由最长多少个字符（英文更占地方）
+ENOUGH = 2  # 备选至少剩这么多件，换一批才直接用
 REPEAT_DAYS, SAID_DAYS, SAID, SAID_CHARS = 60, 14, 4, 80  # 多少天内买过的品类不再推；对话往回看几天、最多几句、每句留多长
 ABOUT = ('interests', 'scene', 'home', 'family')  # 画像里能看出他用得上什么的几个方面
 MANNER = ('emoji', 'tone', 'custom')  # 问候只有一两句，详略和内容组织用不上
@@ -90,7 +91,7 @@ def briefing(rows, groups, clock, profile, orders, products):
 
 
 def check(answer, rows, groups, hidden, seen=(), language='中文'):
-    """逐件核对：编号要在那条事实的候选里，品类不重复。合格的里面先取依据不同的，留三件。"""
+    """逐件核对：编号要在那条事实的候选里，品类不重复。合格的里面先取依据不同的，留三件，其余留着换一批。"""
     good = []
     for pick in answer.get('picks') or []:
         at = pick.get('fact') if isinstance(pick, dict) else None
@@ -106,7 +107,7 @@ def check(answer, rows, groups, hidden, seen=(), language='中文'):
     text = ' '.join(str(answer.get('greeting') or '').split())
     # 称呼由程序加；模型自己写了先生女士，多半是编的姓。
     fine = text and len(text) <= LONGEST * (2 if language == '英语' else 1) and not leaks(text, [*hidden, *(t for pair in TITLES.values() for t in pair)])
-    return {'greeting': text if fine else '', 'picks': chosen}
+    return {'greeting': text if fine else '', 'picks': chosen, 'spare': [g for g in good if g not in chosen]}
 
 
 def leaks(text, hidden):
