@@ -47,6 +47,7 @@ class KnowledgeStore:
             db.executescript('''
             CREATE TABLE IF NOT EXISTS documents (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS aliases (alias TEXT, product_id TEXT, payload TEXT, PRIMARY KEY(alias,product_id));
+            CREATE INDEX IF NOT EXISTS document_product ON documents (json_extract(payload,'$.product_id'));
             CREATE TABLE IF NOT EXISTS index_state (id INTEGER PRIMARY KEY, status TEXT, fingerprint TEXT);
             ''')
 
@@ -116,9 +117,8 @@ class KnowledgeStore:
         return [json.loads(r[0]) for r in rows]
 
     def outline(self):
-        """去掉重复套话后的目录；资料没变时直接用缓存。"""
-        with self.connect() as db:
-            mark = tuple(db.execute("SELECT id, json_extract(payload,'$.hash') FROM documents ORDER BY length(id), id").fetchall())
+        """去掉重复套话后的目录；资料库文件没变时直接用缓存。每句话要用几十次，所以只看文件的修改时间。"""
+        mark = (self.path.stat().st_mtime_ns, self.path.stat().st_size)
         if mark != self._outline[0]:
             self._outline = (mark, digest(self.catalog()))
         return self._outline[1]
@@ -142,8 +142,9 @@ class KnowledgeStore:
 
     def product(self, *names):
         """按编号、名称、别名或型号依次对到商品，返回 {id, name, category, doc}；都对不上返回空。"""
+        # +a.product_id 去掉列的类型，表达式索引才用得上；否则每查一件都要扫一遍全部资料。
         with self.connect() as db:
-            row = next(filter(None, (db.execute("SELECT a.payload, json_extract(d.payload,'$.category'), d.id FROM aliases a LEFT JOIN documents d ON json_extract(d.payload,'$.product_id')=a.product_id WHERE alias=?", (normalized(n),)).fetchone() for n in names)), None)
+            row = next(filter(None, (db.execute("SELECT a.payload, json_extract(d.payload,'$.category'), d.id FROM aliases a LEFT JOIN documents d ON json_extract(d.payload,'$.product_id')=+a.product_id WHERE alias=?", (normalized(n),)).fetchone() for n in names)), None)
         return {**{k: json.loads(row[0])[k] for k in ('id', 'name')}, 'category': row[1], 'doc': row[2]} if row else {}
 
     def shelf(self, category, full=True):
