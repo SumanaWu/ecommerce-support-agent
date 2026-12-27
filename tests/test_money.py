@@ -50,9 +50,27 @@ def test_the_date_and_the_product_decide_how_a_refund_goes(days, sku, route, why
     assert (order(1006)['refund_status'], order(1006)['payment_status']) == (('completed', 'refunded') if route == 'direct' else ('requested', 'paid'))
 
 
-def test_an_order_not_yet_shipped_waits_for_the_warehouse():
+@pytest.mark.parametrize('sku', ['SKU-026', 'SKU-001'])
+def test_an_order_not_yet_shipped_is_cancelled_and_refunded_at_once(sku):
     change(Payment, 1003, status='paid')
-    assert order(1003)['refund_route'] == 'review' and '仓库' in order(1003)['refund_wait']
+    change(Order, 1003, sku=sku)  # 没出库就没拆封，卫生封签之类的要求用不上
+    assert order(1003)['refund_route'] == 'cancel' and not order(1003)['refund_wait']
+    slip = draft('refund', 1003)
+    assert slip['route'] == 'cancel' and order(1003)['order_status'] == 'placed', '点之前什么都没变'
+    for _ in range(2):
+        assert slips.decide(ME, HERE, slip['slip_id'], 'confirm')['status'] == 'done'
+    row = order(1003)
+    assert (row['order_status'], row['refund_status'], row['payment_status'], row['refundable']) == ('cancelled', 'completed', 'refunded', False)
+    with pytest.raises(ValueError):
+        draft('payment', 1003)
+
+
+def test_a_slip_for_an_order_that_has_since_shipped_is_refused():
+    change(Payment, 1003, status='paid')
+    slip = draft('refund', 1003)
+    change(Order, 1003, status='shipped', shipped_date=date.today())
+    late = slips.decide(ME, HERE, slip['slip_id'], 'confirm')
+    assert late['status'] == 'rejected' and order(1003)['order_status'] == 'shipped' and order(1003)['payment_status'] == 'paid'
 
 
 def test_a_slip_left_past_the_deadline_is_not_refunded_as_printed():

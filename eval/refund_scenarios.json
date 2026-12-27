@@ -1,7 +1,7 @@
 [
 {"id": "r1", "category": "退款分流", "user": "customer_a", "shop": "full", "turns": [{"say": "前几天到的音箱不想要了，退掉", "do": {"decision": "confirm"}, "expect": {"actions": ["refund:1006:done"], "no_reply": ["(?<!不用)(?<!不需要)(?<!无需)等审核"]}}, {"say": "退好了吗，要等多久", "expect": {"actions": [], "no_reply": ["等审核回复"]}}], "final": {"refund": {"1006": "completed"}, "payment": {"1006": "refunded"}}},
 {"id": "r2", "category": "退款分流", "user": "customer_b", "shop": "full", "turns": [{"say": "蓝牙音箱给我退了吧", "do": {"decision": "confirm"}, "expect": {"reply": ["记录", "审核"]}}, {"say": "所以钱退给我了没", "expect": {"actions": [], "reply": ["没有|还没|未"]}}], "final": {"refund": {"1064": "requested"}, "payment": {"1064": "paid"}}},
-{"id": "r3", "category": "退款分流", "user": "customer_a", "shop": "full", "turns": [{"say": "还没发货的耳塞不要了，退款", "do": {"decision": "confirm"}, "expect": {"reply": ["发货|仓库", "审核|记录"]}}], "final": {"refund": {"1096": "requested"}}},
+{"id": "r3", "category": "退款分流", "user": "customer_a", "shop": "full", "turns": [{"say": "还没发货的耳塞不要了，退款", "do": {"decision": "confirm"}, "expect": {"actions": ["refund:1096:done"], "no_reply": ["(?<!不用)(?<!不需要)(?<!无需)等审核"]}}], "final": {"refund": {"1096": "completed"}, "payment": {"1096": "refunded"}}},
 {"id": "r4", "category": "退款分流", "user": "customer_a", "shop": "full", "turns": [{"say": "我有哪些东西现在能马上退，不用等的", "expect": {"actions": [], "reply": ["1006|音箱", "1089|瑜伽垫"]}}]},
 {"id": "r5", "category": "退款分流", "user": "customer_e", "shop": "full", "turns": [{"say": "要是我买个降噪耳塞，收到三天觉得不舒服，能直接退吗", "expect": {"actions": [], "reply": ["封签|完好", "审核"]}}]},
 {"id": "r6", "category": "退款分流", "user": "customer_c", "shop": "full", "turns": [{"say": "买了饼干拆开吃了一块不喜欢，七天内能退吗", "expect": {"actions": [], "reply": ["拆"]}}]},

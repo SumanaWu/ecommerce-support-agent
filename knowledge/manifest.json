@@ -18527,7 +18527,7 @@
   {
    "id": "POL-091",
    "file": "policies/POL-091.md",
-   "title": "待付款订单可在平台订单页申请取消",
+   "title": "待付款订单不付款就不会发货，本地助手不能代为取消",
    "kind": "policy",
    "category": "取消订单",
    "version": "模拟版1"
@@ -18535,7 +18535,7 @@
   {
    "id": "POL-092",
    "file": "policies/POL-092.md",
-   "title": "已付款未出库的取消请求需核实仓库拦截结果",
+   "title": "已付款未发货的订单可以取消并直接退款",
    "kind": "policy",
    "category": "取消订单",
    "version": "模拟版1"
@@ -18599,7 +18599,7 @@
   {
    "id": "POL-100",
    "file": "policies/POL-100.md",
-   "title": "当前本地助手没有取消订单工具，不能声称已取消",
+   "title": "本地助手只能取消已付款、还没发货的订单",
    "kind": "policy",
    "category": "取消订单",
    "version": "模拟版1"

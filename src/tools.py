@@ -15,6 +15,7 @@ ORDER = {'placed': '已下单，尚未发货', 'shipped': '已发货，运输中
 PAYMENT = {'pending': '待付款', 'paid': '已付款', 'refunded': '已退款'}
 REFUND = {'none': '无申请', 'requested': '已记录，等审核回复', 'approved': '已批准', 'completed': '已完成'}
 RETURN_DAYS = 7  # 无理由退货的期限，和资料库的 POL-101 一致：签收次日算第一天，期内直接退款
+AT_ONCE = {'cancel', 'direct'}  # 这两种走法点了按钮就退好，不用审核
 NOT_YOURS = '订单不存在或无权访问'
 
 _engine = get_engine()
@@ -79,9 +80,10 @@ def refund_check(order, payment, refund):
 
 
 def refund_route(order):
-    """这笔退款怎么走：direct 点按钮就退好；review 只记录申请、等审核回复，同时说明为什么。"""
+    """这笔退款怎么走：cancel 还没发货，点按钮就退款并取消订单；direct 点按钮就退好；review 只记录申请、等审核回复，同时说明为什么。"""
     if not order.delivered_date:
-        return 'review', '还没发货，要先核实仓库能不能拦下'
+        # 还没出库，不用寄回也没拆封，商品自己的退货要求用不上。
+        return ('cancel', '') if order.status == 'placed' else ('review', '还没签收')
     days = (date.today() - order.delivered_date).days
     if days > RETURN_DAYS:
         return 'review', f'签收已经 {days} 天，超过了{RETURN_DAYS}日'
@@ -114,7 +116,7 @@ def orders(user_id):
 
 
 def request_refund(s, user_id, order_id, reason):
-    """在调用方的事务里退款：能直接退的当场退好，其余只记录申请。条件不再满足时返回原因。"""
+    """在调用方的事务里退款：能直接退的当场退好，还没发货的同时取消订单，其余只记录申请。条件不再满足时返回原因。"""
     order = owned_order(s, order_id, user_id)
     if not order:
         return {'success': False, 'reason': NOT_YOURS}
@@ -123,15 +125,17 @@ def request_refund(s, user_id, order_id, reason):
     if not able:
         return {'success': False, 'reason': why}
     route, _ = refund_route(order)
-    status = 'completed' if route == 'direct' else 'requested'
+    status = 'completed' if route in AT_ONCE else 'requested'
     if refund:
         changed = s.execute(update(Refund).where(Refund.order_id == order_id, Refund.status == 'none').values(status=status, reason=reason[:300]))
         if changed.rowcount != 1:
             return {'success': False, 'reason': '已有退款申请，正在处理中'}
     else:
         s.add(Refund(order_id=order_id, status=status, reason=reason[:300]))
-    if route == 'direct':
+    if route in AT_ONCE:
         payment.status = 'refunded'
+    if route == 'cancel':
+        order.status = 'cancelled'
     return {'success': True}
 
 

@@ -66,7 +66,11 @@ EN = dict(line.split('|', 1) for line in '''电商订单与售后助手|Orders &
 习惯转为长期|Habit becomes long-term
 {0} 天内说到同一个意思|The same meaning within {0} days
 无理由退货期|No-reason return period
-签收次日算第一天；期内直接退款，过期的先记录、等审核|Day one is the day after delivery; refunded at once within it, recorded for review after it
+没发货的直接取消退款；签收次日算第一天，期内直接退款，过期的先记录、等审核|Unshipped orders are cancelled and refunded at once. Day one is the day after delivery: refunded at once within it, recorded for review after it
+确认取消并退款|Cancel and refund
+这笔还没发货。确认后订单取消、款直接退回，不用等审核。|Not shipped yet. Confirm and the order is cancelled and refunded at once, with no review.
+订单已取消，款已直接退回。只改了本地订单，没有真实转账。|Order cancelled and refunded at once. Only the local order changed; no real money moved.
+取消并退款|cancel and refund
 可选环节|Optional parts
 在 .env 的 SUPPORT_DISABLE 里关闭，重启后生效|Turn off with SUPPORT_DISABLE in .env, then restart
 请专家|Experts

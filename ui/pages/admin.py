@@ -104,7 +104,7 @@ def live():
         limit('parcel', 'green', '处理时间', tr('超过就不再发起新的调用'), tr('{0} / {1} 秒', f'{spent:.1f}', TURN_SECONDS), spent, TURN_SECONDS),
         limit('habit', 'rose', '对话原文', tr('带最近 {0} 轮，超出上限从最早的开始省略', RECENT), f'{history_limit():,} token'),
         limit('habit', 'yellow', '习惯转为长期', tr('{0} 天内说到同一个意思', window() // timedelta(days=1)), tr('{0} 次', OBSERVATIONS)),
-        limit('slip', 'orange', '无理由退货期', tr('签收次日算第一天；期内直接退款，过期的先记录、等审核'), tr('{0} 天', RETURN_DAYS)),
+        limit('slip', 'orange', '无理由退货期', tr('没发货的直接取消退款；签收次日算第一天，期内直接退款，过期的先记录、等审核'), tr('{0} 天', RETURN_DAYS)),
         {**limit('book', 'green', '可选环节', tr('在 .env 的 SUPPORT_DISABLE 里关闭，重启后生效'), ''), 'switches': [[tr(name), enabled(key)] for key, name in FEATURES.items()]}]
     count, tokens = past['requests'], past.get('input_tokens', 0)
     totals = [[tr('处理了几轮'), str(count)], [tr('一半的回复快于'), seconds(past['duration_ms']['p50'])], [tr('九成的回复快于'), seconds(past['duration_ms']['p90'])], [tr('每轮输入 token'), f'{tokens // count:,}'],

@@ -1,6 +1,6 @@
 """订单的三种呈现：运单（查询结果）、清单（四笔以上）、小票（付款与退款）。"""
 from src.payment_methods import PAYMENT_METHODS
-from src.tools import ORDER, PAYMENT, REFUND
+from src.tools import AT_ONCE, ORDER, PAYMENT, REFUND
 from ui.art import barcode, icon
 from ui.context import esc, say, tag
 from ui.i18n import english
@@ -104,5 +104,5 @@ def slip(entry, order=None, note='', fresh=False):
     face = tag('div', head, goods, about, total, paid_by, note and tag('div', esc(note), cls='slip-state'), cls='slip tone-' + TONES[kind], data_order=entry['order_id'] or '', data_kind=kind, data_status=status)
     if status == 'open':
         return face
-    mark = STAMPS[status] if status != 'done' else '已付款' if kind == 'payment' else '已退款' if entry.get('route') == 'direct' else '已登记'
+    mark = STAMPS[status] if status != 'done' else '已付款' if kind == 'payment' else '已退款' if entry.get('route') in AT_ONCE else '已登记'
     return face + tag('div', say(mark), tag('small', esc(number or '')), cls='stamp' + ('' if status == 'done' else ' off') + (' drop' if fresh else ''))

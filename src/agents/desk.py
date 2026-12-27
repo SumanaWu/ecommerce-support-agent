@@ -18,7 +18,7 @@ from src.payment_methods import PAYMENT_METHODS
 
 logger = logging.getLogger('support_agent.desk')
 LIBRARY_DOWN = '平台资料库暂时连不上，这部分没有查到。'
-WAYS = {'direct': '点了就直接退款，不用等审核。', 'review': '点了只是记录申请，要等审核回复。'}
+WAYS = {'cancel': '这笔还没发货，点了就取消订单并直接退款，不用等审核。', 'direct': '点了就直接退款，不用等审核。', 'review': '点了只是记录申请，要等审核回复。'}
 
 
 @dataclass
@@ -63,7 +63,8 @@ def describe_order(row, product):
     name = f"{product['name']}（{row['item']}）" if product and product['name'] != row['item'] else row['item']
     paid = tools.PAYMENT.get(row['payment_status'], '没有付款记录') + (f"（{PAYMENT_METHODS.get(row['method'], row['method'])}）" if row['method'] else '')
     refund = f"现在不能申请退款：{row['refund_note']}" if not row['refundable'] else f"现在可以申请退款，可退 {row['refundable_amount']}，" + (
-        '办理后直接退款，不用等审核' if row['refund_route'] == 'direct' else f"办理后只记录申请、等审核回复，不会马上退（{row['refund_wait']}）")
+        {'cancel': '还没发货，办理后取消订单并直接退款，不用等审核', 'direct': '办理后直接退款，不用等审核'}.get(row['refund_route'])
+        or f"办理后只记录申请、等审核回复，不会马上退（{row['refund_wait']}）")
     if row['refund_status'] != 'none':
         refund += f"，进度：{tools.REFUND.get(row['refund_status'], row['refund_status'])}" + (f"（原因：{row['refund_reason']}）" if row['refund_reason'] else '')
     state = tools.ORDER.get(row['order_status'], row['order_status'])
@@ -95,7 +96,7 @@ class search_web(BaseModel):
 class draft_slip(BaseModel):
     """客户说了要办就出单子给他点按钮，不必等他说全。他在问能不能、该怎么办、有哪些办法时还没有决定，先回答，不出单子。出单子不等于办成，客户点了按钮才会执行；不符合条件时会告诉你原因。"""
     decision: str = Field(max_length=300, description='客户在对话里说出“要办这件事”的那句原话，逐字照抄，不翻译不改写。问能不能办、怎么办、该不该办，说条件或只是抱怨，都不是决定；找不到这样一句话，就不要出单子')
-    kind: Literal['payment', 'refund', 'ticket'] = Field(description='payment 付款；refund 退款；ticket 登记人工工单')
+    kind: Literal['payment', 'refund', 'ticket'] = Field(description='payment 付款；refund 退款，取消还没发货的订单也是它；ticket 登记人工工单')
     order_ids: list[int] = Field(default_factory=list, max_length=20, description='客户点名要办的订单，每笔一张，订单号要和他说的那件商品对得上。他想退款但没点名时留空：屏幕上会出一张列好可退订单的单子由他勾选，这就是在问他要退哪几笔，不用另外再问，也不要替他全选。工单留空')
     reason: str = Field('', max_length=300, description='退款原因或工单要说明的事，用客户的意思概括')
     then: str = Field('', max_length=300, description='只有在这件事办成之后才能接着做的事，没有就留空')
@@ -165,7 +166,7 @@ def _withdraw(desk, args):
 
 HELP = '''客户编号只用来切换演示客户，不是登录；每位客户只能看到自己的订单。
 付款、退款和人工工单都会先出一张单子，点按钮才办理；聊天里说“确认”不会执行。等待期间可以继续聊别的，也可以让我撤掉单子。
-付款只记录在本地，不会真的扣款。退款也只改本地记录，没有连接真实退款渠道：签收七日内、商品没有特别退货要求的，点按钮就直接退好；其余的先记录申请，等审核回复。
+付款只记录在本地，不会真的扣款。退款也只改本地记录，没有连接真实退款渠道：还没发货的订单，点按钮就取消并直接退款；签收七日内、商品没有特别退货要求的，点按钮就直接退好；其余的先记录申请，等审核回复。待付款和已经发货的订单取消不了。
 人工工单只登记在本地，没有连接真人客服，没有人会主动联系。
 新建会话会开始一段新的上下文；订单、单子和长期偏好都保留。
 页面右上角的“文A”按钮切换中英文界面。

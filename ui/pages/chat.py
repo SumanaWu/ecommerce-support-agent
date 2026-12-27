@@ -14,9 +14,9 @@ from ui.context import current, draw, esc, say, tag
 from ui.i18n import phrase, speaking, tr
 
 PAGE_SIZE, CHOICES_SHOWN = 10, 6
-CONFIRM = {'payment': '确认付款', 'direct': '确认退款', 'review': '提交申请', 'ticket': '登记工单'}  # 退款按怎么退分两种
-OPEN = {'payment': '还没有付款，请核对后确认。', 'direct': '符合七日无理由退货，确认后直接退款，不用等审核。', 'review': '这笔要先审核。确认后帮你记录申请，再等回复。', 'ticket': '点一下才会登记。只记录在本地，没有真人实时接单。'}
-DONE = {'payment': '付款已记录在本地订单。', 'direct': '已直接退款，不用等审核。只改了本地订单，没有真实转账。', 'review': '已帮你记录，等待审核回复。现在还没有退款。', 'ticket': '已登记在本地，没有真人实时接单。'}
+CONFIRM = {'payment': '确认付款', 'cancel': '确认取消并退款', 'direct': '确认退款', 'review': '提交申请', 'ticket': '登记工单'}  # 退款按怎么退分三种
+OPEN = {'payment': '还没有付款，请核对后确认。', 'cancel': '这笔还没发货。确认后订单取消、款直接退回，不用等审核。', 'direct': '符合七日无理由退货，确认后直接退款，不用等审核。', 'review': '这笔要先审核。确认后帮你记录申请，再等回复。', 'ticket': '点一下才会登记。只记录在本地，没有真人实时接单。'}
+DONE = {'payment': '付款已记录在本地订单。', 'cancel': '订单已取消，款已直接退回。只改了本地订单，没有真实转账。', 'direct': '已直接退款，不用等审核。只改了本地订单，没有真实转账。', 'review': '已帮你记录，等待审核回复。现在还没有退款。', 'ticket': '已登记在本地，没有真人实时接单。'}
 
 svc, user_id, session_id = current()
 known = svc.orders(user_id)
@@ -54,7 +54,7 @@ def choose_orders(entry, key):
         for item in visible:
             oid, row = item['order_id'], known.get(item['order_id'], {})
             when = tr('{0} 签收', row['delivered_date']) if row.get('delivered_date') else tr('{0} 下单', row['order_date']) if row else ''
-            way = tr('直接退款' if item.get('route') == 'direct' else '要审核')
+            way = tr({'cancel': '取消并退款', 'direct': '直接退款'}.get(item.get('route'), '要审核'))
             if st.toggle(f"{oid}　{cards.names(row)[0]}　{cards.money(item['amount'])}　:gray[{when} · {way}]", key=f'{key}_order_{oid}'):
                 chosen.append(item)
         if len(visible) < len(whole) and st.button(tr('显示其余 {0} 笔', len(whole) - len(visible)), key=key + '_more', type='tertiary'):

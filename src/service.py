@@ -34,7 +34,7 @@ GREETING_KEPT, GREETING_RETRY = timedelta(minutes=30), timedelta(minutes=1)  # �
 MEMORY_WAIT = .5  # 回复已经写好时，最多再等记忆 Agent 这么久
 TITLE_EVERY = 4  # 前两轮之后，隔这么多轮才重起一次标题
 STATES = {'open': '客户还没点按钮，没有办理', 'done': '客户点了确认，已办理', 'cancelled': '没有办理，已取消', 'rejected': '没有办成'}
-REFUNDED = {'direct': '客户点了确认，已经直接退款，到账时间看付款渠道', 'review': '客户点了确认，申请已记录，等审核回复，还没有退款'}
+REFUNDED = {'cancel': '客户点了确认，订单已取消，款已直接退回，到账时间看付款渠道', 'direct': '客户点了确认，已经直接退款，到账时间看付款渠道', 'review': '客户点了确认，申请已记录，等审核回复，还没有退款'}
 
 
 class ConflictError(ValueError):
